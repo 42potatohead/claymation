@@ -31,6 +31,8 @@ export function keep({ finish, recipe, encode, sceneCode, drawing, starring, kit
   const isGift = () => document.documentElement.classList.contains('gift'), tr = (key, english) => (isGift() && GIFT[navigator.language.slice(0, 2)]?.[key]) || english;
   const say = (t, star) => { note.textContent = t; if (star && !isGift()) { const a = document.createElement('a'); a.href = 'https://github.com/fournarin/claymation'; a.textContent = 'a star on GitHub'; note.append(' If it made you smile, ', a, ' helps others find it.'); } };
   const copy = async (text, done) => { try { await navigator.clipboard.writeText(text); return done; } catch { return `Could not copy. Here it is: ${text}`; } };
+  // A fault in the code is no message for the person who drew: most likely a file did not arrive.
+  const sorry = (e) => { if (!/^(Type|Syntax|Reference)Error$/.test(e.name)) return e.message; console.error(e); return tr('again', 'That did not work. Reload the page: your drawing will still be here.'); };
   const films = {};                                                         // the films shot of this drawing, by place
   let who = [], place = 'pond', asked = false, set = null, turn = 0, busy = false, lost = 0;
   const word = () => { const f = films[place]; filmButton.textContent = f && sharable(f.blob, `x.${f.ext}`) ? tr('send', 'Send the film') : tr('film', 'Save the film'); $('#savePicture').textContent = tr('picture', 'Save a picture'); $('#copyLink').textContent = tr('link', 'Copy the link'); };
@@ -43,7 +45,7 @@ export function keep({ finish, recipe, encode, sceneCode, drawing, starring, kit
       if (mine !== turn) return; const made = await studio(scene, SHAPE); if (mine !== turn) return made.done();
       set = made; set.canvas.addEventListener('webglcontextlost', () => { if (mine === turn && lost++ < 3) build(); });        // a graphics card short of memory can drop a picture: make it again
       screen.replaceChildren(set.canvas); set.still(); if (!calm.matches) set.play();
-    } catch (e) { if (mine === turn) say(e.message); } finally { if (mine === turn) delete shelf.dataset.wait; }
+    } catch (e) { if (mine === turn) say(sorry(e)); } finally { if (mine === turn) delete shelf.dataset.wait; }
   }
 
   // The last one drawn has the lead until somebody says otherwise. A green one starts on the table: in the pond it would be one more leaf.
@@ -82,7 +84,7 @@ export function keep({ finish, recipe, encode, sceneCode, drawing, starring, kit
       set.pause(); say('');
       const f = films[place] ??= await set.film((p) => { if (mine !== turn) throw new Error('stopped'); filmButton.style.setProperty('--done', `${p * 100}%`); filmButton.textContent = `${tr('shooting', 'Shooting')} ${Math.round(p * 100)}%`; });
       say(!ready && sharable(f.blob, `x.${f.ext}`) ? tr('tap', 'It is ready. One more tap sends it.') : await handOver(f.blob, `${fileName()}.${f.ext}`), true);   // the share sheet needs a fresh tap
-    } catch (e) { if (mine === turn) say(e.message); } finally { filmButton.style.setProperty('--done', '0%'); filmButton.removeAttribute('aria-disabled'); if (mine === turn) { busy = false; word(); if (!calm.matches) set?.play(); } }
+    } catch (e) { if (mine === turn) say(sorry(e)); } finally { filmButton.style.setProperty('--done', '0%'); filmButton.removeAttribute('aria-disabled'); if (mine === turn) { busy = false; word(); if (!calm.matches) set?.play(); } }
   };
   $('#savePicture').onclick = async () => { if (busy || !set) return; set.pause(); try { say(await handOver(await set.picture(), `${fileName()}.png`)); } catch (e) { say(e.message); } if (!calm.matches) set?.play(); };
   $('#copyLink').onclick = async () => say(await copy(`${location.href.split('#')[0]}#${encode([...who].reverse())}.${place}${place === 'hello' ? '.' + encodeURIComponent($('#word').value.trim()).replace(/\./g, '%2E') : ''}`, tr('copied', 'Copied. Whoever opens it sees this film.')));

@@ -28,7 +28,7 @@ $('run-key').textContent = mac ? '⌘ ↵' : 'Ctrl ↵';
 const sources = {};   // example name -> its text, as fetched
 async function example(name) {
   if (!sources[name]) {
-    const res = await fetch(`../scenes/${name}.js`);
+    const res = await fetch(`../scenes/${name}.js`, { cache: 'no-cache' });
     if (!res.ok) throw new Error(`could not fetch the ${name} scene (${res.status})`);
     sources[name] = await res.text();
   }
@@ -213,7 +213,7 @@ function run() {
   const next = document.createElement('iframe');
   next.title = 'Scene preview';
   next.style.opacity = '0';
-  next.src = 'preview.html';
+  next.src = `preview.html${new URL(import.meta.url).search}`;   // the frame of this release, see site/fresh.mjs
   box.append(next);
 
   const drop = () => { next.remove(); };

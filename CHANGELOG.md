@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- Opening the site shortly after a release could run new pages on the old files the browser still had, and the film then failed with a line of code for a message. Every release now has its own file addresses, and a fault says what to do about it.
+
 ## 1.4.0
 
 ### Added

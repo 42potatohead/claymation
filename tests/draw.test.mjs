@@ -254,3 +254,14 @@ test('spots stay spots: coloured dots on a body are no eyes, a pair high up is',
   assert.ok(low > 0.55, 'two yellow spots on the belly'); assert.equal(drawn.length, 2);
   assert.equal(eyes(at(0.3, 1.05, 0x2e2b30), at(-0.3, 0.5, 0xf0ae27), at(0.1, 0.5, 0xf0ae27)).length, 1, 'one black eye, and two spots');
 });
+
+test('a release never runs on files left over from the one before, and asks for them all at once', () => {
+  const read = (f) => fs.readFileSync(path.join(out, f), 'utf8'), v = read('index.html').match(/\?v=[0-9a-f]{10}/)[0];
+  for (const page of ['index.html', 'playground/index.html', 'playground/preview.html', 'stage/index.html', 'games/pad-hop/index.html', 'pages/landing/index.html']) {
+    const html = read(page), dir = path.posix.dirname(page), { imports } = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
+    assert.ok(html.indexOf('importmap') < html.indexOf('modulepreload') || !html.includes('modulepreload'), `${page}: the map comes first`);
+    for (const f of ['lib/claykit.js', 'stage/stage.js', 'scenes/lily-pond.js', 'draw/film.js']) assert.equal(imports[path.posix.relative(dir, f).replace(/^(?!\.)/, './')], path.posix.relative(dir, f).replace(/^(?!\.)/, './') + v, `${page} ${f}`);
+    for (const [, href] of html.matchAll(/(?:src|href)="((?!https?:|data:)[^"]+\.(?:js|css)[^"]*)"/g)) { assert.ok(href.endsWith(v), `${page}: ${href}`); assert.ok(fs.existsSync(path.join(out, dir, href.split('?')[0])), href); }
+  }
+  for (const f of ['draw/sketches.js', 'webpage.js', 'lib/clayexport.js']) assert.ok(read('index.html').includes(`modulepreload" href="./${f}${v}"`), f);
+});
