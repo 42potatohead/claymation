@@ -33,10 +33,9 @@
     .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: center; gap: 8px; padding: 0 clamp(20px, 5vw, 64px); min-height: min(78vh, 760px); }
     .hero h1 { font-size: clamp(40px, 5.4vw, 74px); line-height: 1.02; letter-spacing: -.025em; margin: 0 0 18px; font-weight: 900; }
     .hero p { font-size: clamp(18px, 1.5vw, 21px); color: var(--ink-soft); max-width: 30ch; margin: 0 0 30px; }
-    .scene { position: relative; height: min(70vh, 640px); min-height: 340px; }
-    /* Soft edges, so the set's backdrop melts into the page instead of ending at a hard rectangle. */
-    .scene canvas { width: 100%; height: 100%; display: block;
-      -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 74%, transparent 100%); mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 74%, transparent 100%); }
+    .scene { position: relative; height: min(70vh, 640px); min-height: 340px; background: url(hero.webp) center / auto 100% no-repeat; }
+    .scene.live { background: none; }     /* a picture of the island until the island is there */
+    .scene canvas { width: 100%; height: 100%; display: block; }
 
     /* Anything that moves for more than a few seconds gets a way to stop it. */
     .toggle { position: absolute; right: 12%; bottom: 10%; width: 44px; height: 44px; border: 0; border-radius: 50%; cursor: pointer;
@@ -98,18 +97,9 @@
   <script type="module">
     import { mountStage } from '../../stage/stage.js';
     const canvas = document.getElementById('hero');
-    // No lens vignette here: the page, not the frame, is the edge of the picture.
-    const stage = await mountStage({ scene: '../../scenes/balloon-hill.js', canvas, params: new URLSearchParams(location.search),
-                                     overrides: { set: { pool: 0 }, lens: { focus: 0.5, band: 0.3, blur: 2, vignette: 0 } } });
-    // Match the set's paper to the page's sky, not the other way round: the lamps and the tone curve turn a fresh
-    // sky blue into something duller, so nudge the paper until the picture shows the colour the page asked for.
-    const sky = getComputedStyle(document.documentElement).backgroundColor.match(/[\d.]+/g).slice(0, 3).map(Number);
-    const linear = (v) => Math.pow(v / 255, 2.2), paper = stage.set.backdrop.material.color;
-    for (let i = 0; i < 4; i++) {
-      const now = stage.sample(0.5, 0.05).match(/\d+/g).map(Number);
-      ['r', 'g', 'b'].forEach((k, c) => { paper[k] = Math.min(4, paper[k] * linear(sky[c]) / Math.max(0.004, linear(now[c]))); });
-    }
-    stage.redraw();
+    // clear: the paper behind the set is left out, so the island floats on whatever colour the page is.
+    const stage = await mountStage({ scene: '../../scenes/balloon-hill.js', canvas, clear: true, params: new URLSearchParams(location.search) });
+    canvas.parentElement.classList.add('live');
     // Play only while the hero is on screen, and only if nobody asked for stillness: people who set reduced motion
     // start on a still frame, and anyone can stop or start it with the button.
     const button = document.getElementById('toggle');

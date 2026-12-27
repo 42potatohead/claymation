@@ -111,19 +111,25 @@ export function starring(show, { who = [], size = [1080, 1080], still = show.met
     fit();
     // A drawing has a front and hardly a side: it turns toward where it is going, but never out of our sight.
     const front = Math.atan2(view.dir?.[0] ?? 0, view.dir?.[2] ?? 1), turn = () => { group.rotation.y = front + 0.6 * Math.sin(group.rotation.y - front); };
-    const put = ({ seed = 1, ops }, home, tall, wide) => {
+    const put = ({ seed = 1, ops }, home, tall, wide, beside) => {
       const d = kit.doodle([], { seed }); ops.forEach((o) => perform(d, o));
-      const box = new THREE.Group(), k = Math.min(tall / d.height, wide / d.width); box.scale.setScalar(k); box.position.x = -(d.origin[0] + (d.left + d.right) / 2) * k; box.add(d.group); home.add(box);
+      const box = new THREE.Group(), k = Math.min(tall / d.height, wide / d.width) * (beside ? Math.min(1.25, Math.max(0.75, Math.sqrt(d.height / beside))) : 1); box.scale.setScalar(k); box.position.x = -(d.origin[0] + (d.left + d.right) / 2) * k; box.add(d.group); home.add(box);
       d.group.traverse((o) => { if (o.material?.userData.clay) o.material.userData.clay.uClayDetail.value *= 0.85; });   // a set's sun rakes across the marks
-     
-      return { d, seed, home, life: kit.alive(d, { seed, calm: true }) };
+      const mid = (d.left + d.right) / 2, eyes = d.eyes.reduce((s, e) => s + e.p[0], 0) / (d.eyes.length || 1);
+      return { d, seed, home, box, side: Math.abs(eyes - mid) > d.width * 0.17 ? Math.sign(eyes - mid) : 0, life: kit.alive(d, { seed, calm: true }) };
     };
     if (day.sky) Object.assign(ctx.set.backdrop.material, { emissive: new THREE.Color(day.sky), emissiveIntensity: 0.45 });     // paper under warm lamps goes grey
     host.star.dress?.(); group.clear(); for (const o of away) o.visible = false;                    // whatever would sit on its head
-    const cast = [put(who[0], group, height, width), ...who.slice(1, 1 + others.length).map((w, i) => { const g = new THREE.Group(), [x, y, z, h] = others[i]; g.position.set(x, y, z); ctx.scene.add(g); return put(w, g, h, h * 1.1); })];
+    const cast = [put(who[0], group, height, width)];
+    who.slice(1, 1 + others.length).forEach((w, i) => {                                             // a friend drawn big stays big beside the lead
+      const g = new THREE.Group(), [x, y, z, h, inTheWay] = others[i]; if (inTheWay) inTheWay.visible = false;
+      g.position.set(x, y, z); ctx.scene.add(g); cast.push(put(w, g, h, h * 1.1, cast[0].d.height));
+    });
     const floor = group.position.y; let at = -1, low = null;
+    // An animal drawn from the side goes the way its face points.
+    let was = null; const ahead = () => { const { side, box } = cast[0], x = group.position.x, go = was === null ? 0 : Math.sign(Math.round((x - was) * 100)); was = x; if (side && go && Math.sign(box.scale.x) !== side * go) { box.scale.x *= -1; box.position.x *= -1; } };
     const plan = (f) => {
-      host.update((f / 12) % loop, f); turn(); const y = group.position.y; low ??= y; const up = y - Math.min(low, floor || low);
+      host.update((f / 12) % loop, f); ahead(); turn(); const y = group.position.y; low ??= y; const up = y - Math.min(low, floor || low);
       cast.forEach((c, i) => {
         if (!i && up > 0.03) c.life.freeze({ sway: Math.min(1, up * 1.6), mouth: 'oh', look: [0, 0.3] }); else c.life.hold = null;
         const beat = !i && beats?.find(([at]) => at === f); if (beat) c.life.play(beat[1], { mirror: beat[2] });

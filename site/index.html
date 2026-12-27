@@ -47,6 +47,10 @@
       <h1>Draw something. It comes alive <br>in clay.</h1>
       <p class="what" id="what">No video, no AI. Your browser sculpts it from code.</p>
     </div>
+    <script>
+      // A link to a film: say so from the first moment, and leave our cat out of it.
+      if (location.hash.split('.')[1]) { document.documentElement.classList.add('gift'); document.querySelector('.say h1').textContent = 'Somebody made this for you.'; document.querySelector('#what').textContent = 'One moment. It is being set up in clay.'; }
+    </script>
     <p class="hint" id="hint"></p>
     <div class="bench">
       <div class="lumps" id="lumps" role="radiogroup" aria-label="Clay colour"></div>

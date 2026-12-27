@@ -11,6 +11,9 @@
 - A creature hangs where it was drawn until your hand has rested, so a slow drawer can go on with it.
 - **A link to the film.** Copy the link and whoever opens it sees the film you made, in the place you chose and with your words.
 - Clay letters have a heart, `♥`.
+- All five creatures on the table are in the film, and one drawn big stays big.
+- `mountStage({ clear: true })` leaves out the paper behind a scene, so it floats on the page's own colour. The example landing page uses it.
+- The playground stops a loop that never ends and names the line.
 - The README has a whole page with a clay hero to copy, and the example page has a button for it. The scenes are in the npm package, as `claymation/scenes/lily-pond.js` and so on.
 - The playground says so when a piece is cut flat because it outgrew its box, and names the line.
 - `clay({ hand: 1 })`: a surface for close-ups, with thumbed cups that meet in soft ridges, drag lines, and light that soaks through the edges. `clay({ rest: true })` keeps the marks on clay that is bent.

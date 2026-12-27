@@ -43,7 +43,9 @@ const area = (p) => abs(p.reduce((s, [x, y], i) => { const [u, v] = p[(i + 1) % 
 // holds some area.
 export function isClosed(points) {
   const b = box(points), size = hypot(b[2] - b[0], b[3] - b[1]), [a, z] = [points[0], points.at(-1)];
-  return hypot(a[0] - z[0], a[1] - z[1]) < size * 0.34 && area(points) > size * size * 0.06;
+  const gap = hypot(a[0] - z[0], a[1] - z[1]), w = b[2] - b[0], h = b[3] - b[1];
+  if (gap < min(w, h) * 0.8 && area(points) > w * h * 0.56) return true;                        // four fifths of a circle: a child's circle
+  return gap < size * 0.34 && area(points) > size * size * 0.06;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -264,7 +266,7 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const p of d.pieces) { const b = p.mesh.geometry.boundingBox; x0 = min(x0, b.min.x); x1 = max(x1, b.max.x); y0 = min(y0, b.min.y); y1 = max(y1, b.max.y); }
     d.foot = y0; d.height = y1 - y0; d.width = x1 - x0; d.left = x0; d.right = x1;
-    for (const p of d.pieces) p.trunk = d.pieces.some((q) => q.over === p);   // a spine that carries arms and legs stays put, or they would come off
+    for (const p of d.pieces) p.trunk = p === d.head || d.pieces.some((q) => q.over === p);   // a spine that carries arms and legs stays put, or they would come off
     for (const p of d.pieces) p.leg = p.attach && p.reach && p.low < y0 + d.height * 0.06;
   };
 
@@ -285,6 +287,8 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
       p.leg = p.path.at(-1)[1] < body.bounds[1];               // legs hold still while the arms wave
       if (p.leg) return;
       const line = p.path.slice(out), run = [0]; for (let i = 1; i < line.length; i++) run.push(run[i - 1] + hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
+      // An arm that runs down along the body is stuck to it, and waving it would tear a sheet of clay out of its side.
+      const free = ([x, y], i) => min(...body.trace.map(([u, v]) => hypot(u - x, v - y))) >= min(p.r * 1.7, run[i] * 0.45); if (!line.every(free)) return;
       const whole = max(run.at(-1), 0.05), ease = THREE.MathUtils.smoothstep;
       for (let i = 0; i < n; i++) {                        // every edge of the weight fades, or the clay would tear along it
         const x = body.base[i * 3], y = body.base[i * 3 + 1]; let near = Infinity, along = 0;
@@ -370,15 +374,20 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
   // No two people press eyes in the same way: how far apart, how alike, whether there are brows, and the mouth it
   // wears when nothing is happening all come with the seed.
   const pick = (n, k) => abs(Math.floor(sin(seed * 12.9898 + k * 78.233) * 43758.5453)) % n;
-  const look = { apart: [1.04, 1.04, 1.32, 1.6][pick(4, 1)], uneven: [0.05, 0.05, 0.12, 0.24][pick(4, 2)] * (pick(2, 6) ? 1 : -1), brows: pick(5, 3) < 2, rest: ['smile', 'laugh', 'little', 'smirk', 'grin', 'wavy', 'laugh', 'smile'][pick(8, 4)] };
+  const look = { apart: [1.04, 1.04, 1.32, 1.6][pick(4, 1)], uneven: [0.05, 0.05, 0.12, 0.24][pick(4, 2)] * (pick(2, 6) ? 1 : -1), brows: pick(5, 3) < 2, rest: ['smile', 'laugh', 'little', 'smirk', 'grin', 'little', 'laugh', 'smile'][pick(8, 4)] };
 
   // What has been drawn on the body decides about the face. Two dots side by side are its eyes, a line under them is its
   // mouth, and real ones go there instead; anything else, a door or a button, is left in view.
+  // Somebody who drew the body first has the face move to the head when that is drawn: a round thing of its own, up at one end.
+  const headPiece = () => d.pieces.find((p) => {
+    if (p === body || !p.swell || p.on) return false; const [x0, y0, x1, y1] = p.swell.bounds, [a, b, c, e] = body.swell.bounds, w = x1 - x0, h = y1 - y0;
+    return (y0 + y1) / 2 > b + (e - b) * 0.62 && w < h * 1.8 && h < w * 1.8 && w * h > (c - a) * (e - b) * 0.08 && w * h < (c - a) * (e - b) * 1.2;
+  });
   const drawnFace = () => {
     const on = d.pieces.filter((p) => p.on === body), size = max(body.bounds[3] - body.bounds[0], body.bounds[4] - body.bounds[1]);
     const dots = on.filter((p) => p.swell).map((p) => { const [x0, y0, x1, y1] = p.swell.bounds; return { p, x: (x0 + x1) / 2, y: (y0 + y1) / 2, r: max(x1 - x0, y1 - y0) / 2 }; }).filter((q) => q.r < size * 0.17);
     const pairs = dots.flatMap((a, i) => dots.slice(i + 1).map((b) => [a, b])).filter(([a, b]) => abs(a.y - b.y) < size * 0.12 && max(a.r, b.r) < 2.2 * min(a.r, b.r) && abs(a.x - b.x) > a.r + b.r && !dots.some((c) => c !== a && c !== b && !inside(c, a) && !inside(c, b) && abs(c.y - a.y) < size * 0.1));
-    const eyesAt = pairs.sort((p, q) => q[0].y + q[0].r - p[0].y - p[0].r)[0]?.sort((a, b) => a.x - b.x); if (!eyesAt) return { taken: on };
+    const eyesAt = pairs.sort((p, q) => q[0].y + q[0].r - p[0].y - p[0].r)[0]?.sort((a, b) => a.x - b.x); if (!eyesAt) return { taken: on, on: headPiece() };
     const [a, b] = eyesAt, line = on.find((p) => p.path && !p.trace.some(([, y]) => y > min(a.y, b.y)) && abs((box(p.trace)[0] + box(p.trace)[2] - a.x - b.x) / 2) < b.x - a.x), m = line && box(line.trace);
     return { eyes: eyesAt, mouth: m && { x: (m[0] + m[2]) / 2, y: (m[1] + m[3]) / 2, w: (m[2] - m[0]) / 2 }, hide: [a.p, b.p, line, ...on.filter((p) => dots.some((q) => q.p === p && (inside(q, a) || inside(q, b)))), ...d.pieces.filter((p) => p.on === a.p || p.on === b.p)] };
   };
@@ -386,40 +395,40 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
   let faced = null;
   const reface = () => {
     if (!eyes || !body?.surface) return;
-    const now = drawnFace(), key = JSON.stringify([now.eyes?.map((q) => [q.x, q.y, q.r]), now.mouth, now.taken?.map((p) => p.bounds)]); for (const p of d.pieces) p.mesh.visible = !now.hide?.includes(p);
+    const now = drawnFace(); d.head = now.on; if (d.head) d.head.trunk = true; const key = JSON.stringify([now.eyes?.map((q) => [q.x, q.y, q.r]), now.mouth, now.taken?.map((p) => p.bounds), now.on?.bounds]); for (const p of d.pieces) p.mesh.visible = !now.hide?.includes(p);
     if (key === faced) return; faced = key;
     for (const e of d.eyes.splice(0)) { hull.remove(e.group); e.group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); }
     for (const m of Object.values(d.mouths)) { hull.remove(m.mesh); m.mesh.geometry.dispose(); m.mesh.material.dispose(); }
     d.mouths = {}; d.say = mouthAt = null; face(now);
   };
 
-  const face = ({ eyes: drawn, mouth, taken = [] } = {}) => {
+  const face = ({ eyes: drawn, mouth, taken = [], on = body } = {}) => {
     let x, y, r, put, { apart } = look;
-    if (body.surface) {
+    if (on.surface) {
       const covered = (q) => { const e = clamp(q.r * 0.3, 0.035, 0.17); return taken.some(({ bounds: b }) => b[3] > q.x - e * 2.2 && b[0] < q.x + e * 2.2 && b[4] > q.y - e * 2.5 && b[1] < q.y + e * 1.1); };
-      const f = (taken.length && facePlace(body.swell, covered)) || facePlace(body.swell); r = clamp(f.r * 0.3, 0.035, 0.17); x = f.x; y = f.y;
+      const f = (taken.length && facePlace(on.swell, covered)) || facePlace(on.swell); r = clamp(f.r * 0.3, 0.035, 0.17); x = f.x; y = f.y;
       // both eyes on the clay: measure it at their height, move over if they hang off one side, and shrink if they still would
-      const edge = (s, at) => { let q = 0; while (q < r * 9 && body.surface(x + s * q, at) > 0) q += r * 0.12; return q; }, rows = [y - r * 0.4, y, y + r * 0.6], [L, R] = [-1, 1].map((s) => min(...rows.map((at) => edge(s, at)))), need = r * 2.45;
+      const edge = (s, at) => { let q = 0; while (q < r * 9 && on.surface(x + s * q, at) > 0) q += r * 0.12; return q; }, rows = [y - r * 0.4, y, y + r * 0.6], [L, R] = [-1, 1].map((s) => min(...rows.map((at) => edge(s, at)))), need = r * 2.45;
       if (L + R < need * 2) { x += (R - L) / 2; r = max(0.03, r * (L + R) / (need * 2)); } else if (L < need) x += need - L; else if (R < need) x -= need - R;
       const [l, q] = [-1, 1].map((s) => min(...[y - r * 0.4, y, y + r * 0.6].map((at) => edge(s, at)))); apart = clamp(min(l, q) / r - 1.35, 1.04, apart);
-      put = (ex, ey) => { const e = r * 0.5, h = body.surface; const n = new THREE.Vector3(h(ex - e, ey) - h(ex + e, ey), h(ex, ey - e) - h(ex, ey + e), 2 * e); n.z += n.length() * 0.8; return [[ex, ey, h(ex, ey) + r * 0.12], n.normalize()]; };
+      put = (ex, ey) => { const e = r * 0.5, h = on.surface; const n = new THREE.Vector3(h(ex - e, ey) - h(ex + e, ey), h(ex, ey - e) - h(ex, ey + e), 2 * e); n.z += n.length() * 0.8; return [[ex, ey, h(ex, ey) + r * 0.12], n.normalize()]; };
     } else {                                               // a coil looks out of its higher end, or its peak if it has one
-      const a = body.path[0], b = body.path.at(-1), top = body.path.reduce((m, p) => (p[1] > m[1] ? p : m)), peak = top[1] - max(a[1], b[1]) > (body.bounds[4] - body.bounds[1]) * 0.35, end = peak ? top : a[1] >= b[1] ? a : b; r = body.r * 0.85; apart = 1.04; [x, y] = end; y += body.r * 0.5;
-      put = (ex, ey) => [[ex, ey, body.r * 0.75], new THREE.Vector3(0, 0, 1)];
+      const a = on.path[0], b = on.path.at(-1), top = on.path.reduce((m, p) => (p[1] > m[1] ? p : m)), peak = top[1] - max(a[1], b[1]) > (on.bounds[4] - on.bounds[1]) * 0.35, end = peak ? top : a[1] >= b[1] ? a : b; r = on.r * 0.85; apart = 1.04; [x, y] = end; y += on.r * 0.5;
+      put = (ex, ey) => [[ex, ey, on.r * 0.75], new THREE.Vector3(0, 0, 1)];
     }
-    while (apart > 1.04 && body.surface && [-1, 1].some((s) => body.surface(x + s * r * (apart + 0.85), y) <= r * 0.5)) apart = max(1.04, apart - 0.14);   // both on the head
+    while (apart > 1.04 && on.surface && [-1, 1].some((s) => on.surface(x + s * r * (apart + 0.85), y) <= r * 0.5)) apart = max(1.04, apart - 0.14);   // both on the head
     if (drawn) { const [a, b] = drawn; x = (a.x + b.x) / 2; y = (a.y + b.y) / 2; r = clamp(max(a.r, b.r, min(r, (b.x - a.x) * 0.42)), 0.035, (b.x - a.x) * 0.52); }
-    for (const s of [-1, 1]) { const at = drawn?.[s < 0 ? 0 : 1], e = makeEye(r * (1 - s * look.uneven), d.coat, seed + s, look.brows ? s : 0); [e.p, e.n] = at ? put(at.x, at.y) : put(x + s * r * apart, y + (s < 0 ? r * 0.06 : 0)); d.eyes.push(e); hull.add(e.group); }
-    if (!body.surface) return;
+    for (const s of [-1, 1]) { const at = drawn?.[s < 0 ? 0 : 1], e = makeEye(r * (1 - s * look.uneven), d.coat, seed + s, look.brows && !drawn ? s : 0); [e.p, e.n] = at ? put(at.x, at.y) : put(x + s * r * apart, y + (s < 0 ? r * 0.06 : 0)); d.eyes.push(e); hull.add(e.group); }
+    if (!on.surface) return;
     if (mouth) x = mouth.x;
-    const my = mouth ? mouth.y : y - r * 2.05, reach = (s) => { let q = 0; while (q < r * 3 && body.surface(x + s * q, my - r * 0.3) > r * 0.4) q += r * 0.1; return q; }, [ml, mr] = [reach(-1), reach(1)];
+    const my = mouth ? mouth.y : y - r * 2.05, reach = (s) => { let q = 0; while (q < r * 3 && on.surface(x + s * q, my - r * 0.3) > r * 0.4) q += r * 0.1; return q; }, [ml, mr] = [reach(-1), reach(1)];
     const w = min(mouth ? max(mouth.w, r * 0.6) : r * 1.15, (ml + mr) / 2.5); x += ml < w * 1.25 ? w * 1.25 - ml : mr < w * 1.25 ? mr - w * 1.25 : 0;       // all of the mouth on the clay
     const dark = isDark(d.coat) ? new THREE.Color(0xb9a489) : new THREE.Color(d.coat).multiplyScalar(0.22);
     if (w < r * 0.4) return;
     mouthAt = [x, my, w * 1.25, r * 0.85];
     d.say = (name) => {                                    // a mouth is made the first time it is needed, then kept
       if (d.mouths[name]) return;
-      const at = MOUTHS[name === 'smile' ? look.rest : name], path = Array.from({ length: 25 }, (_, i) => { const [u, v] = at(i / 12 - 1), px = x + u * w, py = my + v * w; return [px, py, body.surface(px, py) + r * 0.02]; });
+      const at = MOUTHS[name === 'smile' ? look.rest : name], path = Array.from({ length: 25 }, (_, i) => { const [u, v] = at(i / 12 - 1), px = x + u * w, py = my + v * w; return [px, py, on.surface(px, py) + r * 0.02]; });
       const b = box(path), k = r * 0.17, zs = path.map((p) => p[2]);
       const mesh = makePiece(sd.coil(path, k), [b[0] - k * 1.5, b[1] - k * 1.5, min(...zs) - k * 1.5, b[2] + k * 1.5, b[3] + k * 1.5, max(...zs) + k * 1.5], dark, { seed, scale: 1 / r, detail: 3 / k });
       const piece = { kind: 'mouth', name }; install(piece, mesh); d.mouths[name] = piece;
@@ -431,7 +440,10 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
     const b = box(points), size = hypot(b[2] - b[0], b[3] - b[1]);
     if (!d.origin) { d.origin = [(b[0] + b[2]) / 2, b[1]]; d.coat = color; }
     const closed = isClosed(points), pts = tidy(local ? points : points.map(([x, y]) => [x - d.origin[0], y - d.origin[1]]), max(size / 70, 0.012));
-    const met = body ? joint(closed ? [...pts] : pts) : null, piece = closed ? cushionPiece(pts, color) : coilPiece(pts, color); piece.trace = pts;
+    const met = body ? joint(closed ? [...pts] : pts) : null;
+    // A head drawn just short of its body is brought up to it, or it would float there.
+    if (closed && met?.to && met.gap < 0.16) { const [x, y] = pts[min(met.i, pts.length - 1)], k = (met.gap + line) / met.gap; pts.forEach((p, n) => { pts[n] = [p[0] + (met.to[0] - x) * k, p[1] + (met.to[1] - y) * k]; }); }
+    const piece = closed ? cushionPiece(pts, color) : coilPiece(pts, color); piece.trace = pts;
     d.pieces.push(piece); body ??= piece; build(piece); if (met) hang(piece, met); refit();
     if (piece === body) { if (eyes) face(); } else { d.done.push({ piece }); reface(); }
     d.pose();
@@ -442,7 +454,7 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
   let stretching = null;
   const limb = (path) => {
     const b0 = body.bounds, size = max(b0[3] - b0[0], b0[4] - b0[1]), len = path.reduce((s, p, i) => s + (i ? hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1]) : 0), 0);
-    const r0 = size * 0.12 / sqrt(1 + len / size), r1 = r0 * 0.72, b = box(path), z = r0 * 1.5;
+    const down = (q) => q.at(-1)[1] < b0[1], twin = down(path) && d.pulls.find((p) => down(p.path)), r0 = twin ? twin.r : size * 0.12 / sqrt(1 + len / size), r1 = r0 * 0.72, b = box(path), z = r0 * 1.5;
     return { path, f: op.blend(r0 * 0.6, sd.coil(path.map(([x, y]) => [x, y, 0]), r0, r1), sd.sphere(...path.at(-1), 0, r1 * 1.18)), bounds: [b[0] - z, b[1] - z, -z, b[2] + z, b[3] + z, z], r: r0 };
   };
   d.pull = (path, done = false) => {

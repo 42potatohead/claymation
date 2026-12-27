@@ -189,3 +189,21 @@ test('a piece says when its box cuts it, but not when only its base is flat', ()
   const cost = (box) => kit.sculptCost(kit.sculpt(kit.sd.sphere(0, 0, 0, 0.5), box, { detail: 30 }));
   assert.deepEqual(cost([-0.6, 0, -0.6, 0.6, 0.3, 0.6]).cut, ['top']); assert.equal(cost([-0.6, 0, -0.6, 0.6, 0.6, 0.6]).cut, undefined);
 });
+
+test('a head drawn just short of its body is brought to it and wears the face, and what was drawn is left as it was', () => {
+  const head = ring(0.18, 30, 1, 0).map(([x, y]) => [x + 0.55, y + 1.02]), before = JSON.stringify(head);
+  const d = kit.doodle([{ points: ring(0.5) }], { seed: 5 }); d.add({ points: head });
+  assert.equal(JSON.stringify(head), before); assert.ok(d.eyes.every((e) => e.p[1] > 0.8), 'eyes on the head');
+});
+
+test('a circle that stops short is a circle, and a U is a line', () => {
+  assert.ok(kit.isClosed(ring(0.5, 40).slice(0, 33))); assert.ok(!kit.isClosed([[0, 1], [0, 0.5], [0, 0], [0.35, 0], [0.7, 0], [0.7, 0.5], [0.7, 1]]));
+});
+
+test('everybody drawn is in the film, and waving an arm along the body tears nothing', async () => {
+  const { starring } = await import('../skills/claymation/assets/scenes/doodle.js');
+  for (const name of ['lily-pond', 'balloon-hill', 'clay-letters']) assert.equal((fs.readFileSync(new URL(`../skills/claymation/assets/scenes/${name}.js`, import.meta.url), 'utf8').match(/others: (\[\[.*?\]\])/)[1].match(/\[-?\d/g) ?? []).length, 4, `${name} has room for five`);
+  assert.equal(typeof starring, 'function');
+  const d = kit.doodle([{ points: ring(0.5) }], { seed: 5 }); d.pull([[0.4, 0], [0.56, -0.05], [0.58, -0.3], [0.56, -0.5]], true);
+  assert.ok(!d.body.swing || d.body.swing.every((v) => v === 0), 'an arm lying along the body stays put');
+});

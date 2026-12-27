@@ -84,7 +84,7 @@ export function build({ THREE, kit, scene, camera, aspect, say }) {
   const beat = (t, at) => { const q = (t - at) / 0.25; return q > 0 && q < 1 ? Math.sin(q * Math.PI) * (1 - q * 0.3) : 0; };
 
   return {
-    star: { group: heart, ...(say ? { height: 1.5, width: 1.9, others: [[1.5, 0, 0.45, 1], [-1.5, 0, 0.45, 0.85]], away: [pot, cactus], view: { target: [0, top / 2 + 0.05, 0], dir: [0, 0.2, 1], width: 4.5, height: top + 1 } }
+    star: { group: heart, ...(say ? { height: 1.5, width: 1.9, others: [[1.5, 0, 0.45, 1], [-1.5, 0, 0.45, 0.85], [-0.95, 0, 1.2, 0.6, pin], [0.95, 0, 1.2, 0.6, sheet]], away: [pot, cactus], view: { target: [0, top / 2 + 0.05, 0], dir: [0, 0.2, 1], width: 4.5, height: top + 1 } }
       : { height: 1.5, width: 1.05, view: { target: [0.02, 1.0, 0.15], dir: [0, 0.26, 1], width: 4.8, height: 2.9 } }),
       beats: [[2, 'look', true], [22, 'hop'], [36, 'wave'], [48, 'dance']] },   // who can be recast: see starring() in doodle.js
     resize: fit,

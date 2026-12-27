@@ -185,6 +185,20 @@ function params() {
   return q.toString();
 }
 
+// A loop that never ends would freeze this page along with the scene, so each one checks the clock as it goes round.
+// The check sits on the loop's own line, which keeps every line number the same.
+function guarded(code) {
+  const edits = [], tree = javascript().language.parser.parse(code); let broken = false;
+  tree.iterate({ enter(n) {
+    if (n.type.isError) broken = true;
+    if (!/^(For|While|Do)Statement$/.test(n.name)) return;
+    const body = n.node.getChild('Statement') ?? n.node.getChild('Block') ?? n.node.lastChild; if (!body) return;
+    if (body.name === 'Block') edits.push([body.from + 1, ' __round();']); else edits.push([body.from, '{ __round(); '], [body.to, ' }']);
+  } });
+  if (broken) return code;
+  return edits.sort((a, b) => b[0] - a[0]).reduce((s, [at, text]) => s.slice(0, at) + text + s.slice(at), code);
+}
+
 function run() {
   clearTimeout(timer);
   const id = ++runId, code = doc();
@@ -215,7 +229,7 @@ function run() {
     const api = next.contentWindow.claymation;
     if (!api) return failed('The preview could not load three.js. Check your connection and run again.');
     let mounted = false;
-    const s = await api.run(code, {
+    const s = await api.run(guarded(code), {
       params: params(),
       onReport: (r) => {
         if (r.type === 'log') return log(r.level, r.message);

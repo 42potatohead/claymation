@@ -38,8 +38,11 @@ const BADGE = `
   </style>
 `;
 
-// Over the hero example: what it is, and the code for a hero like it, which is the README's own.
-const hero = fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8').match(/```html\n([\s\S]*?)```/)[1];
+// Over the hero example: what it is, and the code for that very hero, as a page of its own that runs from anywhere.
+const landing = fs.readFileSync(path.join(dir, 'pages/landing/index.html'), 'utf8'), version = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+const hero = landing.replace(/\n  <header>[\s\S]*?<\/header>/, '').replace(/\n\s*<section class="features"[\s\S]*?<\/section>/, '').replace(/\n  <footer>.*<\/footer>/, '').replace(/\n  <!--[\s\S]*?-->/, '')
+  .replace(/\n    (header|\.logo|nav|\.features|\.card|\.blob|footer)[^\n]*/g, '').replace(/, nav a:focus-visible/, '')
+  .replaceAll('../../', `https://cdn.jsdelivr.net/npm/claymation@${version}/skills/claymation/assets/`).replace('url(hero.webp)', `url(${site}pages/landing/hero.webp)`);
 const BAR = `
   <div class="cm-bar"><span>An example page made with <a href="${site}">claymation</a>.</span> <button type="button">Copy this hero</button> <a href="${repo}/blob/main/skills/claymation/assets/pages/landing/index.html">See the whole page's code</a></div>
   <template id="cm-hero">${hero.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</template>

@@ -32,6 +32,10 @@ for (const level of ['log', 'info', 'warn', 'error']) {
 }
 function safe(v) { try { return JSON.stringify(v, (k, x) => (typeof x === 'number' && !Number.isInteger(x) ? +x.toFixed(4) : x)) ?? String(v); } catch { return String(v); } }
 
+// Called by every loop in the scene. The beat only comes round when nothing is hogging the page.
+let beat = performance.now(), rounds = 0; setInterval(() => { beat = performance.now(); }, 200);
+window.__round = () => { if (++rounds % 512 === 0 && performance.now() - beat > 9000) { beat = performance.now(); throw new Error('Stopped: a loop here has been going for 9 seconds. Does it ever end?'); } };
+
 let stage = null, broken = false;
 // An error after the scene has mounted (in update() or resize()) would otherwise repeat on every frame: report it
 // once and hold the frame, so the person can read it and fix the line.

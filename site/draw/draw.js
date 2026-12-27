@@ -134,7 +134,7 @@ function ownerOf(points) {
     let joined = points, touch = on > 0.6 || ends.some((i) => solidAt(b, points[i])) || (mine && on > 0 && on < 0.6);
     if (!touch && !on) for (const end of ends) for (const reach of mine ? [0.06, 0.12, 0.19, 0.28, 0.38] : [0.06, 0.12, 0.19]) for (let k = 0; k < 12 && !touch; k++) {
       const p = [points[end][0] + reach * Math.cos(k * 0.5236), points[end][1] + reach * Math.sin(k * 0.5236)];
-      if (solidAt(b, p)) { touch = true; joined = end ? [...points, p] : [p, ...points]; }
+      if (solidAt(b, p)) { touch = true; if (!kit.isClosed(points)) joined = end ? [...points, p] : [p, ...points]; }
     }
     if (touch && on + 0.01 > most) { most = on + 0.01; best = [b, joined]; }
   }

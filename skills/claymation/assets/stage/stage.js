@@ -20,11 +20,11 @@
 import * as THREE from 'three';
 import { createStage } from '../lib/claystage.js';
 
-export async function mountStage({ scene, canvas, params = new URLSearchParams(), overrides: extra = {}, note = null, button = null, pixelRatio = 2, maxPixels = 2.2e6, keys = !canvas } = {}) {
+export async function mountStage({ scene, canvas, params = new URLSearchParams(), overrides: extra = {}, note = null, button = null, pixelRatio = 2, maxPixels = 2.2e6, keys = !canvas, clear = false } = {}) {
   const mod = typeof scene === 'string' ? await import(new URL(scene, document.baseURI).href) : scene;
   const fullPage = !canvas;
   if (!canvas) { canvas = document.createElement('canvas'); document.body.prepend(canvas); }
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: clear, antialias: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
   const size = () => [canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight];
   let quality = 1;   // lowered by the frame timer below when the GPU cannot keep up
   const dpr = () => {
@@ -43,7 +43,9 @@ export async function mountStage({ scene, canvas, params = new URLSearchParams()
   // Sculpting is synchronous and takes a second or two: let the page paint the note first.
   await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
   const [w, h] = size();
+  if (clear) { overrides.lens = overrides.lens === false ? false : { ...overrides.lens, clear: true, vignette: 0 }; renderer.setClearColor(0, 0); }
   const stage = await createStage(mod, { renderer, width: w, height: h, overrides });
+  if (clear) { for (const o of stage.live?.bleeds ?? []) o.visible = false; stage.set.backdrop.visible = false; stage.scene.background = null; }
   if (fullPage && mod.meta?.set?.backdrop != null) document.body.style.background = '#' + new THREE.Color(mod.meta.set.backdrop).getHexString();
 
   let controls = null, dirty = false;

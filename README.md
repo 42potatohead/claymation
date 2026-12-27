@@ -45,7 +45,7 @@ export const meta = { seconds: 2, light: 'studio', set: { backdrop: 0xf3c871 }, 
 
 export function build({ kit, scene, camera, aspect }) {
   const { sd, op, piece, eye } = kit;
-  kit.frame(camera, aspect, { target: [0, 0.72, 0], dir: [0.12, 0.3, 1], width: 2.3, height: 1.9 });
+  kit.frame(camera, aspect, { target: [0, 0.82, 0], dir: [0.12, 0.3, 1], width: 2.3, height: 2.3 });
 
   // kit.sd has the shapes and kit.op joins them. A piece is a shape, the box it fits in (two corners) and a colour.
   const ear = (side) => sd.capsule([side * 0.15, 0.75, 0], [side * 0.22, 1.22, 0], 0.1, 0.075);
@@ -85,15 +85,15 @@ The same files play live. This is a whole page, with the balloon island as its h
   "three": "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/"
 } }</script>
-<canvas id="hero" style="display: block; width: 100%; aspect-ratio: 16 / 9"></canvas>
+<canvas id="hero" style="display: block; background: #9fd3ea; width: 100%; aspect-ratio: 16 / 9"></canvas>
 <script type="module">
   const kit = 'https://cdn.jsdelivr.net/npm/claymation@1.4.0/skills/claymation/assets/';
   const { mountStage } = await import(kit + 'stage/stage.js');
-  await mountStage({ scene: kit + 'scenes/balloon-hill.js', canvas: document.querySelector('#hero'), overrides: { lens: { vignette: 0 } } });
+  await mountStage({ scene: kit + 'scenes/balloon-hill.js', canvas: document.querySelector('#hero'), clear: true });
 </script>
 ```
 
-It downloads about 210 KB, three.js included, and sculpts the island in the browser. The canvas keeps its size, plays while it is on screen, and holds still for people who ask for less motion.
+It downloads about 210 KB, three.js included, and sculpts the island in the browser. `clear` leaves the paper out, so the island floats on any colour of yours. The canvas keeps its size, plays while it is on screen, and holds still for people who ask for less motion.
 
 [Using the kit in your own code](docs/library.md) covers bundlers, clay letters and logos, drawings, and exporting.
 

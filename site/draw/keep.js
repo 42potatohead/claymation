@@ -28,11 +28,11 @@ export function keep({ recipe, encode, sceneCode, drawing, starring, kit, given,
   const copy = async (text, done) => { try { await navigator.clipboard.writeText(text); return done; } catch { return `Could not copy. Here it is: ${text}`; } };
   const films = {};                                                         // the films shot of this drawing, by place
   let who = [], place = 'pond', asked = false, set = null, turn = 0, busy = false;
-  const word = () => { const f = films[place]; filmButton.textContent = f && sharable(f.blob, `x.${f.ext}`) ? 'Share the film' : 'Save the film'; };
+  const word = () => { const f = films[place]; filmButton.textContent = f && sharable(f.blob, `x.${f.ext}`) ? 'Share the film' : matchMedia('(pointer: coarse)').matches && !f ? 'Make the film' : 'Save the film'; };
   const strike = () => { set?.done(); set = null; };
 
   async function build() {
-    const mine = ++turn; if (!set) { const c = document.createElement('canvas'), from = still(), k = Math.min(from.width, from.height); c.width = c.height = 540; c.getContext('2d').drawImage(from, (from.width - k) / 2, from.height - k, k, k, 0, 0, 540, 540); screen.replaceChildren(c); } strike(); busy = false; word(); say(''); shelf.dataset.wait = 'Setting the scene'; await new Promise((r) => setTimeout(r, 60));
+    const mine = ++turn; if (document.documentElement.classList.contains('gift')) screen.replaceChildren(); else if (!set) { const c = document.createElement('canvas'), from = still(), k = Math.min(from.width, from.height); c.width = c.height = 540; c.getContext('2d').drawImage(from, (from.width - k) / 2, from.height - k, k, k, 0, 0, 540, 540); screen.replaceChildren(c); } strike(); busy = false; word(); say(''); shelf.dataset.wait = 'Setting the scene'; await new Promise((r) => setTimeout(r, 60));
     try {
       const { studio } = await import('./film.js'), scene = PLACES[place] ? starring(await PLACES[place](), { who, say: place === 'hello' ? words() : undefined }) : drawing({ ...posed(who, kit), seconds: 8 });
       if (mine !== turn) return; const made = await studio(scene, SHAPE); if (mine !== turn) return made.done();
@@ -65,7 +65,7 @@ export function keep({ recipe, encode, sceneCode, drawing, starring, kit, given,
   if (given && Object.hasOwn(PLACES, given.place)) {
     asked = true; stand(given.place); if (given.words) $('#word').value = given.words.slice(0, 24);
     const [title, back] = [$('#shelfName'), $('#close')].map((el) => { const was = el.textContent; return (t) => { el.textContent = t ?? was; }; });
-    title('Somebody made this for you.'); back('Draw one back'); shelf.addEventListener('close', () => { title(); back(); }, { once: true }); show();
+    title('Somebody made this for you.'); back('Draw one back'); shelf.addEventListener('close', () => { title(); back(); document.documentElement.classList.remove('gift'); }, { once: true }); show();
   }
   for (const r of document.querySelectorAll('[name=place]')) r.onchange = () => { place = r.value; asked = true; lead(); build(); };
   shelf.addEventListener('close', () => { turn++; strike(); setOpen(false); });

@@ -10,11 +10,11 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 const TILT = {
   uniforms: {
     tDiffuse: { value: null }, uDir: { value: new THREE.Vector2(1, 0) }, uRes: { value: new THREE.Vector2(1, 1) },
-    uFocus: { value: 0.5 }, uBand: { value: 0.18 }, uBlur: { value: 2.5 },
+    uFocus: { value: 0.5 }, uBand: { value: 0.18 }, uBlur: { value: 2.5 }, uClear: { value: 0 },
   },
   vertexShader: /* glsl */`varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */`
-    uniform sampler2D tDiffuse; uniform vec2 uDir; uniform vec2 uRes; uniform float uFocus; uniform float uBand; uniform float uBlur;
+    uniform sampler2D tDiffuse; uniform vec2 uDir; uniform vec2 uRes; uniform float uFocus; uniform float uBand; uniform float uBlur; uniform float uClear;
     varying vec2 vUv;
     void main(){
       float d = max(abs(vUv.y - uFocus) - uBand, 0.0);
@@ -29,14 +29,15 @@ const TILT = {
         sum += texture2D(tDiffuse, vUv + stp * x) * w; wsum += w;
       }
       gl_FragColor = sum / wsum;
+      if (uClear > 0.5) gl_FragColor.rgb /= max(gl_FragColor.a, 0.001);   // a see-through edge keeps its own colour through the tone curve
     }`,
 };
 
 const FINISH = {
-  uniforms: { tDiffuse: { value: null }, uVignette: { value: 0.28 }, uGrain: { value: 0.035 }, uSeed: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) } },
+  uniforms: { tDiffuse: { value: null }, uVignette: { value: 0.28 }, uGrain: { value: 0.035 }, uSeed: { value: 0 }, uClear: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) } },
   vertexShader: TILT.vertexShader,
   fragmentShader: /* glsl */`
-    uniform sampler2D tDiffuse; uniform float uVignette; uniform float uGrain; uniform float uSeed; uniform vec2 uRes;
+    uniform sampler2D tDiffuse; uniform float uVignette; uniform float uGrain; uniform float uSeed; uniform float uClear; uniform vec2 uRes;
     varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + uSeed) * 43758.5453); }
     void main(){
@@ -44,13 +45,14 @@ const FINISH = {
       vec2 q = vUv - 0.5; q.x *= uRes.x / uRes.y;
       c.rgb *= 1.0 - uVignette * smoothstep(0.35, 1.05, length(q));
       c.rgb += (h(floor(vUv * uRes)) - 0.5) * uGrain;
+      if (uClear > 0.5) c.rgb *= c.a;
       gl_FragColor = c;
     }`,
 };
 
 // Returns { composer, render(frame), set(opts) }. focus: screen height of the sharp band (0 bottom, 1 top).
 // blur: 0 switches the lens off; 2.5 is a believable macro lens; 5 is a strong toy-model look.
-export function clayLens(renderer, scene, camera, { focus = 0.45, band = 0.16, blur = 2.5, vignette = 0.28, grain = 0.03 } = {}) {
+export function clayLens(renderer, scene, camera, { focus = 0.45, band = 0.16, blur = 2.5, vignette = 0.28, grain = 0.03, clear = false } = {}) {
   const size = renderer.getSize(new THREE.Vector2());
   let pr = renderer.getPixelRatio();
   const gl2 = renderer.capabilities.isWebGL2;
@@ -59,14 +61,14 @@ export function clayLens(renderer, scene, camera, { focus = 0.45, band = 0.16, b
   const composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera));
   const h = new ShaderPass(TILT), v = new ShaderPass(TILT), f = new ShaderPass(FINISH);
-  v.uniforms.uDir.value.set(0, 1);
+  v.uniforms.uDir.value.set(0, 1); v.uniforms.uClear.value = f.uniforms.uClear.value = clear ? 1 : 0;
   composer.addPass(h); composer.addPass(v); composer.addPass(new OutputPass()); composer.addPass(f);
   const set = (o = {}) => {
     for (const p of [h, v]) {
       p.uniforms.uRes.value.set(size.x * pr, size.y * pr);
       if (o.focus != null) p.uniforms.uFocus.value = o.focus;
       if (o.band != null) p.uniforms.uBand.value = o.band;
-      if (o.blur != null) { p.uniforms.uBlur.value = o.blur; p.enabled = o.blur > 0; }   // two full screens of nothing otherwise
+      if (o.blur != null) { p.uniforms.uBlur.value = o.blur; p.enabled = o.blur > 0 || (clear && p === v); }   // two full screens of nothing otherwise
     }
     f.uniforms.uRes.value.set(size.x * pr, size.y * pr);
     if (o.vignette != null) f.uniforms.uVignette.value = o.vignette;

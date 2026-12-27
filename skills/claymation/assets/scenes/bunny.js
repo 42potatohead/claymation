@@ -3,7 +3,7 @@ export const meta = { seconds: 2, light: 'studio', set: { backdrop: 0xf3c871 }, 
 
 export function build({ kit, scene, camera, aspect }) {
   const { sd, op, piece, eye } = kit;
-  kit.frame(camera, aspect, { target: [0, 0.72, 0], dir: [0.12, 0.3, 1], width: 2.3, height: 1.9 });
+  kit.frame(camera, aspect, { target: [0, 0.82, 0], dir: [0.12, 0.3, 1], width: 2.3, height: 2.3 });
 
   // kit.sd has the shapes and kit.op joins them. A piece is a shape, the box it fits in (two corners) and a colour.
   const ear = (side) => sd.capsule([side * 0.15, 0.75, 0], [side * 0.22, 1.22, 0], 0.1, 0.075);

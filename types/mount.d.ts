@@ -15,6 +15,8 @@ export interface MountOptions {
   button?: HTMLButtonElement | null;
   pixelRatio?: number;
   maxPixels?: number;
+  /** Leave out the paper behind the set, so the scene floats on the page's own colour. Best for things that stand on nothing. */
+  clear?: boolean;
   /** Space pauses, s saves a PNG. On for a full page, off when you pass a canvas. */
   keys?: boolean;
 }

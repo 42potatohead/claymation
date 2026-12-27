@@ -51,6 +51,8 @@ import * as hello from './hello.js';
 await mountStage({ scene: hello, canvas: document.querySelector('#hero') });
 ```
 
+`clear: true` leaves out the paper behind the set, so the scene floats on the page's own colour. It suits things that stand on nothing, such as the balloon island: a shadow on the paper goes with the paper.
+
 The pieces are there on their own too, for a three.js app of your own: `piece()`, `clay()`, `claySet()` and the rest from `claymation/kit`, the lens from `claymation/post`, and `createStage()` from `claymation/stage`. Types are included (add `@types/three@0.162` for three's own).
 
 ## Drawings that come alive
