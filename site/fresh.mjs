@@ -1,4 +1,4 @@
-// Run last by site/build.mjs, on the built folder. Browsers keep a file for ten minutes and GitHub Pages cannot
+// Run by site/build.mjs, on the built folder. Browsers keep a file for ten minutes and GitHub Pages cannot
 // tell them otherwise, so somebody who was here just before a release would run new pages on old files. Every script
 // and style sheet gets the release in its address, ?v=…, through the pages' import maps, so that the files
 // themselves stay as they are in the repo. Pages also ask for all of their modules at once instead of finding

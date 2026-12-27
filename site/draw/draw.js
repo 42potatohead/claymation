@@ -60,7 +60,9 @@ function layPalette() {
 
 // ---- the crayon. The line in progress is drawn on a sheet of its own over the clay, so it keeps up with the hand.
 let grains = {};
-function size() { const k = min(devicePixelRatio || 1, 2); ink.width = canvas.clientWidth * k; ink.height = canvas.clientHeight * k; pen.setTransform(k, 0, 0, k, 0, 0); grains = {}; }
+// Setting a canvas's size empties it, so what is on the paper is drawn again: a phone's address bar slides away, or
+// the stage lowers its quality, in the middle of somebody's line.
+function size() { const k = min(devicePixelRatio || 1, 2); ink.width = canvas.clientWidth * k; ink.height = canvas.clientHeight * k; pen.setTransform(k, 0, 0, k, 0, 0); grains = {}; paint(); }
 function grain(name) {
   if (grains[name]) return grains[name];
   const c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'), im = g.createImageData(160, 160), n = COLORS[name];
@@ -99,10 +101,11 @@ function* settle(b, piece, from, lines) {               // new clay stuck on: it
   for (const k of [0.15, 0.7, 1.35, 0.92, 1]) { if (piece) piece.pop = k; b.life.at[1] = b.up + from * max(0, 1 - k); yield; if (k === 0.15) wipe(lines); }
   b.life.at[1] = b.up; b.life.hold = null; b.life.play('giggle'); yield* until(b);
 }
-function birth(ops, { seed = 1 + Math.floor(Math.random() * 250), quick = false, lines } = {}) {
+const anySeed = () => 1 + Math.floor(Math.random() * 250);
+function birth(ops, { seed = anySeed(), quick = false, lines, made } = {}) {
   if (beings.length >= MOST) moves.push(goHome(beings.find((q) => q.guest) ?? beings[0]));
-  const d = kit.doodle([], { seed }), b = { d, seed, ops: [], life: kit.alive(d, { seed, calm: calm.matches }) };
-  for (const o of ops) { perform(d, o); b.ops.push(o); }
+  const d = made ?? kit.doodle([], { seed }), b = { d, seed, ops: [], life: kit.alive(d, { seed, calm: calm.matches }) };
+  for (const o of ops) { if (!made) perform(d, o); b.ops.push(o); }
   const low = max(0, min(...ops[0].stroke.map((p) => p[1])) + d.foot);
   b.low = low; b.up = aloft(ops, d); stage.scene.add(d.group); beings.push(b);
   if (quick || calm.matches) { b.life.at[1] = b.up; wipe(lines); d.pose(); } else { for (const l of lines ?? []) l.of = b; d.group.visible = false; b.life.at[1] = low; b.script = arrive(b, low, lines); }   // not before its first pose
@@ -175,6 +178,15 @@ function rest() {
   resting = setTimeout(rise, pace);
 }
 const busyDrawing = () => { clearTimeout(resting); clearInterval(filling); };
+// Sculpting a drawing of many pieces takes up to a second, and the page would stand still for it. So the clay is made
+// a piece or two at a time, out of sight, while the crayon lines still lie on the paper.
+const rising = [];                                  // { lines, ops, d, i, done }
+function sculptOn(budget = Infinity) {
+  const from = performance.now();
+  while (rising.length) { const job = rising[0]; if (job.i < job.ops.length) perform(job.d, job.ops[job.i++]); else { rising.shift(); job.done(); } if (performance.now() - from > budget) return; }
+}
+// Somebody draws on, or takes it back, before it is up: then it never was more than a drawing.
+function lieDown() { for (const { lines, d } of rising.splice(0)) { d.dispose(); sheet.push(...lines); } }
 function rise() {
   busyDrawing(); const left = sheet.splice(0), groups = [];
   while (left.length) { const g = [left.shift()]; for (let i = 0; i < g.length; i++) for (let k = left.length - 1; k >= 0; k--) if (near(g[i], left[k])) g.push(...left.splice(k, 1)); groups.push(g); }
@@ -188,7 +200,7 @@ function rise() {
     if (under) { under.push(...g); groups.splice(groups.indexOf(g), 1); }
   }
   for (const g of groups) {
-    if (beings.length < MOST || beings.some((b) => b.guest)) { raise(g); continue; }
+    if (beings.length + rising.length < MOST || beings.some((b) => b.guest)) { raise(g); continue; }
     wipe(g); note('Seven fit on the table. Undo one, or start a clean sheet.');            // nobody who is already here has to go for it
   }
 }
@@ -202,8 +214,11 @@ function raise(all) {
   // A mark in the colour of the clay it is on would not show, so it is pressed on in black, or bone on black.
   for (const l of lines) { const on = !l.limb && lines.find((o) => o !== l && o.color === l.color && holds(o, l)); if (on) l.color = contrast(on.color); }
   const [x0, y0, x1] = spanOf(body.points), o = [(x0 + x1) / 2, y0], order = [body, ...lines.filter((l) => l !== body).sort((a, b) => lines.indexOf(a) - lines.indexOf(b))];
-  const drawnAs = all.map((l) => ({ ...l })), made = birth(order.map((l) => ({ stroke: l === body ? l.points : l.points.map(([x, y]) => [x - o[0], y - o[1]]), color: l.color })), { lines: all });
-  if (!made.script) makeRoom(made, extent(made)); picked = false; history.push({ b: made, made: true }); for (let i = 1; i < order.length; i++) history.push({ b: made }); made.fresh = !calm.matches && drawnAs; made.born = [made.d.origin[0], made.low]; pace = max(800, pace * 0.8); plop(); store();
+  const drawnAs = all.map((l) => ({ ...l })), seed = anySeed(), ops = order.map((l) => ({ stroke: l === body ? l.points : l.points.map(([x, y]) => [x - o[0], y - o[1]]), color: l.color }));
+  rising.push({ lines: all, ops, d: kit.doodle([], { seed }), i: 0, done() { stand(birth(ops, { seed, lines: all, made: this.d }), drawnAs); } }); if (calm.matches) sculptOn();
+}
+function stand(made, drawnAs) {
+  if (!made.script) makeRoom(made, extent(made)); picked = false; history.push({ b: made, made: true }); for (let i = 1; i < made.ops.length; i++) history.push({ b: made }); made.fresh = !calm.matches && drawnAs; made.born = [made.d.origin[0], made.low]; pace = max(800, pace * 0.8); plop(); store();
   if (!chosen) { const names = Object.keys(COLORS); choose(names[(names.indexOf(color) + 1 + Math.floor(Math.random() * 5)) % 6], true); }
 }
 
@@ -252,6 +267,7 @@ function drawn(raw, name = color, on = null, held = null) {
   if (sheet.length >= 24) rise(); else rest();
 }
 function undo() {
+  lieDown();
   if (sheet.length) { busyDrawing(); wipe([sheet.pop()]); plop(); rest(); store(); return; }
   if (history.at(-1)?.cleared) { const { who, guest } = history.pop().cleared; history = who.map(({ seed, ops }, i) => { const b = birth(ops, { seed, quick: true }); b.guest = guest[i]; return { b, made: true }; }).filter(({ b }) => !b.guest); plop(); fit(); store(); refresh(); return; }
   const last = history.pop(); if (!last || !beings.includes(last.b)) return last && undo();
@@ -324,7 +340,7 @@ const work = () => {
   else if (hand.dirty) b.d.pull(simplify(hand.path, 0.012));
   hand.dirty = false;
 };
-const step = live.update; live.update = (...a) => { if (crowded && !moves.length && (rested() || calm.matches)) seeAll(); work(); for (const b of beings) if (b.up && !b.script && !calm.matches) b.life.at[1] = bob(b.up, floats++ / beings.length); dry(); look(); company(); step(...a); };
+const step = live.update; live.update = (...a) => { sculptOn(40); if (crowded && !moves.length && (rested() || calm.matches)) seeAll(); work(); for (const b of beings) if (b.up && !b.script && !calm.matches) b.life.at[1] = bob(b.up, floats++ / beings.length); dry(); look(); company(); step(...a); };
 
 // Left alone together they do things to each other: one starts, and the other answers a beat later.
 let quiet = 40, turn = 0, floats = 0;
@@ -349,7 +365,7 @@ function company() {
 const eventsOf = (e) => { const list = e.getCoalescedEvents?.() ?? []; return list.length ? list : [e]; };
 canvas.addEventListener('pointerdown', (e) => {
   if (e.button || hand) return;
-  canvas.setPointerCapture(e.pointerId); pointer = e; seenPointer = performance.now(); begin(); hush();
+  canvas.setPointerCapture(e.pointerId); pointer = e; seenPointer = performance.now(); begin(); hush(); lieDown();
   const held = sheet.length ? null : waiting(onSheet(e)), h = sheet.length || held ? null : touched(e);                                   // a drawing that is not finished goes on, whoever is behind it
   busyDrawing(); if (h) h.b.guest = false;
   const eye = h && !h.piece && h.b.ops.length < MOST_OPS ? h.b : null;                  // a tap on an eye is a poke in it, a line from there is a drawing
@@ -380,7 +396,7 @@ function let_go(e) {
     // a dot: part of the drawing being made, or a pea of clay with a face on it
     if (h.held?.fresh) backToPaper(h.held, { points: h.points });
     const [x, y] = h.points[0], r = sheet.length ? 0.05 : 0.17, up = sheet.length ? y : max(y, r);
-    if (!onSomebody(h.points)) return drawn(Array.from({ length: 18 }, (_, i) => [x + Math.cos(i * 0.37) * r, up + Math.sin(i * 0.37) * r])); paint(); return;
+    if (!onSomebody(h.points)) return drawn(Array.from({ length: 18 }, (_, i) => [x + Math.cos(i * 0.37) * r, up + Math.sin(i * 0.37) * r])); paint(); if (sheet.length) rest(); return;
   }
   const { b } = h; b.life.hold = null;
   if (h.kind === 'press') {
@@ -404,7 +420,7 @@ function choose(name, quietly) { color = name; if (!quietly) { chosen = picked =
 for (const name of Object.keys(COLORS)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.color = name; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', name); b.onclick = () => { begin(); choose(name); }; lumps.append(b); }
 lumps.addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const all = [...lumps.children], b = all[(all.findIndex((q) => q.dataset.color === color) + d + all.length) % all.length]; b.focus(); b.click(); });
 $('#undo').onclick = undo;
-$('#clear').onclick = () => { busyDrawing(); sheet.length = 0; inked.clear(); wipe(); if (!beings.length) return;
+$('#clear').onclick = () => { lieDown(); busyDrawing(); sheet.length = 0; inked.clear(); wipe(); if (!beings.length) return;
   history = [{ cleared: { who: recipe(), guest: beings.map((b) => Boolean(b.guest)) } }]; for (const b of [...beings]) leave(b); store(); note('A clean sheet. Undo brings them back.'); plop(); if (tall > 3.3) moves.push(dolly(3.3)); refresh(); };
 addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'z' && !e.shiftKey && !e.target.closest('input, dialog')) { e.preventDefault(); undo(); } });
 const soundButton = $('#sound'); soundButton.onclick = () => { const on = soundButton.textContent !== 'Mute'; soundButton.textContent = on ? 'Mute' : 'Unmute'; setSound(on); };
@@ -457,11 +473,11 @@ const [drawnBy, place, words] = location.hash.slice(1).split('.'), shared = deco
 if (shared) { shared.forEach((w) => birth(w.ops, { seed: w.seed, quick: true })); fit(); begin(); store(); for (const b of beings) b.life.play('wave'); if (sessionStorage.getItem('mine') !== location.hash) note('Somebody made this for you. Draw one back.'); }
 else Promise.race([$('#sketch path').getAnimations?.()[0]?.finished, new Promise((r) => setTimeout(r, 1600))]).then(() => { if ($('#sketch') && !recipe().some((w) => w.seed === 46)) { birth([{ stroke: simplify(cat(), 0.004), color: 'tomato' }], { seed: 46 }).guest = true; $('#keep').disabled = false; if (!chosen) choose('sky', true); } });
 layPalette(); doc.classList.add('live'); sessionStorage.removeItem('again'); tell(); if (calm.matches) { for (const b of beings) b.life.step(); refresh(); }
-addEventListener('hashchange', () => { const w = decode(location.hash.slice(1).split('.')[0]); if (w) { [...beings].forEach(leave); w.forEach((q) => birth(q.ops, { seed: q.seed, quick: true })); refresh(); } });
+addEventListener('hashchange', () => { sculptOn(); const w = decode(location.hash.slice(1).split('.')[0]); if (w) { [...beings].forEach(leave); w.forEach((q) => birth(q.ops, { seed: q.seed, quick: true })); refresh(); } });
 
 // A graphics card short of memory can drop the whole table. The browser mostly gives it back; if not, start again: the drawing is in the address.
 canvas.addEventListener('webglcontextlost', () => setTimeout(() => { if (stage.renderer.getContext().isContextLost()) window.noClay('The clay went missing.'); }, 1500));
 let seen = true, open = false;
 const run = () => (seen && !open ? stage.play() : stage.pause());
 new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }).observe(table); run();
-import('./keep.js').then((m) => m.keep({ finish: rise, recipe: () => { const mine = beings.filter((b) => !b.guest); return (mine.length ? cast(mine) : beings).map(({ seed, ops }) => ({ seed, ops })); }, encode, sceneCode, drawing, starring, kit, given, still() { stage.redraw(); return canvas; }, setOpen(v) { open = v; run(); } }));
+import('./keep.js').then((m) => m.keep({ finish() { rise(); sculptOn(); }, recipe: () => { const mine = beings.filter((b) => !b.guest); return (mine.length ? cast(mine) : beings).map(({ seed, ops }) => ({ seed, ops })); }, encode, sceneCode, drawing, starring, kit, given, still() { stage.redraw(); return canvas; }, setOpen(v) { open = v; run(); } }));

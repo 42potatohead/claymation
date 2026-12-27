@@ -261,9 +261,18 @@ test('a release never runs on files left over from the one before, and asks for 
     const html = read(page), dir = path.posix.dirname(page), { imports } = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
     assert.ok(html.indexOf('importmap') < html.indexOf('modulepreload') || !html.includes('modulepreload'), `${page}: the map comes first`);
     for (const f of ['lib/claykit.js', 'stage/stage.js', 'scenes/lily-pond.js', 'draw/film.js']) assert.equal(imports[path.posix.relative(dir, f).replace(/^(?!\.)/, './')], path.posix.relative(dir, f).replace(/^(?!\.)/, './') + v, `${page} ${f}`);
-    for (const [, href] of html.matchAll(/(?:src|href)="((?!https?:|data:)[^"]+\.(?:js|css)[^"]*)"/g)) { assert.ok(href.endsWith(v), `${page}: ${href}`); assert.ok(fs.existsSync(path.join(out, dir, href.split('?')[0])), href); }
+    for (const [, href] of html.matchAll(/(?:src|href)="((?!https?:|data:)[^"]+\.(?:js|css)[^"]*)"/g)) { assert.ok(href.endsWith(v) || href.includes('three-0.162.0/'), `${page}: ${href}`); assert.ok(fs.existsSync(path.join(out, dir, href.split('?')[0])), href); }
   }
   for (const f of ['draw/sketches.js', 'webpage.js', 'lib/clayexport.js']) assert.ok(read('index.html').includes(`modulepreload" href="./${f}${v}"`), f);
+});
+
+test('the site has three.js of its own, so a slow CDN cannot leave a page without clay', () => {
+  for (const page of ['index.html', 'playground/preview.html', 'stage/index.html', 'games/pad-hop/index.html', 'pages/landing/index.html']) {
+    const html = fs.readFileSync(path.join(out, page), 'utf8'), dir = path.posix.dirname(page), { imports } = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
+    assert.ok(Object.values(imports).every((to) => to.startsWith('.')), `${page}: every module is on the site`); assert.doesNotMatch(html, /modulepreload" href="https/);
+    assert.ok(fs.existsSync(path.join(out, dir, imports.three)));
+    for (const f of ['exporters/GLTFExporter.js', 'controls/OrbitControls.js', 'postprocessing/EffectComposer.js', 'shaders/CopyShader.js']) assert.ok(fs.existsSync(path.join(out, dir, imports['three/addons/'], f)), f);
+  }
 });
 
 test('lines are read together: a house in six lines and a scribble are bodies, letters and stick figures stay lines', async () => {
