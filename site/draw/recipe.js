@@ -1,5 +1,6 @@
 // Creatures as a short string for a link: a version, then packed bytes. Points are 12 bits, which on this table is a
 // fiftieth of a finger. The hash never reaches a server. The order of COLORS is part of the format: add to its end.
+import { webPage } from '../webpage.js';
 import { COLORS } from '../scenes/doodle.js';
 
 const NAMES = Object.keys(COLORS), VERSION = '2';
@@ -60,11 +61,20 @@ export function decode(text) {
   } catch { return null; }
 }
 
-// The scene file for these creatures: the same thing the page plays, for npx claymation or a page of your own.
-export function sceneCode(who) {
+const people = (who) => {
   const q = (v) => +v.toFixed(3), xy = (p) => JSON.stringify(p.map((a) => a.map(q)));
   const line = (o) => (o.stroke ? `{ stroke: ${xy(o.stroke)}, color: '${o.color}' }` : o.limb ? `{ limb: ${xy(o.limb)} }`
     : `{ mark: { r: ${q(o.mark.r)}, depth: ${q(o.mark.depth)}, path: ${JSON.stringify(o.mark.path.map(({ p, n }) => ({ p: p.map(q), n: n.map(q) })))} } }`);
+  return who.map((w) => `    { seed: ${w.seed}, ops: [\n${w.ops.map((o) => `      ${line(o)},`).join('\n')}\n    ] },`).join('\n');
+};
+
+// The same creatures as a page: on the paper, or in the set they were put in.
+export const pageCode = (who, file, options = '') => webPage({ shape: '1 / 1',
+  imports: `import { ${file ? 'starring' : 'drawing'} } from 'claymation/doodle';${file ? `\nimport * as set from 'claymation/scenes/${file}.js';` : ''}`,
+  body: `// Drawn on https://fournarin.github.io/claymation/\nconst who = [\n${people(who)}\n];`, scene: file ? `starring(set, { who${options} })` : `drawing({ who${options} })` });
+
+// The scene file for these creatures: the same thing the page plays, for npx claymation or a page of your own.
+export function sceneCode(who) {
   return `// Drawn on https://fournarin.github.io/claymation/
 //   npm install claymation three@0.162.0
 //   npx claymation creature.js --mp4
@@ -72,7 +82,7 @@ import { drawing } from 'claymation/doodle';
 
 export const { meta, build } = drawing({
   who: [
-${who.map((w) => `    { seed: ${w.seed}, ops: [\n${w.ops.map((o) => `      ${line(o)},`).join('\n')}\n    ] },`).join('\n')}
+${people(who)}
   ],
 });
 `;

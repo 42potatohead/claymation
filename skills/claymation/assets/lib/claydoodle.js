@@ -160,6 +160,15 @@ function makePiece(shape, bounds, color, { seed, scale, detail }) {
   return mesh;
 }
 
+// The ground a patch lies on. Where the clay under it ends, at a notch or over an edge, the patch carries on level
+// instead of falling off a cliff, which would tear it.
+function drape(surface, { x0, y0, nx, ny, cell }) {
+  let h = new Float32Array(nx * ny), next; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) h[i + nx * j] = surface(x0 + i * cell, y0 + j * cell);
+  const at = (a, i, j) => a[clamp(i, 0, nx - 1) + nx * clamp(j, 0, ny - 1)], floor = surface.peak * 0.35;
+  for (let pass = 0; pass < 10; pass++) { next = h.slice(); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const q = i + nx * j, m = (at(h, i - 1, j) + at(h, i + 1, j) + at(h, i, j - 1) + at(h, i, j + 1)) / 4; next[q] = max(pass < 6 ? h[q] : 0, m, floor); } h = next; }
+  return Object.assign((x, y) => { const fx = clamp((x - x0) / cell, 0, nx - 1.001), fy = clamp((y - y0) / cell, 0, ny - 1.001), i = Math.floor(fx), j = Math.floor(fy), a = fx - i, b = fy - j, q = i + nx * j; return (h[q] * (1 - a) + h[q + 1] * a) * (1 - b) + (h[q + nx] * (1 - a) + h[q + nx + 1] * a) * b; }, { peak: surface.peak });
+}
+
 // How deep the body is at (x, y): where things pressed onto its front sit.
 const front = (at, depth) => (x, y) => { const u = at(x, y)[0]; return u > 0 ? depth * sqrt(u) : 0; };
 
@@ -181,10 +190,10 @@ function markShift(m, x, y, z, out) {
 // ---------------------------------------------------------------------------------------------------------------
 // 5. Eyes: two pellets of white clay with a dark one pressed into each, and a lid of the body's own clay.
 
-function makeEye(r, coat, seed, brow = 0) {
+function makeEye(r, coat, seed, brow = 0, { ring, dot } = {}) {
   const lump = (geo, amount) => { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + amount * noise3(p.getX(i) / r * 1.3, p.getY(i) / r * 1.3, p.getZ(i) / r * 1.3, seed); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } geo.computeVertexNormals(); return geo; };
-  const white = new THREE.Mesh(lump(new THREE.SphereGeometry(r, 28, 20), 0.05), clay(0xf6f0e2, { detail: 0.5, prints: 0, boil: 0, shine: 0.7, scale: 1 / r }));
-  const pupil = new THREE.Mesh(lump(new THREE.SphereGeometry(r * 0.5, 22, 16), 0.04), new THREE.MeshPhysicalMaterial({ color: 0x17120f, roughness: 0.32, clearcoat: 0.5, clearcoatRoughness: 0.25 }));
+  const white = new THREE.Mesh(lump(new THREE.SphereGeometry(r, 28, 20), 0.05), clay(ring === undefined || isDark(ring) || ring === coat ? 0xf6f0e2 : ring, { detail: 0.5, prints: 0, boil: 0, shine: 0.7, scale: 1 / r }));
+  const pupil = new THREE.Mesh(lump(new THREE.SphereGeometry(r * 0.5, 22, 16), 0.04), new THREE.MeshPhysicalMaterial({ color: dot === undefined || dot === ring || new THREE.Color(dot).getHSL({}).s < 0.35 || new THREE.Color(dot).getHSL({}).l > 0.6 ? 0x17120f : dot, roughness: 0.32, clearcoat: 0.5, clearcoatRoughness: 0.25 }));
   const lid = new THREE.Mesh(lump(new THREE.SphereGeometry(r * 1.06, 28, 14, 0, PI * 2, 0, PI / 2), 0.03), clay(coat, { ...SURFACE, detail: 0.2, prints: 0, scale: 1 / r, side: THREE.DoubleSide }));
   const g = new THREE.Group(), cap = new THREE.Group(); white.scale.z = 0.8; cap.scale.z = 0.84; cap.add(lid); g.add(white, pupil, cap);
   let hair = null;
@@ -234,7 +243,7 @@ function noseOf(s) {
   const thick = Array.from({ length: s.nx }, (_, i) => { let m = 0; for (let j = 0; j < s.ny; j++) m = max(m, s.u[i + s.nx * j]); return sqrt(m); }), most = thick.indexOf(max(...thick));
   const tail = (dir) => { let low = thick[most]; for (let i = most; i >= 0 && i < s.nx; i += dir) { if (thick[i] > low * 1.12 + 0.01) return true; if (thick[i] > 0) low = min(low, thick[i]); } return false; };
   const [l, r] = [tail(-1), tail(1)]; if (l === r) return null;
-  const dir = l ? 1 : -1; let i = most; while (thick[i + dir] > thick[most] * 0.8) i += dir;
+  const dir = l ? 1 : -1; let i = most; while (thick[i + dir] > thick[most] * 0.66) i += dir;
   return s.x0 + i * s.cell;
 }
 
@@ -255,7 +264,7 @@ function facePlace(s, taken = () => false) {
 // ---------------------------------------------------------------------------------------------------------------
 // 6. The creature.
 
-export const REST = { squash: 1, bend: 0, twist: 0, lean: 0, turn: 0, x: 0, y: 0, sway: 0, swell: 1, eyes: 1, look: [0, 0], shut: 0, mouth: 'smile' };
+export const REST = { squash: 1, bend: 0, twist: 0, lean: 0, turn: 0, x: 0, y: 0, sway: 0, swell: 1, eyes: 1, look: [0, 0], shut: 0, mouth: 'smile', step: 0, lift: 0, ripple: 0, phase: 0 };
 
 export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {}) {
   const group = new THREE.Group(), hull = new THREE.Group(); group.add(hull);
@@ -268,6 +277,9 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
     d.foot = y0; d.height = y1 - y0; d.width = x1 - x0; d.left = x0; d.right = x1;
     for (const p of d.pieces) p.trunk = p === d.head || d.pieces.some((q) => q.over === p);   // a spine that carries arms and legs stays put, or they would come off
     for (const p of d.pieces) p.leg = p.attach && p.reach && p.low < y0 + d.height * 0.06;
+    // Legs step in turn, from left to right.
+    d.legs = [...d.pieces, ...d.pulls].filter((p) => p.leg && p.attach && p !== body && !p.trunk).sort((a, b) => a.attach[0] - b.attach[0]); d.legs.forEach((p, i) => { p.turn = i % 2 ? 1 : -1; });
+    d.arms = [...d.pieces.filter((p) => p.attach && p.path && !p.trunk && !p.leg), ...d.pulls.filter((p) => !p.leg)].length;
   };
 
   // Take a fresh sculpt into use: keep the resting shape, put the marks back, let go of the old one.
@@ -280,15 +292,15 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
 
   // Which of the body's points belong to a limb that was pulled out of it, and how far along, so it can wave.
   const loosen = () => {
-    body.swing = null; if (!d.pulls.length) return;
-    const n = body.base.length / 3, w = body.swing = new Float32Array(n), from = body.from = new Uint8Array(n);
+    body.swing = body.stride = null; if (!d.pulls.length) return;
+    const n = body.base.length / 3; body.swing = new Float32Array(n); const tread = body.stride = new Float32Array(n), from = body.from = new Uint8Array(n);
     d.pulls.forEach((p, k) => {
       const out = max(0, p.path.findIndex(([x, y]) => !(body.surface?.(x, y) > 0)) - 1), a = p.attach = p.path[out], reach = p.reach = max(0.05, ...p.path.slice(out).map((q) => hypot(q[0] - a[0], q[1] - a[1])));
-      p.leg = p.path.at(-1)[1] < body.bounds[1];               // legs hold still while the arms wave
-      if (p.leg) return;
+      p.leg = p.path.at(-1)[1] < body.bounds[1];               // legs hold still while the arms wave, and the other way round
+      const w = p.leg ? tread : body.swing;
       const line = p.path.slice(out), run = [0]; for (let i = 1; i < line.length; i++) run.push(run[i - 1] + hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
       // An arm that runs down along the body is stuck to it, and waving it would tear a sheet of clay out of its side.
-      const free = ([x, y], i) => min(...body.trace.map(([u, v]) => hypot(u - x, v - y))) >= min(p.r * 1.7, run[i] * 0.45); if (!line.every(free)) return;
+      const free = ([x, y], i) => min(...body.trace.map(([u, v]) => hypot(u - x, v - y))) >= min(p.r * 1.7, run[i] * 0.45); if (!p.leg && !line.every(free)) return;
       const whole = max(run.at(-1), 0.05), ease = THREE.MathUtils.smoothstep;
       for (let i = 0; i < n; i++) {                        // every edge of the weight fades, or the clay would tear along it
         const x = body.base[i * 3], y = body.base[i * 3 + 1]; let near = Infinity, along = 0;
@@ -302,7 +314,7 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
   };
 
   // A finger never takes the smile off a face: marks fade out where the mouth is.
-  let mouthAt = null;
+  let mouthAt = null, own = null;
   const clear = (x, y, z) => (mouthAt && z > 0 ? THREE.MathUtils.smoothstep(hypot((x - mouthAt[0]) / mouthAt[2], (y - mouthAt[1]) / mouthAt[3]), 0.9, 1.9) : 1);
   const remark = (piece) => {
     if (piece.kind === 'mouth') { piece.shape = piece.base; piece.shapeN = piece.baseN; return; }
@@ -331,7 +343,7 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
   const host = (pts, most) => d.pieces.findLast((p) => p.surface && pts.filter(([x, y]) => p.surface(x, y) > 0).length >= pts.length * most);
 
   const cushionPiece = (pts, color) => {
-    const s = swell([pts]), at = sampleSwell(s), b = s.bounds, on = host(pts, 0.85), lift = on?.surface;
+    const s = swell([pts]), at = sampleSwell(s), b = s.bounds, on = host(pts, 0.85), lift = on && drape(on.surface, s);
     const depth = on ? 0.42 : 0.82, z = depth * sqrt(s.peak), pad = s.cell * 3, f0 = cushion(at, depth);
     let f = f0, zTop = z;
     if (on) { f = (x, y, zz) => f0(x, y, zz - lift(x, y) * 0.97) * 0.8; zTop = z + lift.peak; }
@@ -376,30 +388,46 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
   const pick = (n, k) => abs(Math.floor(sin(seed * 12.9898 + k * 78.233) * 43758.5453)) % n;
   const look = { apart: [1.04, 1.04, 1.32, 1.6][pick(4, 1)], uneven: [0.05, 0.05, 0.12, 0.24][pick(4, 2)] * (pick(2, 6) ? 1 : -1), brows: pick(5, 3) < 2, rest: ['smile', 'laugh', 'little', 'smirk', 'grin', 'little', 'laugh', 'smile'][pick(8, 4)] };
 
-  // What has been drawn on the body decides about the face. Two dots side by side are its eyes, a line under them is its
-  // mouth, and real ones go there instead; anything else, a door or a button, is left in view.
+  // What has been drawn on the clay decides about the face. Dots become its eyes, as many as were drawn, where they
+  // were drawn, as big and in the same colours; the line under them stays its mouth. Anything else, a door or a button, is left in view.
   // Somebody who drew the body first has the face move to the head when that is drawn: a round thing of its own, up at one end.
   const headPiece = () => d.pieces.find((p) => {
     if (p === body || !p.swell || p.on) return false; const [x0, y0, x1, y1] = p.swell.bounds, [a, b, c, e] = body.swell.bounds, w = x1 - x0, h = y1 - y0;
     return (y0 + y1) / 2 > b + (e - b) * 0.62 && w < h * 1.8 && h < w * 1.8 && w * h > (c - a) * (e - b) * 0.08 && w * h < (c - a) * (e - b) * 1.2;
   });
   const drawnFace = () => {
-    const on = d.pieces.filter((p) => p.on === body), size = max(body.bounds[3] - body.bounds[0], body.bounds[4] - body.bounds[1]);
-    const dots = on.filter((p) => p.swell).map((p) => { const [x0, y0, x1, y1] = p.swell.bounds; return { p, x: (x0 + x1) / 2, y: (y0 + y1) / 2, r: max(x1 - x0, y1 - y0) / 2 }; }).filter((q) => q.r < size * 0.17);
-    const pairs = dots.flatMap((a, i) => dots.slice(i + 1).map((b) => [a, b])).filter(([a, b]) => abs(a.y - b.y) < size * 0.12 && max(a.r, b.r) < 2.2 * min(a.r, b.r) && abs(a.x - b.x) > a.r + b.r && !dots.some((c) => c !== a && c !== b && !inside(c, a) && !inside(c, b) && abs(c.y - a.y) < size * 0.1));
-    const eyesAt = pairs.sort((p, q) => q[0].y + q[0].r - p[0].y - p[0].r)[0]?.sort((a, b) => a.x - b.x); if (!eyesAt) return { taken: on, on: headPiece() };
-    const [a, b] = eyesAt, line = on.find((p) => p.path && !p.trace.some(([, y]) => y > min(a.y, b.y)) && abs((box(p.trace)[0] + box(p.trace)[2] - a.x - b.x) / 2) < b.x - a.x), m = line && box(line.trace);
-    return { eyes: eyesAt, mouth: m && { x: (m[0] + m[2]) / 2, y: (m[1] + m[3]) / 2, w: (m[2] - m[0]) / 2 }, hide: [a.p, b.p, line, ...on.filter((p) => dots.some((q) => q.p === p && (inside(q, a) || inside(q, b)))), ...d.pieces.filter((p) => p.on === a.p || p.on === b.p)] };
+    const other = headPiece();
+    for (const host of [other, body, ...d.pieces.filter((p) => p !== body && p !== other && p.swell && !p.on)]) { const f = host && faceOn(host); if (f) return f; }
+    // A mouth and no eyes: they go above it.
+    const lines = d.pieces.filter((p) => p.on === body && p.path), b = lines.length === 1 && box(lines[0].trace), [x0, y0, x1, y1] = body.swell?.bounds ?? [];
+    if (b && b[2] - b[0] > (x1 - x0) * 0.2 && b[2] - b[0] < (x1 - x0) * 0.75 && b[2] - b[0] > (b[3] - b[1]) * 1.3 && b[3] < y0 + (y1 - y0) * 0.6 && b[1] > y0 + (y1 - y0) * 0.15) return { mouth: mouthOf(lines[0]), taken: [], on: other };
+    return { taken: d.pieces.filter((p) => p.on === body), on: other };
+  };
+  const mouthOf = (p) => { const m = box(p.trace); return { piece: p, x: (m[0] + m[2]) / 2, y: (m[1] + m[3]) / 2, w: (m[2] - m[0]) / 2, h: (m[3] - m[1]) / 2 }; };
+  const plain = (c) => c === undefined || isDark(c) || new THREE.Color(c).getHSL({}).s < 0.35;
+  const faceOn = (on) => {
+    const [x0, y0, x1, y1] = on.swell?.bounds ?? on.bounds, size = max(x1 - x0, y1 - y0), put = d.pieces.filter((p) => p.on === on || p.on?.on === on);
+    const dots = put.filter((p) => p.swell).map((p) => { const [a, b, c, e] = p.swell.bounds, w = c - a, h = e - b; return { p, x: (a + c) / 2, y: (b + e) / 2, r: max(w, h) / 2, round: w < h * 1.7 && h < w * 1.7 }; }).filter((q) => q.r < size * 0.3 && q.round);
+    const within = (a) => dots.filter((c) => c !== a && inside(c, a)), outer = dots.filter((q) => !dots.some((o) => o !== q && inside(q, o)));
+    let eyesAt = outer.filter((q) => within(q).length === 1);                       // a dot in a ring is an eye, however many there are
+    if (!eyesAt.length) {
+      const small = outer.filter((q) => q.r < size * 0.17), pairs = small.flatMap((a, i) => small.slice(i + 1).map((b) => [a, b])).filter(([a, b]) => abs(a.y - b.y) < size * 0.12 && max(a.r, b.r) < 2.2 * min(a.r, b.r) && abs(a.x - b.x) > a.r + b.r && !small.some((c) => c !== a && c !== b && abs(c.y - a.y) < size * 0.1));
+      eyesAt = pairs.sort((p, q) => q[0].y + q[0].r - p[0].y - p[0].r)[0] ?? small.filter((q, i, all) => all.length === 1 && plain(q.p.color) && q.y > y0 + (y1 - y0) * 0.5);      // one alone, high up and black or white: seen from the side
+    }
+    if (!eyesAt.length) return null; eyesAt.sort((a, b) => a.x - b.x);
+    const low = min(...eyesAt.map((q) => q.y)), mid = eyesAt.reduce((t, q) => t + q.x, 0) / eyesAt.length, hide = eyesAt.flatMap((q) => [q.p, ...within(q).map((c) => c.p), ...d.pieces.filter((p) => p.on === q.p)]);
+    const under = put.filter((p) => !hide.includes(p)).map((p) => mouthOf(p)).filter((m) => m.y + m.h * 0.5 < low && m.w > m.h * 0.7 && abs(m.x - mid) < (eyesAt.length > 1 ? eyesAt.at(-1).x - eyesAt[0].x : size * 0.35)).sort((a, b) => b.w - a.w)[0];
+    return { eyes: eyesAt.map((q) => ({ x: q.x, y: q.y, r: q.r, ring: within(q)[0] ? q.p.color : undefined, dot: within(q)[0]?.p.color ?? q.p.color })), mouth: under, hide, on: on === body ? undefined : on };
   };
   const inside = (c, a) => hypot(c.x - a.x, c.y - a.y) + c.r < a.r * 1.1;
   let faced = null;
   const reface = () => {
     if (!eyes || !body?.surface) return;
-    const now = drawnFace(); d.head = now.on; if (d.head) d.head.trunk = true; const key = JSON.stringify([now.eyes?.map((q) => [q.x, q.y, q.r]), now.mouth, now.taken?.map((p) => p.bounds), now.on?.bounds]); for (const p of d.pieces) p.mesh.visible = !now.hide?.includes(p);
+    const now = drawnFace(); d.head = now.on; if (d.head) d.head.trunk = true; const key = JSON.stringify([now.eyes, now.mouth && [now.mouth.x, now.mouth.y, now.mouth.w, d.pieces.indexOf(now.mouth.piece)], now.taken?.map((p) => p.bounds), now.on?.bounds]); for (const p of d.pieces) p.mesh.visible = !now.hide?.includes(p);
     if (key === faced) return; faced = key;
     for (const e of d.eyes.splice(0)) { hull.remove(e.group); e.group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); }
     for (const m of Object.values(d.mouths)) { hull.remove(m.mesh); m.mesh.geometry.dispose(); m.mesh.material.dispose(); }
-    d.mouths = {}; d.say = mouthAt = null; face(now);
+    d.mouths = {}; d.say = mouthAt = own = null; face(now);
   };
 
   const face = ({ eyes: drawn, mouth, taken = [], on = body } = {}) => {
@@ -417,17 +445,24 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
       put = (ex, ey) => [[ex, ey, on.r * 0.75], new THREE.Vector3(0, 0, 1)];
     }
     while (apart > 1.04 && on.surface && [-1, 1].some((s) => on.surface(x + s * r * (apart + 0.85), y) <= r * 0.5)) apart = max(1.04, apart - 0.14);   // both on the head
-    if (drawn) { const [a, b] = drawn; x = (a.x + b.x) / 2; y = (a.y + b.y) / 2; r = clamp(max(a.r, b.r, min(r, (b.x - a.x) * 0.42)), 0.035, (b.x - a.x) * 0.52); }
-    for (const s of [-1, 1]) { const at = drawn?.[s < 0 ? 0 : 1], e = makeEye(r * (1 - s * look.uneven), d.coat, seed + s, look.brows && !drawn ? s : 0); [e.p, e.n] = at ? put(at.x, at.y) : put(x + s * r * apart, y + (s < 0 ? r * 0.06 : 0)); d.eyes.push(e); hull.add(e.group); }
+    if (drawn) {
+      const gap = min(...drawn.slice(1).map((q, i) => hypot(q.x - drawn[i].x, q.y - drawn[i].y)), Infinity), most = max(...drawn.map((q) => q.r)), full = clamp(max(most, min(r * (drawn.length > 1 ? 0.8 : 1.2), gap * 0.36)), 0.03, gap * 0.52);
+      x = drawn.reduce((t, q) => t + q.x, 0) / drawn.length; y = min(...drawn.map((q) => q.y)); r = full;
+      drawn.forEach((q, i) => { const e = makeEye(full * max(0.55, q.r / most), d.coat, seed + i, 0, q); [e.p, e.n] = put(q.x, q.y); d.eyes.push(e); hull.add(e.group); });
+    } else {
+      if (mouth) { x = mouth.x; y = min(mouth.y + mouth.h + r * 1.5, on.swell.bounds[3] - r * 1.2); }
+      if (mouth) apart = min(apart, 1.2);
+      for (const s of [-1, 1]) { const e = makeEye(r * (1 - s * look.uneven), d.coat, seed + s, look.brows && !mouth ? s : 0); [e.p, e.n] = put(x + s * r * apart, y + (s < 0 ? r * 0.06 : 0)); d.eyes.push(e); hull.add(e.group); }
+    }
     if (!on.surface) return;
     if (mouth) x = mouth.x;
-    const my = mouth ? mouth.y : y - r * 2.05, reach = (s) => { let q = 0; while (q < r * 3 && on.surface(x + s * q, my - r * 0.3) > r * 0.4) q += r * 0.1; return q; }, [ml, mr] = [reach(-1), reach(1)];
-    const w = min(mouth ? max(mouth.w, r * 0.6) : r * 1.15, (ml + mr) / 2.5); x += ml < w * 1.25 ? w * 1.25 - ml : mr < w * 1.25 ? mr - w * 1.25 : 0;       // all of the mouth on the clay
-    const dark = isDark(d.coat) ? new THREE.Color(0xb9a489) : new THREE.Color(d.coat).multiplyScalar(0.22);
+    const my = mouth ? mouth.y : y - r * (drawn?.length === 1 ? 1.65 : 2.05), reach = (s) => { let q = 0; while (q < r * 3 && on.surface(x + s * q, my - r * 0.3) > r * 0.4) q += r * 0.1; return q; }, [ml, mr] = [reach(-1), reach(1)];
+    const w = min(mouth ? clamp(mouth.w, r * 0.6, r * 1.6) : r * 1.15, (ml + mr) / 2.5); x += ml < w * 1.25 ? w * 1.25 - ml : mr < w * 1.25 ? mr - w * 1.25 : 0;       // all of the mouth on the clay
+    const dark = mouth && !mouth.piece.swell ? new THREE.Color(mouth.piece.color) : isDark(d.coat) ? new THREE.Color(0xb9a489) : new THREE.Color(d.coat).multiplyScalar(0.22);
     if (w < r * 0.4) return;
-    mouthAt = [x, my, w * 1.25, r * 0.85];
+    mouthAt = [x, my, mouth ? mouth.w * 1.1 : w * 1.25, mouth ? max(mouth.h, r * 0.85) : r * 0.85]; own = mouth?.piece;
     d.say = (name) => {                                    // a mouth is made the first time it is needed, then kept
-      if (d.mouths[name]) return;
+      if (d.mouths[name] || (own && name !== 'oh')) return;                               // the mouth that was drawn is the one it wears, except to gasp
       const at = MOUTHS[name === 'smile' ? look.rest : name], path = Array.from({ length: 25 }, (_, i) => { const [u, v] = at(i / 12 - 1), px = x + u * w, py = my + v * w; return [px, py, on.surface(px, py) + r * 0.02]; });
       const b = box(path), k = r * 0.17, zs = path.map((p) => p[2]);
       const mesh = makePiece(sd.coil(path, k), [b[0] - k * 1.5, b[1] - k * 1.5, min(...zs) - k * 1.5, b[2] + k * 1.5, b[3] + k * 1.5, max(...zs) + k * 1.5], dark, { seed, scale: 1 / r, detail: 3 / k });
@@ -475,11 +510,19 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
   let P = { ...REST };
   const bend = (piece) => {
     const s = P.squash, w = 1 / sqrt(s), H = d.height * s || 1, k = P.bend, sw = piece?.attach && !piece.leg && !piece.trunk ? P.sway : 0, cs = cos(P.twist), sn = sin(P.twist);
+    const go = P.step || P.lift, walk = go && piece?.leg && !piece.trunk;
+    const tread = (x, y, leg, k) => {                        // from the hip: forward or back, and the one in the air is drawn up a little, as a knee would
+      const [ax, ay] = leg.attach, dx = x - ax, dy = y - ay, side = leg.both ? (dx < 0 ? -1 : 1) : leg.turn ?? 1, a = P.step * side * 0.34 * k, c = cos(a), q = sin(a), up = max(0, P.lift * side) * 0.24 * k;
+      return [ax + dx * c - dy * q, ay + (dx * q + dy * c) * (1 - up)];
+    };
     return (x, y, z, nx, ny, nz, out, i = -1) => {
+      if (go && i >= 0 && piece.stride?.[i]) [x, y] = tread(x, y, d.pulls[piece.from[i]], piece.stride[i]);
+      if (walk) [x, y] = tread(x, y, piece, min(1, 1.6 * hypot(x - piece.attach[0], y - piece.attach[1]) / piece.reach));
       if (i >= 0 && piece.swing?.[i] && P.sway) { const { attach: [ax, ay] } = d.pulls[piece.from[i]], a = P.sway * piece.swing[i] * (ax < 0 ? -1 : 1), dx = x - ax, dy = y - ay, c = cos(a), q = sin(a); x = ax + dx * c - dy * q; y = ay + dx * q + dy * c; [nx, ny] = [nx * c - ny * q, nx * q + ny * c]; }
       if (sw) { const [ax, ay] = piece.attach, dx = x - ax, dy = y - ay, a = sw * ((piece.both ? dx : ax) < 0 ? -1 : 1) * min(1, hypot(dx, dy) / piece.reach), c = cos(a), q = sin(a); x = ax + dx * c - dy * q; y = ay + dx * q + dy * c; [nx, ny] = [nx * c - ny * q, nx * q + ny * c]; }
       const thick = P.swell * (piece?.pop ?? 1); z *= thick; nz /= max(thick, 0.05);
       x *= w; z *= w; y = (y - d.foot) * s; nx /= w; nz /= w; ny /= s;
+      if (P.ripple) y += P.ripple * (1 + sin((x / (d.width || 1)) * 9 + P.phase)) / 2;             // a hump that travels along something long
       const t = clamp(y / H, -0.2, 1.4);
       if (P.twist) { const a = P.twist * t, c = cos(a), q = sin(a); [x, z] = [x * c + z * q, z * c - x * q]; [nx, nz] = [nx * c + nz * q, nz * c - nx * q]; }
       if (abs(k) > 1e-4) { const a = k * t, c = cos(a), q = sin(a), cx = (H / k) * (1 - c), cy = (H / k) * q; [x, y] = [cx + x * c, cy - x * q]; [nx, ny] = [nx * c + ny * q, ny * c - nx * q]; }
@@ -498,6 +541,7 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
     const face = bend(null), o = [0, 0, 0, 0, 0, 0];
     for (const e of d.eyes) { const q = [...e.p]; const m = [0, 0, 0]; for (const k of d.marks) markShift(k, ...e.p, m); face(q[0] + m[0], q[1] + m[1], q[2] + m[2], e.n.x, e.n.y, e.n.z, o); e.group.position.set(o[0], o[1], o[2]); e.group.quaternion.setFromUnitVectors(FRONT, new THREE.Vector3(o[3], o[4], o[5])); e.group.scale.setScalar(max(0.01, P.eyes)); poseEye(e, P.look, P.shut, P.mouth); }
     if (P.eyes > 0.6) d.say?.(P.mouth);
+    if (own) own.mesh.visible = !(P.mouth === 'oh' && P.eyes > 0.6 && d.mouths.oh);
     for (const [name, m] of Object.entries(d.mouths)) { m.mesh.visible = name === P.mouth && P.eyes > 0.6; if (m.mesh.visible) bendMesh(m); }
     group.position.set((d.origin?.[0] ?? 0) + P.x, P.y, 0); hull.rotation.set(0, P.turn, P.lean);
   };

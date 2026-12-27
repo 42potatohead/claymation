@@ -102,7 +102,8 @@ export function build({ THREE, kit, scene, camera, aspect }) {
     // two big ones right in front of the lens, low down: they blur into soft white and the island floats behind them
     // (they need no fine sculpt: detail 28 below)
     [-2.6, 0.95, 1.9, 1.8, 5], [2.85, 1.15, 1.7, 1.6, 6]].map(([x, y, z, w, ph], i) => {
-    const c = cloud(40 + i, w, i > 4 ? 28 : 60); c.castShadow = false; c.position.set(x, y, z); c.userData = { x, ph }; scene.add(c); return c;
+    const c = cloud(40 + i, w, i > 4 ? 28 : 60); c.castShadow = false; c.receiveShadow = i !== 1; c.position.set(x, y, z);   // the balloon's shadow would cut that one in half
+    c.userData = { x, ph }; scene.add(c); return c;
   });
 
   // Chimney smoke: puffs of pale clay that swell and rise, replaced frame by frame. Three in flight at once.
@@ -123,9 +124,9 @@ export function build({ THREE, kit, scene, camera, aspect }) {
   const lawn = new THREE.Group(); lawn.position.set(-0.3, ground(-0.3, 0.75) - 0.02, 0.75); island.add(lawn);
 
   return {
-    bleeds: clouds.slice(5),                                       // these run out of the frame: see clear in stage.js
-    star: { group: lawn, others: [[0.95, 0.75, 0.75], [0.35, 1.3, 0.5], [-1.45, 0.55, 0.6], [-0.85, 1.25, 0.5]].map(([x, z, h]) => [x, LIFT + ground(x, z) - 0.02, z, h]), away: [clouds[2]], height: 1.25, width: 1.25, view: { target: [0.42, 2.3, 0], dir: [0, 0.2, 1], width: 3.9, height: 3.7, fov: 28 },
-      beats: [[1, 'hop'], [14, 'amazed'], [26, 'wave', true], [40, 'hop'], [54, 'dance'], [74, 'wave', true]] },   // room for somebody: see starring() in doodle.js
+    bleeds: [...clouds.slice(5), ...birds],                                       // these run out of the frame: see clear in stage.js
+    star: { group: lawn, others: [[0.95, 0.75, 0.75], [0.35, 1.3, 0.5], [-0.72, 1.2, 0.55], [1.4, 1.05, 0.5]].map(([x, z, h]) => [x, LIFT + ground(x, z) - 0.02, z, h]), away: [clouds[2]], height: 1.25, width: 1.25, view: { target: [0.42, 2.3, 0], dir: [0, 0.2, 1], width: 3.9, height: 3.7, fov: 28 },
+      beats: [[1, 'hop'], [14, 'amazed'], [26, 'wave', true], [38, 'go'], [70, 'dance'], [84, 'wave', true]] },   // room for somebody: see starring() in doodle.js
     resize: fit,
     // A 4 s idle: the balloon rises and sinks a hand's width and leans with it, clouds sway back and forth.
     update(t, frame) {

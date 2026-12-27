@@ -92,7 +92,7 @@ const sign = kit.text('OPEN', 0xf4e9d6, { style: 'slab', size: 0.6 });
 const heart = kit.logo('M12 21C5 15 2 11 2 7.5A4.5 4.5 0 0 1 12 5a4.5 4.5 0 0 1 10 2.5C22 11 19 15 12 21z', 0xe8848f, { size: 0.6 });
 ```
 
-`logo()` presses any SVG path into a slab: your logo, an icon, or a word in a script the font does not have, such as Thai. Convert the text to a path in any vector editor, copy its `d`, and pass it in (with `fillRule: 'nonzero'` if the letters come out with holes where their strokes cross). `textShape()` and `logoShape()` give you the shape instead of a mesh, to carve a hole or press a label onto another piece.
+`logo()` presses any SVG path into a slab: your logo, an icon, or a hand-lettered word. In a browser `text()` rolls any alphabet, traced from the machine's own font; on the command line, which has no fonts, a word in Thai or Japanese goes through `logo()` too. Convert the text to a path in any vector editor, copy its `d`, and pass it in (with `fillRule: 'nonzero'` if the letters come out with holes where their strokes cross). `textShape()` and `logoShape()` give you the shape instead of a mesh, to carve a hole or press a label onto another piece.
 
 ## Exporting
 

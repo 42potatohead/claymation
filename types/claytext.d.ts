@@ -26,6 +26,8 @@ export interface TextOptions extends TextShapeOptions { lumps?: number; dents?: 
 
 /** The characters the built-in font draws (lower case is drawn as upper case). */
 export declare const GLYPH_CHARS: string;
+/** Whether every letter of a text can be made here: any script in a browser (emoji excepted), the built-in font in Node. */
+export declare function canSpell(str: string): boolean;
 export declare function textShape(str: string, options?: TextShapeOptions): TextShape;
 /** A word as a Group with one mesh per letter, each standing on its own foot. */
 export declare function text(str: string, color?: ColorLike | ColorLike[], options?: TextOptions): THREE.Group;

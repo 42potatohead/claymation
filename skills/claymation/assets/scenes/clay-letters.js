@@ -11,7 +11,12 @@ export const meta = {
 const HEART = 'M12 21.6C6.2 16.8 2 13 2 8.4 2 5.4 4.4 3 7.3 3c2 0 3.7 1.1 4.7 2.8C13 4.1 14.7 3 16.7 3 19.6 3 22 5.4 22 8.4c0 4.6-4.2 8.4-10 13.2z';
 // Up to three rows, split at the spaces that leave them most alike.
 const rowsOf = (say) => {
-  const words = say.toUpperCase().trim().split(/\s+/), all = words.join(' '); if (words.length < 2) return [all.slice(0, 16)];
+  const words = say.toUpperCase().trim().split(/\s+/), all = words.join(' ');
+  if (words.length < 2) {                          // no spaces, as Thai and Japanese are written: a long one breaks between its words
+    const parts = (by) => [...new Intl.Segmenter(undefined, { granularity: by }).segment(all)].map((s) => s.segment), letters = parts('grapheme'); if (letters.length < 10) return [all];
+    const bits = parts('word'), at = bits.slice(1).map((_, i) => bits.slice(0, i + 1).join('')).sort((a, b) => Math.abs(a.length - all.length / 2) - Math.abs(b.length - all.length / 2))[0];
+    return at ? [at, all.slice(at.length)] : [letters.slice(0, 16).join('')];
+  }
   if (all.length < 9) return [all];
   const cuts = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(' '), words.slice(i + 1).join(' ')]);
   const long = (rows) => Math.max(...rows.map((r) => r.length));
@@ -29,8 +34,8 @@ export function build({ THREE, kit, scene, camera, aspect, say }) {
   // The word. Each letter's origin is the middle of its foot, so it hops and squashes about where it stands.
   const letters = [], STEP = 1.5, rows = say ? rowsOf(say) : ['HELLO']; let top = 0;
   const spell = (row, x, y, z, room, most, seed) => {
-    const wide = kit.textShape(row, { size: 0.82 }).width, size = Math.min(most, 0.82 * room / wide), word = kit.text(row, COLORS, { size, weight: 0.095 * Math.min(1.4, 0.82 / size) ** 0.5, seed });
-    word.position.set(x, y, z); scene.add(word); letters.push(...word.children); return { size, half: wide * size / 0.82 / 2 };
+    const { width: wide, height: tall } = kit.textShape(row, { size: 0.82 }), size = Math.min(most, 0.82 * room / wide), word = kit.text(row, COLORS, { size, weight: 0.095 * Math.min(1.4, 0.82 / size) ** 0.5, seed });
+    word.position.set(x, y, z); scene.add(word); letters.push(...word.children); return { size: Math.max(size, tall * size / 0.82 - 0.2 * size), half: wide * size / 0.82 / 2 };
   };
   // Other words are read from the bottom step up, so the lower row says how high the next step has to be.
   if (!say) spell('HELLO', -0.55, 0, 0, 3.7, 0.82, 4);
@@ -86,7 +91,7 @@ export function build({ THREE, kit, scene, camera, aspect, say }) {
   return {
     star: { group: heart, ...(say ? { height: 1.5, width: 1.9, others: [[1.5, 0, 0.45, 1], [-1.5, 0, 0.45, 0.85], [-0.95, 0, 1.2, 0.6, pin], [0.95, 0, 1.2, 0.6, sheet]], away: [pot, cactus], view: { target: [0, top / 2 + 0.05, 0], dir: [0, 0.2, 1], width: 4.5, height: top + 1 } }
       : { height: 1.5, width: 1.05, view: { target: [0.02, 1.0, 0.15], dir: [0, 0.26, 1], width: 4.8, height: 2.9 } }),
-      beats: [[2, 'look', true], [22, 'hop'], [36, 'wave'], [48, 'dance']] },   // who can be recast: see starring() in doodle.js
+      beats: [[2, 'look', true], [20, 'go'], [52, 'wave'], [62, 'hop']] },   // who can be recast: see starring() in doodle.js
     resize: fit,
     update(t) {
       letters.forEach((l, i) => {

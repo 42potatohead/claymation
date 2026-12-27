@@ -6,6 +6,7 @@
 //
 // Sharing: the code lives in the page's URL, deflated and base64url-encoded after #code=, so a link is the whole
 // scene and nothing is stored on a server. A demo that hasn't been edited is just #example=lily-pond.
+import { sceneToPage } from '../webpage.js';
 import {
   EditorView, basicSetup, keymap, EditorState, Compartment, indentWithTab, javascript,
   HighlightStyle, syntaxHighlighting, setDiagnostics, tags as t,
@@ -346,6 +347,10 @@ $('example').onchange = async () => {
     return;
   }
   try { load(await example(name)); run(); } catch (err) { toast(err.message); }
+};
+
+$('page').onclick = async () => {
+  try { await navigator.clipboard.writeText(sceneToPage(doc())); toast('Copied. It is a whole page that plays this scene: save it as an .html file, or take the parts you need.', 3600); } catch { toast('The browser would not let me copy. Download the scene instead.', 3200); }
 };
 
 $('share').onclick = async () => {

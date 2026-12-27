@@ -40,8 +40,23 @@ const FINISH = {
     uniform sampler2D tDiffuse; uniform float uVignette; uniform float uGrain; uniform float uSeed; uniform float uClear; uniform vec2 uRes;
     varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + uSeed) * 43758.5453); }
+    float luma(vec4 c){ return dot(c.rgb, vec3(0.299, 0.587, 0.114)); }
+    // Dark clay in front of bright paper keeps steps along its edge: the samples are averaged as light, before the tone
+    // curve. So look which way an edge runs and average along it (the short form of FXAA, by Timothy Lottes).
+    vec4 smoothed(){
+      vec2 px = 1.0 / uRes; vec4 m = texture2D(tDiffuse, vUv);
+      float a = luma(texture2D(tDiffuse, vUv + px * vec2(-0.5, -0.5))), b = luma(texture2D(tDiffuse, vUv + px * vec2(0.5, -0.5)));
+      float c = luma(texture2D(tDiffuse, vUv + px * vec2(-0.5, 0.5))), d = luma(texture2D(tDiffuse, vUv + px * vec2(0.5, 0.5))), l = luma(m);
+      float lo = min(l, min(min(a, b), min(c, d))), hi = max(l, max(max(a, b), max(c, d)));
+      if (hi - lo < max(0.04, hi * 0.1)) return m;
+      vec2 dir = vec2((c + d) - (a + b), (a + c) - (b + d));
+      dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + max((a + b + c + d) * 0.03, 0.008)), -4.0, 4.0) * px;
+      vec4 near = 0.5 * (texture2D(tDiffuse, vUv - dir * 0.1667) + texture2D(tDiffuse, vUv + dir * 0.1667));
+      vec4 far = 0.5 * near + 0.25 * (texture2D(tDiffuse, vUv - dir * 0.5) + texture2D(tDiffuse, vUv + dir * 0.5));
+      float f = luma(far); return f < lo || f > hi ? near : far;
+    }
     void main(){
-      vec4 c = texture2D(tDiffuse, vUv);
+      vec4 c = uClear > 0.5 ? texture2D(tDiffuse, vUv) : smoothed();
       vec2 q = vUv - 0.5; q.x *= uRes.x / uRes.y;
       c.rgb *= 1.0 - uVignette * smoothstep(0.35, 1.05, length(q));
       c.rgb += (h(floor(vUv * uRes)) - 0.5) * uGrain;

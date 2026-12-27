@@ -7,15 +7,17 @@
 ### Added
 - **Draw something and it comes alive.** The site's front page is a sheet of paper: draw a line and it swells into clay, opens its eyes and gets up. Pull limbs out of it, press it, draw it friends, then watch it play the lead in a clay pond, on a floating island or beside your own words in clay letters, and save the film.
 - `kit.doodle()` turns drawn lines into a clay creature, and `kit.alive()` gives it things to do. `assets/scenes/doodle.js`, also `claymation/doodle` in the npm package, is a whole scene from a drawing, and its `starring()` puts a drawing in the star's place in another scene. `say` sets the words of `clay-letters.js`, in up to three rows, on steps of clay.
-- Two dots side by side on a drawing are its eyes and a line under them is its mouth. Without them the face goes where there is room for it, clear of any door or window.
-- A creature hangs where it was drawn until your hand has rested, so a slow drawer can go on with it.
+- A face you draw is the face it gets: the line of its mouth, its eyes where you put them, in their colours, one eye or three. Without one the face goes where there is room for it, clear of any door or window.
+- A creature hangs where it was drawn until your hand has rested, and nothing else on the table moves meanwhile, so a slow drawer can go on with it.
 - **A link to the film.** Copy the link and whoever opens it sees the film you made, in the place you chose and with your words.
-- Clay letters have a heart, `♥`.
-- All five creatures on the table are in the film, and one drawn big stays big.
+- Clay letters have a heart, `♥`, and in a browser every alphabet: Thai, Japanese, Cyrillic or an accented É is traced from the machine's own font and rolled from the same coils. `kit.canSpell()` says whether a text can be made.
+- **Copy for a web page.** The playground and the panel under a drawing give you a whole page that plays what you just made.
+- All five creatures on the table are in the film, at the sizes they were drawn, and none has to leave for a sixth.
 - `mountStage({ clear: true })` leaves out the paper behind a scene, so it floats on the page's own colour. The example landing page uses it.
 - The playground stops a loop that never ends and names the line.
 - The README has a whole page with a clay hero to copy, and the example page has a button for it. The scenes are in the npm package, as `claymation/scenes/lily-pond.js` and so on.
 - The playground says so when a piece is cut flat because it outgrew its box, and names the line.
+- Creatures move the way they are built: on legs they walk, something long creeps like a caterpillar, a ball waddles, and whoever has no arms bows instead of waving. `life.play('go')` picks the one that fits.
 - `clay({ hand: 1 })`: a surface for close-ups, with thumbed cups that meet in soft ridges, drag lines, and light that soaks through the edges. `clay({ rest: true })` keeps the marks on clay that is bent.
 - `claySet({ lampSize })`: a key lamp with a size, so shadows are crisp at the feet and soft further off.
 - `flats` in `piece()` and `handmade()`: broad facets where a thumb flattened the clay. `grip` and `offset` in `clay()`: darker hollows, and marks that differ between pieces of the same shape.
@@ -34,6 +36,7 @@
 - A lens with `blur: 0` skips the blur passes, and the lamp's soft shadows no longer leave a light line under feet.
 - Highlights at the very edge of a clay piece are held back. One white pixel there used to turn into a glowing bead in the lens.
 - The pages load the minified three.js.
+- The outline of dark clay in front of bright paper is smooth on low-resolution screens too.
 - Eyes blink less often, and pupils no longer poke through closed lids.
 - The kit works in pages with newer three.js, up to 0.188. Clay shadows used to stop compiling after 0.165. The command line still needs 0.162.
 

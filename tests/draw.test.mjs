@@ -162,12 +162,12 @@ test('the letters can say something else, in one row or two', async () => {
   }
 });
 
-test('two dots are the eyes, and a line under them is the mouth', () => {
+test('two dots are the eyes, a line under them is the mouth, and a dot alone is one eye', () => {
   const at = (x, y, r) => ring(r, 20, 1, y).map(([a, b]) => [a + x, b]), smile = Array.from({ length: 12 }, (_, i) => [-0.25 + i / 22, 0.75 - 0.08 * Math.sin(i / 11 * Math.PI)]);
   const d = kit.doodle([{ points: ring(0.6) }, { points: at(-0.2, 1.1, 0.05), color: 0 }, { points: at(0.2, 1.1, 0.05), color: 0 }, { points: smile, color: 0 }], { seed: 3 });
   assert.deepEqual(d.eyes.map((e) => [+e.p[0].toFixed(1), +(e.p[1] + 0.4).toFixed(1)]), [[-0.2, 1.1], [0.2, 1.1]].map(([x, y]) => [x, +(y).toFixed(1)]));
-  assert.ok(d.pieces.slice(1).every((p) => !p.mesh.visible), 'the crayon dots do not sit on top of them');
-  d.undo(); d.undo(); assert.equal(d.eyes.length, 2); assert.ok(d.pieces[1].mesh.visible, 'one dot is only a dot');
+  assert.deepEqual(d.pieces.slice(1).map((p) => p.mesh.visible), [false, false, true], 'the crayon dots do not sit on top of them, and the line stays');
+  d.undo(); d.undo(); assert.equal(d.eyes.length, 1, 'one dot high up is one eye');
 });
 
 test('the kit knows the shadow code of newer three.js', () => {
@@ -206,4 +206,32 @@ test('everybody drawn is in the film, and waving an arm along the body tears not
   assert.equal(typeof starring, 'function');
   const d = kit.doodle([{ points: ring(0.5) }], { seed: 5 }); d.pull([[0.4, 0], [0.56, -0.05], [0.58, -0.3], [0.56, -0.5]], true);
   assert.ok(!d.body.swing || d.body.swing.every((v) => v === 0), 'an arm lying along the body stays put');
+});
+
+test('the face that was drawn is the face it gets', () => {
+  const at = (x, y, r, color) => ({ points: ring(r, 20, 1, 0).map(([a, b]) => [a + x, b + y]), color, local: true }), arch = Array.from({ length: 9 }, (_, i) => [-0.2 + i * 0.05, -0.3 + 0.12 * Math.sin(i / 8 * Math.PI)]);
+  const sad = kit.doodle([{ points: ring(0.5, 40, 1, 0) }], { seed: 5 }), c = [0, 0.5]; for (const x of [-0.17, 0.17]) sad.add(at(x + c[0], 0.12 + c[1], 0.05, 0x2e2b30));
+  const mouth = sad.add({ points: arch.map(([x, y]) => [x, y + 0.5]), color: 0xdb3f28, local: true }); sad.pose({ mouth: 'smile' });
+  assert.ok(mouth.mesh.visible && !sad.mouths.smile, 'the line itself is the mouth'); sad.pose({ mouth: 'oh' }); assert.ok(!mouth.mesh.visible && sad.mouths.oh, 'and it can still gasp');
+  const one = kit.doodle([{ points: ring(0.5, 40, 1, 0) }], { seed: 5 }); one.add(at(0, 0.6, 0.14, 0xe2cda4)); one.add(at(0, 0.6, 0.05, 0x2e2b30)); assert.equal(one.eyes.length, 1);
+});
+
+test('letters outside the font are only traced where there are fonts, and an emoji never is', () => {
+  assert.ok(kit.canSpell('HI ♥ 5') && !kit.canSpell('สวัสดี') && !kit.canSpell('😀'));
+});
+
+test('a copied page holds the scene, its imports on top and nothing exported', async () => {
+  const { sceneToPage } = await load(path.join(out, 'webpage.js')), page = sceneToPage("import * as pond from './lily-pond.js';\nexport const meta = { seconds: 2 };\nexport function build({ kit }) { return { update() {} }; }\n");
+  assert.match(page, /import \* as pond from 'claymation\/scenes\/lily-pond\.js';/); assert.doesNotMatch(page, /export /); assert.match(page, /scene: \{ meta, build \}/);
+  assert.match(page, new RegExp(`claymation@${JSON.parse(fs.readFileSync(path.join(repo, 'package.json'), 'utf8')).version}/`), 'the version that ships with it');
+});
+
+test('legs walk, something long creeps, a ball waddles, and a wave needs arms', () => {
+  const does = (d, act) => { const life = kit.alive(d, { seed: 2, calm: true }), seen = []; life.play(act); while (life.busy) { life.step(); seen.push(d.current()); } return seen; };
+  const legs = kit.doodle([{ points: ring(0.5, 40, 1, 0) }], { seed: 5 }); for (const x of [-0.2, 0.2]) legs.pull([[x, 0.1], [x, -0.3]], true);
+  assert.equal(legs.legs.length, 2); assert.ok(does(legs, 'go').some((p) => p.step === 1), 'walks'); assert.ok(does(legs, 'wave').some((p) => p.bend > 0.25), 'bows');
+  const feet = () => { const a = legs.body.mesh.geometry.attributes.position.array, xs = []; for (let i = 0; i < a.length; i += 3) if (a[i + 1] < 0.08) xs.push(a[i]); return Math.max(...xs) - Math.min(...xs); };
+  legs.pose({ step: 1 }); const apart = feet(); legs.pose({ step: -1 }); assert.ok(apart > feet() + 0.1, 'and the feet do move');
+  assert.ok(does(kit.doodle([{ points: [[-0.9, 0.1], [-0.3, 0.15], [0.3, 0.1], [0.9, 0.15]] }]), 'go').some((p) => p.ripple > 0.1), 'creeps');
+  assert.ok(does(kit.doodle([{ points: ring(0.5) }]), 'go').every((p) => !p.step && !p.ripple), 'waddles');
 });

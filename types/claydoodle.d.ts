@@ -11,12 +11,17 @@ export interface DoodlePose {
   sway: number;
   /** 0 is a flat line on the paper, 1 is full clay. */
   swell: number; eyes: number;
+  /** Legs apart (-1 to 1), and which of them is in the air. */
+  step: number; lift: number;
+  /** The height of a hump that travels along something long, and where it is. */
+  ripple: number; phase: number;
   look: [number, number]; shut: number; mouth: 'smile' | 'laugh' | 'flat' | 'frown' | 'oh';
 }
 export interface Doodle {
   group: THREE.Group; hull: THREE.Group; pieces: PieceOfDoodle[]; eyes: { group: THREE.Group; r: number }[]; marks: FingerMark[];
   /** Where its own space starts on the paper, and its size. */
   origin: Point | null; foot: number; height: number; width: number; left: number; right: number;
+  legs: unknown[]; arms: number;
   /** Stick another drawn line on. local: the points are in the creature's own space. */
   add(stroke: { points: Point[]; color?: number; local?: boolean }): PieceOfDoodle;
   /** Pull a limb out of the body along a path. done melts it in. */

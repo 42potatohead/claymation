@@ -70,7 +70,7 @@
     #clock { font: 600 12px var(--mono); color: var(--soft); min-width: 9.5ch; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
     #controls select { padding-top: 7px; padding-bottom: 7px; }
 
-    #toast { position: fixed; left: 50%; top: 16px; transform: translate(-50%, -80px); background: var(--ink); color: var(--cream); padding: 10px 18px;
+    #toast { position: fixed; left: 50%; bottom: 64px; transform: translate(-50%, 160px); background: var(--ink); color: var(--cream); padding: 10px 18px;
              border-radius: 999px; font-weight: 700; transition: transform .25s; z-index: 10; pointer-events: none; }
     #toast.show { transform: translate(-50%, 0); }
 
@@ -115,6 +115,7 @@
     <span class="spacer"></span>
     <button class="btn primary" id="run" type="button">Run <kbd class="wide" id="run-key">Ctrl ↵</kbd></button>
     <button class="btn" id="share" type="button">Share link</button>
+    <button class="btn" id="page" type="button" title="Copy a whole web page that plays this scene">Copy for a web page</button>
     <button class="btn" id="download" type="button" title="Save the scene as a .js file">Download</button>
     <a class="btn wide" href="../showcase/">Films</a>
     <a class="btn wide" href="https://github.com/fournarin/claymation#readme" target="_blank" rel="noopener">How scenes work</a>
