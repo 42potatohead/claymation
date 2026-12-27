@@ -419,7 +419,10 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
     let eyesAt = outer.filter((q) => within(q).length === 1);                       // a dot in a ring is an eye, however many there are
     if (!eyesAt.length) {
       const small = outer.filter((q) => q.r < size * 0.17), pairs = small.flatMap((a, i) => small.slice(i + 1).map((b) => [a, b])).filter(([a, b]) => abs(a.y - b.y) < size * 0.12 && max(a.r, b.r) < 2.2 * min(a.r, b.r) && abs(a.x - b.x) > a.r + b.r && !small.some((c) => c !== a && c !== b && abs(c.y - a.y) < size * 0.1));
-      eyesAt = pairs.sort((p, q) => q[0].y + q[0].r - p[0].y - p[0].r)[0] ?? small.filter((q, i, all) => all.length === 1 && plain(q.p.color) && q.y > y0 + (y1 - y0) * 0.5);      // one alone, high up and black or white: seen from the side
+      // Black or white dots are eyes wherever they are. Coloured ones may be spots: they are eyes only as a pair high up, with no other dot of their colour about.
+      const high = (q) => q.y > y0 + (y1 - y0) * 0.5, black = small.filter((q) => plain(q.p.color)), one = black.length === 1 && high(black[0]) ? black[0] : null;
+      const pair = pairs.filter(([a, b]) => (plain(a.p.color) && plain(b.p.color)) || (high(a) && high(b) && small.filter((q) => q.p.color === a.p.color).length < 3)).sort((p, q) => q[0].y + q[0].r - p[0].y - p[0].r)[0];
+      eyesAt = pair && !(one && one.y > pair[0].y) ? pair : one ? [one] : [];       // one alone, black and high up: seen from the side
     }
     if (!eyesAt.length) return null; eyesAt.sort((a, b) => a.x - b.x);
     const low = min(...eyesAt.map((q) => q.y)), mid = eyesAt.reduce((t, q) => t + q.x, 0) / eyesAt.length, hide = eyesAt.flatMap((q) => [q.p, ...within(q).map((c) => c.p), ...d.pieces.filter((p) => p.on === q.p)]);

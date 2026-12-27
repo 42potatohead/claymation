@@ -6,6 +6,7 @@ export const meta = {
   size: [1280, 720], seconds: 3, light: 'studio',
   set: { backdrop: 0xe6d3bf, floor: 0xc49a6c, size: 6 },
   lens: { focus: 0.5, band: 0.2, blur: 2.4 },
+  recast: { lens: { band: 0.75, blur: 1.6 } },          // other words fill the picture, and all of them are to be read
 };
 
 const HEART = 'M12 21.6C6.2 16.8 2 13 2 8.4 2 5.4 4.4 3 7.3 3c2 0 3.7 1.1 4.7 2.8C13 4.1 14.7 3 16.7 3 19.6 3 22 5.4 22 8.4c0 4.6-4.2 8.4-10 13.2z';
@@ -31,21 +32,23 @@ const rowsOf = (say) => {
 const COLORS = [0xd8574a, 0xeea64a, 0x7fae58, 0x5a9fd6, 0xb07cc6];
 
 // say: other words for the letters, in three rows at most. They stand on steps of clay with room for a star in front.
-export function build({ THREE, kit, scene, camera, aspect, say }) {
+export function build({ THREE, kit, scene, camera, aspect, say, set }) {
   const { sd, op, piece } = kit;
   const fit = (a) => kit.frame(camera, a, { target: [-0.1, 0.55, 0.15], dir: [0, 0.42, 1], tallDir: [0, 0.75, 1], width: 5.4, height: 2.7 });
   fit(aspect);
 
   // The word. Each letter's origin is the middle of its foot, so it hops and squashes about where it stands.
-  const letters = [], STEP = 1.5, rows = say ? rowsOf(say) : ['HELLO']; let top = 0, broad = 0;
+  const letters = [], STEP = 1.5, SPACING = say ? 0.2 : 0.14, rows = say ? rowsOf(say) : ['HELLO']; let top = 0, broad = 0;
   const spell = (row, x, y, z, room, most, seed) => {
-    const { width: wide, height: tall } = kit.textShape(row, { size: 0.82 }), size = Math.min(most, 0.82 * room / wide), word = kit.text(row, COLORS, { size, weight: 0.095 * Math.min(1.4, 0.82 / size) ** 0.5, seed });
+    const { width: wide, height: tall } = kit.textShape(row, { size: 0.82, spacing: SPACING }), size = Math.min(most, 0.82 * room / wide), word = kit.text(row, COLORS, { size, spacing: SPACING, weight: 0.095 * Math.min(1.4, 0.82 / size) ** 0.5, seed });
     word.position.set(x, y, z); scene.add(word); letters.push(...word.children); return { size: Math.max(size, tall * size / 0.82 - 0.2 * size), half: wide * size / 0.82 / 2 };
   };
   // Other words are read from the bottom step up, so the lower row says how high the next step has to be.
+  if (say) set.backdrop.receiveShadow = false;            // the steps are tall enough to throw a scrap of shadow on the paper far behind
+  const fits = (row) => 0.82 * 3.9 / kit.textShape(row, { size: 0.82, spacing: SPACING }).width, largest = Math.min([1.3, 1.0, 0.85][rows.length - 1], 1.25 * Math.min(...rows.map(fits)));      // a short row is hardly bigger than a long one
   if (!say) spell('HELLO', -0.55, 0, 0, 3.7, 0.82, 4);
   else for (let i = rows.length - 1, y = STEP; i >= 0; i--) {
-    const z = -0.55 - 0.5 * (rows.length - 1 - i), { size, half } = spell(rows[i], 0, y, z, 3.9, [1.3, 1.0, 0.85][rows.length - 1], 4 + i), w = Math.max(1.25, half + 0.2);
+    const z = -0.55 - 0.5 * (rows.length - 1 - i), { size, half } = spell(rows[i], 0, y, z, 3.9, largest, 4 + i), w = Math.max(1.25, half + 0.2);
     scene.add(piece(sd.box(0, y / 2, z, w, y / 2, 0.25, 0.07), [-w - 0.1, 0, z - 0.33, w + 0.1, y + 0.04, z + 0.33], 0xe6cfa6, { seed: 14 + i, dents: 4 }));
     broad = Math.max(broad, w); top = y + size; y = top + 0.14;
   }
@@ -94,7 +97,7 @@ export function build({ THREE, kit, scene, camera, aspect, say }) {
   const beat = (t, at) => { const q = (t - at) / 0.25; return q > 0 && q < 1 ? Math.sin(q * Math.PI) * (1 - q * 0.3) : 0; };
 
   return {
-    star: { group: heart, ...(say ? { height: 1.5, width: 1.9, others: [[1.5, 0, 0.45, 1], [-1.5, 0, 0.45, 0.85], [-0.95, 0, 1.2, 0.6, pin], [0.95, 0, 1.2, 0.6, sheet], [-1.6, 0, 1.0, 0.4], [1.6, 0, 1.0, 0.4]], sky: broad < 1.5 ? [[-broad - 0.5, top - 0.35, -0.6, 0.6], [broad + 0.5, top - 0.6, -0.6, 0.55]] : [], away: [pot, cactus], view: { target: [0, top / 2 + 0.05, 0], dir: [0, 0.2, 1], width: 4.5, height: top + 1 } }
+    star: { group: heart, ...(say ? { height: 1.5, width: 1.9, others: [[1.5, 0, 0.45, 1], [-1.5, 0, 0.45, 0.85], [-0.95, 0, 1.2, 0.6, pin], [0.95, 0, 1.2, 0.6, sheet], [-1.6, 0, 1.0, 0.4], [1.6, 0, 1.0, 0.4]], sky: broad < 1.5 ? [[-broad - 0.5, top - 0.35, -0.6, 0.6], [broad + 0.5, top - 0.6, -0.6, 0.55]] : [], away: [pot, cactus], view: { target: [0, top / 2 + 0.2, 0], dir: [0, 0.2, 1], width: 4.5, height: top + 1.4 } }
       : { height: 1.5, width: 1.05, view: { target: [0.02, 1.0, 0.15], dir: [0, 0.26, 1], width: 4.8, height: 2.9 } }),
       beats: [[2, 'look', true], [18, 'go'], [46, 'wave'], [57, 'dance']] },   // who can be recast: see starring() in doodle.js
     resize: fit,

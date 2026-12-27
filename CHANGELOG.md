@@ -7,9 +7,9 @@
 ### Added
 - **Draw something and it comes alive.** The site's front page is a sheet of paper: draw a line and it swells into clay, opens its eyes and gets up. Pull limbs out of it, press it, draw it friends, then watch it play the lead in a clay pond, on a floating island or beside your own words in clay letters, and save the film.
 - `kit.doodle()` turns drawn lines into a clay creature, and `kit.alive()` gives it things to do. `assets/scenes/doodle.js`, also `claymation/doodle` in the npm package, is a whole scene from a drawing, and its `starring()` puts a drawing in the star's place in another scene. `say` sets the words of `clay-letters.js`, in up to three rows, on steps of clay.
-- A face you draw is the face it gets: the line of its mouth, its eyes where you put them, in their colours, one eye or three. Without one the face goes where there is room for it, clear of any door or window.
+- A face you draw is the face it gets: the line of its mouth, its eyes where you put them, in their colours, one eye or three. Coloured dots lower down stay spots. Without one the face goes where there is room for it, clear of any door or window.
 - A creature hangs where it was drawn until your hand has rested, and nothing else on the table moves meanwhile, so a slow drawer can go on with it.
-- **A link to the film.** Copy the link and whoever opens it sees the film you made, in the place you chose and with your words. It greets them in their own language, in eight of them.
+- **A link to the film.** Copy the link and whoever opens it sees the film you made, in the place you chose and with your words. The card they open is in their own language, in eight of them.
 - Clay letters have a heart, `♥`, and in a browser every alphabet: Thai, Japanese, Cyrillic or an accented É is traced from the machine's own font and rolled from the same coils. The small marks over Thai letters are drawn larger than a font has them, so that two vowels cannot be taken for each other. `kit.canSpell()` says whether a text can be made.
 - **Copy for a web page.** The playground and the panel under a drawing give you a whole page that plays what you just made.
 - Seven creatures fit on the table and all of them are in the film, at the sizes they were drawn. What was drawn high up, like a sun, stays in the sky.
@@ -30,6 +30,7 @@
 - Fingerprints are finer, fewer and softer, and smudges wander, so they look pressed in and less like wood grain.
 - `sd.coil` skips the parts of a long coil that are far away. The shape is the same; the lily pond's rim sculpts in about three quarters of the time.
 - The landing page example matches the set's paper to the page, not the page to the paper. Its sky keeps the blue it was given and the edge of the canvas no longer shows.
+- The island and the snail scene open in the playground without a warning about a piece cut flat, and a test keeps it so for every scene listed there.
 - `mountStage()` listens for Space and `s` only when it fills the page, so a hero inside a page no longer stops Space from scrolling. Pass `keys: true` to keep them.
 - A disposed clay material is let go. The kit used to hold on to every one it had made.
 - The Films page leads with what agents made from one sentence, and it and the playground now look like the front page.

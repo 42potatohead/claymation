@@ -177,6 +177,12 @@ const busyDrawing = () => { clearTimeout(resting); clearInterval(filling); };
 function rise() {
   busyDrawing(); const left = sheet.splice(0), groups = [];
   while (left.length) { const g = [left.shift()]; for (let i = 0; i < g.length; i++) for (let k = left.length - 1; k >= 0; k--) if (near(g[i], left[k])) g.push(...left.splice(k, 1)); groups.push(g); }
+  // The dot of an i belongs to the stroke right under it, however high it was put.
+  for (const g of [...groups]) {
+    const [x0, y0, x1, y1] = spanOf(g.flatMap((l) => l.points)), mid = (x0 + x1) / 2; if (g.length > 1 || max(x1 - x0, y1 - y0) > 0.28) continue;
+    const under = groups.find((o) => { if (o === g || o[0].color !== g[0].color) return false; const [a, b, c, d] = spanOf(o.flatMap((l) => l.points)); return mid > a - 0.08 && mid < c + 0.08 && c - a < d - b && d < y0 && y0 - d < (d - b) * 0.8; });
+    if (under) { under.push(...g); groups.splice(groups.indexOf(g), 1); }
+  }
   for (const g of groups) {
     if (beings.length < MOST || beings.some((b) => b.guest)) { raise(g); continue; }
     wipe(g); note('Seven fit on the table. Undo one, or start a clean sheet.');            // nobody who is already here has to go for it
@@ -449,6 +455,8 @@ else Promise.race([$('#sketch path').getAnimations?.()[0]?.finished, new Promise
 layPalette(); doc.classList.add('live'); sessionStorage.removeItem('again'); tell(); if (calm.matches) { for (const b of beings) b.life.step(); refresh(); }
 addEventListener('hashchange', () => { const w = decode(location.hash.slice(1).split('.')[0]); if (w) { [...beings].forEach(leave); w.forEach((q) => birth(q.ops, { seed: q.seed, quick: true })); refresh(); } });
 
+// A graphics card short of memory can drop the whole table. The browser mostly gives it back; if not, start again: the drawing is in the address.
+canvas.addEventListener('webglcontextlost', () => setTimeout(() => { if (stage.renderer.getContext().isContextLost()) window.noClay('The clay went missing.'); }, 1500));
 let seen = true, open = false;
 const run = () => (seen && !open ? stage.play() : stage.pause());
 new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }).observe(table); run();

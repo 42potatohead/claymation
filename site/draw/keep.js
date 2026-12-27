@@ -1,5 +1,6 @@
 // Taking it home: a film, a picture, a link or the code. The file arrives after the page can be drawn on.
 import { pageCode } from './recipe.js';
+import { GIFT } from './gift.js';
 
 const $ = (s) => document.querySelector(s);
 const SHAPE = { width: 1080, height: 1080, label: 'Your clay creatures' };
@@ -24,14 +25,15 @@ export function keep({ finish, recipe, encode, sceneCode, drawing, starring, kit
   const sharable = (blob, file) => { const f = new File([blob], file, { type: blob.type }); return matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [f] }) ? f : null; };
   const handOver = async (blob, file) => {
     const f = sharable(blob, file);
-    if (f) { try { await navigator.share({ files: [f] }); return 'Sent.'; } catch (e) { if (e.name === 'AbortError') return 'Not sent. It is still here if you want it.'; } }
-    save(blob, file); return `Saved as ${file}.`;
+    if (f) { try { await navigator.share({ files: [f] }); return tr('sent', 'Sent.'); } catch (e) { if (e.name === 'AbortError') return 'Not sent. It is still here if you want it.'; } }
+    save(blob, file); return tr('saved', `Saved as ${file}.`);
   };
-  const say = (t, star) => { note.textContent = t; if (star) { const a = document.createElement('a'); a.href = 'https://github.com/fournarin/claymation'; a.textContent = 'a star on GitHub'; note.append(' If it made you smile, ', a, ' helps others find it.'); } };
+  const isGift = () => document.documentElement.classList.contains('gift'), tr = (key, english) => (isGift() && GIFT[navigator.language.slice(0, 2)]?.[key]) || english;
+  const say = (t, star) => { note.textContent = t; if (star && !isGift()) { const a = document.createElement('a'); a.href = 'https://github.com/fournarin/claymation'; a.textContent = 'a star on GitHub'; note.append(' If it made you smile, ', a, ' helps others find it.'); } };
   const copy = async (text, done) => { try { await navigator.clipboard.writeText(text); return done; } catch { return `Could not copy. Here it is: ${text}`; } };
   const films = {};                                                         // the films shot of this drawing, by place
-  let who = [], place = 'pond', asked = false, set = null, turn = 0, busy = false;
-  const word = () => { const f = films[place]; filmButton.textContent = f && sharable(f.blob, `x.${f.ext}`) ? 'Send the film' : 'Save the film'; };
+  let who = [], place = 'pond', asked = false, set = null, turn = 0, busy = false, lost = 0;
+  const word = () => { const f = films[place]; filmButton.textContent = f && sharable(f.blob, `x.${f.ext}`) ? tr('send', 'Send the film') : tr('film', 'Save the film'); $('#savePicture').textContent = tr('picture', 'Save a picture'); $('#copyLink').textContent = tr('link', 'Copy the link'); };
   const strike = () => { set?.done(); set = null; };
 
   async function build() {
@@ -39,7 +41,8 @@ export function keep({ finish, recipe, encode, sceneCode, drawing, starring, kit
     try {
       const { studio } = await import('./film.js'), scene = PLACES[place] ? starring(await PLACES[place](), { who, say: place === 'hello' ? words() : undefined }) : drawing({ ...posed(who, kit), seconds: 8 });
       if (mine !== turn) return; const made = await studio(scene, SHAPE); if (mine !== turn) return made.done();
-      set = made; screen.replaceChildren(set.canvas); set.still(); if (!calm.matches) set.play();
+      set = made; set.canvas.addEventListener('webglcontextlost', () => { if (mine === turn && lost++ < 3) build(); });        // a graphics card short of memory can drop a picture: make it again
+      screen.replaceChildren(set.canvas); set.still(); if (!calm.matches) set.play();
     } catch (e) { if (mine === turn) say(e.message); } finally { if (mine === turn) delete shelf.dataset.wait; }
   }
 
@@ -68,7 +71,7 @@ export function keep({ finish, recipe, encode, sceneCode, drawing, starring, kit
   if (given && Object.hasOwn(PLACES, given.place)) {
     asked = true; stand(given.place); if (given.words) $('#word').value = given.words.slice(0, 40);
     const [title, back] = [$('#shelfName'), $('#close')].map((el) => { const was = el.textContent; return (t) => { el.textContent = t ?? was; }; });
-    title(window.gift?.[0]); back('Draw one back'); shelf.addEventListener('close', () => { title(); back(); document.documentElement.classList.remove('gift'); }, { once: true }); show();
+    title(window.gift?.[0]); back(tr('back', 'Draw one back')); shelf.addEventListener('close', () => { title(); back(); document.documentElement.classList.remove('gift'); word(); }, { once: true }); show();
   }
   for (const r of document.querySelectorAll('[name=place]')) r.onchange = () => { place = r.value; asked = true; lead(); build(); };
   shelf.addEventListener('close', () => { turn++; strike(); setOpen(false); });
@@ -77,12 +80,12 @@ export function keep({ finish, recipe, encode, sceneCode, drawing, starring, kit
     if (busy || !set) return; const mine = turn, ready = films[place]; busy = true; filmButton.setAttribute('aria-disabled', 'true');
     try {
       set.pause(); say('');
-      const f = films[place] ??= await set.film((p) => { if (mine !== turn) throw new Error('stopped'); filmButton.style.setProperty('--done', `${p * 100}%`); filmButton.textContent = `Shooting ${Math.round(p * 100)}%`; });
-      say(!ready && sharable(f.blob, `x.${f.ext}`) ? 'It is ready. One more tap sends it.' : await handOver(f.blob, `${fileName()}.${f.ext}`), true);   // the share sheet needs a fresh tap
+      const f = films[place] ??= await set.film((p) => { if (mine !== turn) throw new Error('stopped'); filmButton.style.setProperty('--done', `${p * 100}%`); filmButton.textContent = `${tr('shooting', 'Shooting')} ${Math.round(p * 100)}%`; });
+      say(!ready && sharable(f.blob, `x.${f.ext}`) ? tr('tap', 'It is ready. One more tap sends it.') : await handOver(f.blob, `${fileName()}.${f.ext}`), true);   // the share sheet needs a fresh tap
     } catch (e) { if (mine === turn) say(e.message); } finally { filmButton.style.setProperty('--done', '0%'); filmButton.removeAttribute('aria-disabled'); if (mine === turn) { busy = false; word(); if (!calm.matches) set?.play(); } }
   };
   $('#savePicture').onclick = async () => { if (busy || !set) return; set.pause(); try { say(await handOver(await set.picture(), `${fileName()}.png`)); } catch (e) { say(e.message); } if (!calm.matches) set?.play(); };
-  $('#copyLink').onclick = async () => say(await copy(`${location.href.split('#')[0]}#${encode([...who].reverse())}.${place}${place === 'hello' ? '.' + encodeURIComponent($('#word').value.trim()).replace(/\./g, '%2E') : ''}`, 'Copied. Whoever opens it sees this film.'));
+  $('#copyLink').onclick = async () => say(await copy(`${location.href.split('#')[0]}#${encode([...who].reverse())}.${place}${place === 'hello' ? '.' + encodeURIComponent($('#word').value.trim()).replace(/\./g, '%2E') : ''}`, tr('copied', 'Copied. Whoever opens it sees this film.')));
   $('#copyPage').onclick = async () => { const p = posed(who, kit); say(await copy(place === 'paper' ? pageCode(p.who, null, `, tall: ${p.tall.toFixed(2)}, middle: ${p.middle.toFixed(2)}`) : pageCode(who, SETS[place], place === 'hello' ? `, say: ${JSON.stringify(words())}` : ''), 'Copied. It is a whole page: save it as an .html file, or take the parts you need.')); };
   $('#copyCode').onclick = async () => say(await copy(`Use the claymation skill (npx skills add fournarin/claymation) to put this creature ${SCENES[place]}, as a 6 second loop.\n\nI drew it. Save it as creature.js; perform() in the skill's scenes/doodle.js builds it.\n\n\`\`\`js\n${sceneCode(who)}\`\`\`\n`, 'Copied. Paste it to your agent and change the scene to anything you like.'));
 }

@@ -245,7 +245,7 @@ export function textShape(str, { size = 1, style = 'coil', weight = 0.09, depth 
     const row = [];
     let x = 0;
     for (const ch of lettersOf(line)) {
-      if (!ch.trim()) { x += ch.length * (0.42 + spacing) * size; continue; }
+      if (!ch.trim()) { x += ch.length * (0.34 + spacing) * size; continue; }
       const g = glyphOf(ch);
       if (!g) throw new Error(`claytext: no clay letter for "${ch}". The font has ${GLYPH_CHARS.trim()}. Other letters are traced from a font when the scene plays in a browser; to film them here, convert the word to an SVG path and use logo().`);
       const [w, strokes, light = 1] = g;

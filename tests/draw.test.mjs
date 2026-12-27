@@ -157,7 +157,7 @@ test('a head on a neck gets the face, and both eyes are on it', () => {
 test('the letters can say something else, in one row or two', async () => {
   const letters = await import('../skills/claymation/assets/scenes/clay-letters.js');
   for (const [say, n] of [[undefined, 5], ['Mia', 3], ['happy birthday', 13], ['thank you dear grandma', 19]]) {
-    const scene = new THREE.Scene(), live = letters.build({ THREE, kit, scene, camera: new THREE.PerspectiveCamera(), aspect: 1, say }); let found = 0; scene.traverse((o) => { if (o.userData.char) found++; });
+    const scene = new THREE.Scene(), live = letters.build({ THREE, kit, scene, set: { backdrop: {} }, camera: new THREE.PerspectiveCamera(), aspect: 1, say }); let found = 0; scene.traverse((o) => { if (o.userData.char) found++; });
     assert.equal(found, n, say); live.update(0.4);
   }
 });
@@ -245,4 +245,12 @@ test('a face sits in the middle of a heart and of a flower, and a sun stays in t
   assert.ok(Math.abs(mid(flower)) < 0.08, 'not on a petal');
   const at = (y) => { const p = ring(0.2).map(([a, b]) => [a, b + y]); return aloft([{ stroke: p }], kit.doodle([{ points: p }])); };
   assert.ok(at(1.6) > 1 && at(0.1) === 0);
+});
+
+test('spots stay spots: coloured dots on a body are no eyes, a pair high up is', () => {
+  const dino = Array.from({ length: 40 }, (_, i) => [0.8 * Math.cos(i * 0.1611), 0.7 + 0.6 * Math.sin(i * 0.1611)]), at = (x, y, color) => ({ points: ring(0.06).map(([a, b]) => [a + x, b + y - 1]), color });
+  const eyes = (...dots) => kit.doodle([{ points: dino, color: 0x4b9a4a }, ...dots], { seed: 4 }).eyes.map((e) => +e.p[1].toFixed(2));
+  const low = Math.min(...eyes(at(-0.3, 0.45, 0xf0ae27), at(0.1, 0.45, 0xf0ae27))), drawn = eyes(at(-0.2, 0.95, 0x3b84cc), at(0.2, 0.95, 0x3b84cc));
+  assert.ok(low > 0.55, 'two yellow spots on the belly'); assert.equal(drawn.length, 2);
+  assert.equal(eyes(at(0.3, 1.05, 0x2e2b30), at(-0.3, 0.5, 0xf0ae27), at(0.1, 0.5, 0xf0ae27)).length, 1, 'one black eye, and two spots');
 });

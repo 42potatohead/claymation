@@ -58,16 +58,15 @@ try {
   await js(`0`); await open(W, H); const floor = H * 0.824; await put(...at);
   await js(`{ let n = 5; Math.random = () => ((n = (n * 48271) % 2147483647) / 2147483647); document.querySelector('[data-color=tomato]').click(); }`);
   const on = async (who, points) => js(`${JSON.stringify(points)}.map((p) => draw.where(draw.beings[${who}], p))`), act = (who, name) => js(`draw.beings[${who}].life.play('${name}')`);
-  await stroke(box(CAT, W * 0.67, floor, H * 0.52), 17, 22); if (await js(`draw.beings[0].d.pieces.length !== 1 || draw.beings[0].d.height < 1`)) throw new Error('the cat came out wrong: run it again on a quieter machine'); await act(0, 'hop'); await pose(8); shots = 0;     // the clip opens with the cat already standing there
-  await act(0, 'wave'); await pose(7);
-  await lump('sky'); await stroke(box(BLOB, W * 0.32, floor, H * 0.42), 11, 31);
+  await stroke(box(CAT, W * 0.67, floor, H * 0.52), 17, 22); if (await js(`draw.beings[0].d.pieces.length !== 1 || draw.beings[0].d.height < 1`)) throw new Error('the cat came out wrong: run it again on a quieter machine'); await act(0, 'hop'); await pose(12); await act(0, 'look'); await pose(3); shots = 0;     // the clip opens with the cat already standing there, looking at us
+  await pose(3);
+  await lump('sky'); await stroke(box(BLOB, W * 0.32, floor, H * 0.42), 10, 22);
   // two legs. It stands up on the first, so the second starts from where its body is by then
-  await stroke(await on(1, [[-0.2, 0.12], [-0.21, -0.12], [-0.22, -0.3]]), 4, 9);
-  await stroke(await on(1, [[0.2, 0.2], [0.22, -0.1], [0.23, -0.33]]), 4, 7);
-  // a tug on each side, and it has arms to wave
-  await stroke(await on(1, [[-0.42, 0.5], [-0.62, 0.66], [-0.84, 0.98]]), 7, 5);
-  await stroke(await on(1, [[0.42, 0.5], [0.6, 0.46], [0.78, 0.3]]), 6, 6);
-  await glide(W * 0.5, H * 0.12, 3); await act(1, 'dance'); await act(0, 'wave'); await pose(9); await act(0, 'hop'); await pose(12);
+  await stroke(await on(1, [[-0.2, 0.12], [-0.21, -0.12], [-0.22, -0.3]]), 4, 5);
+  await stroke(await on(1, [[0.2, 0.2], [0.22, -0.1], [0.23, -0.33]]), 4, 5);
+  // a tug, and it has an arm to wave
+  await stroke(await on(1, [[-0.42, 0.5], [-0.62, 0.66], [-0.84, 0.98]]), 6, 3);
+  await glide(W * 0.5, H * 0.12, 3); await act(1, 'dance'); await act(0, 'hop'); await pose(11);
   // the same two, in sets from the page's own Keep it dialog
   const hash = await js(`location.hash`);
   for (const [set, from, n, say] of [['lily-pond', 0, 32], ['balloon-hill', 2.2, 24], ['clay-letters', 0.1, 26, 'HAPPY NEW YEAR']]) {
