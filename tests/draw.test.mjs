@@ -275,6 +275,30 @@ test('the site has three.js of its own, so a slow CDN cannot leave a page withou
   }
 });
 
+test('a worker can sculpt a film ahead of the page, which then builds the very same scene without sculpting', async () => {
+  const home = path.join(out, fs.readdirSync(out).find((f) => f.startsWith('worker-'))), { sceneOf, sculptAll, SHAPE, PLACES } = await load(path.join(home, 'draw/places.js')), THREE = await load(path.join(out, 'three-0.162.0/build/three.module.min.js'));
+  const [a, b, c, e] = await Promise.all(['claykit', 'claytext', 'claydoodle', 'clayalive'].map((f) => load(path.join(home, `lib/${f}.js`)))), kit = { ...a, ...b, ...c, alive: e.alive, ACTS: e.ACTS };
+  const job = { place: 'pond', who: [{ seed: 7, ops: [{ stroke: ring(0.5), color: 'sky' }, { limb: [[0.2, 0.6], [0.3, 0.2], [0.3, -0.1]] }] }] }, from = structuredClone(await sculptAll(job, kit)), show = await PLACES.pond();
+  const build = (work) => { const s = sceneOf(job, show, kit, work), scene = new THREE.Scene(); s.build({ THREE, kit, scene, camera: new THREE.PerspectiveCamera(30, 1, 0.25, 80), set: kit.claySet(scene, s.meta.set), aspect: 1, ...SHAPE, meta: s.meta }); const all = []; scene.traverse((o) => { if (o.isMesh) all.push(o.geometry.attributes.position); }); return all; };
+  const work = { from }, t = performance.now(), ahead = build(work), quick = performance.now() - t, t2 = performance.now(), alone = build({}), slow = performance.now() - t2;
+  assert.ok(from.length > 20); assert.equal(work.from, from, 'every piece came off the list'); assert.equal(work.pieces.length, from.length); assert.ok(quick < slow / 2, `${quick} ms against ${slow}`);
+  assert.equal(ahead.length, alone.length); ahead.forEach((p, i) => assert.deepEqual(p.array, alone[i].array));
+  const other = { from: structuredClone(from.slice(3)) }; assert.deepEqual(build(other).map((p) => p.count), alone.map((p) => p.count)); assert.equal(other.from, null, 'a list of something else is put aside');
+});
+
+test('the worker finds all of its files, three.js too', () => {
+  const v = fs.readFileSync(path.join(out, 'index.html'), 'utf8').match(/\?v=([0-9a-f]{10})/)[1], home = path.join(out, `worker-${v}`), files = fs.readdirSync(home, { recursive: true }).filter((f) => f.endsWith('.js'));
+  assert.ok(files.includes(path.join('draw', 'sculptor.js')));
+  for (const f of files) for (const [, to] of fs.readFileSync(path.join(home, f), 'utf8').matchAll(/^(?:import|export)\s[^'"\n]*?from\s*'([^']+)'|import\('([^']+)'\)/gm).map((m) => [0, m[1] ?? m[2]])) { assert.ok(to.startsWith('.'), `${f}: ${to}`); assert.ok(fs.existsSync(path.join(home, path.dirname(f), to)), `${f}: ${to}`); }
+});
+
+test('a creature that holds still is not bent again, and one whose clay has changed is', () => {
+  const d = kit.doodle([], { seed: 3 }); d.add({ points: ring(0.5) }); const p = d.pieces[0].mesh.geometry.attributes.position, pose = { squash: 0.9, bend: 0.2 };
+  d.pose(pose); const v = p.version, was = p.array.slice(); d.pose({ ...pose, look: [1, 0] }); assert.equal(p.version, v);
+  d.pose({ ...pose, bend: 0.3 }); assert.ok(p.version > v); d.pose(pose); assert.deepEqual(p.array, was);
+  d.mark({ path: [{ p: [0, 1, 0.2], n: [0, 0, 1] }], r: 0.12, depth: 0.04 }); d.pose(pose); assert.notDeepEqual(p.array, was, 'a dent shows at once');
+});
+
 test('lines are read together: a house in six lines and a scribble are bodies, letters and stick figures stay lines', async () => {
   const { mend } = await load(path.join(out, 'draw/mend.js')), go = (...p) => p.slice(1).flatMap(([x, y], i) => Array.from({ length: 9 }, (_, k) => [p[i][0] + (x - p[i][0]) * k / 8, p[i][1] + (y - p[i][1]) * k / 8]));
   const read = (...ls) => mend(ls.map((points) => ({ points, color: 'tomato', closed: kit.isClosed(points) })), () => 'liquorice'), bodies = (m) => m.filter((l) => l.closed);

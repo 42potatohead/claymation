@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mountStage } from '../stage/stage.js';
 import * as kit from '../lib/index.js';
-import { COLORS, SET, view, perform, fall, aloft, bob, drawing, starring } from '../scenes/doodle.js';
+import { COLORS, SET, view, perform, fall, aloft, bob } from '../scenes/doodle.js';
 import { encode, decode, simplify, sceneCode } from './recipe.js';
 import { mend } from './mend.js';
 import { SKETCHES } from './sketches.js';
@@ -90,7 +90,7 @@ function* arrive(b, from, lines) {
   b.d.group.visible = true; b.life.at[1] = from; b.life.play('born'); yield; wipe(lines); yield* until(b); yield* land(b, from);
 }
 function* land(b, from) {
-  while (!rested()) yield;                                                                   // it hangs where it was drawn until the hand is done with it
+  b.hangs = true; while (!rested()) yield; b.hangs = false;                                                                   // it hangs where it was drawn until the hand is done with it
   const cat = beings.find((q) => q.guest); if (cat && beings.length > 2 && canvas.clientWidth < canvas.clientHeight) moves.push(goHome(cat));      // a phone's table is small, and it is theirs now
   makeRoom(b, extent(b));
   if (b.up) { b.life.play('look'); yield* until(b); b.landed = performance.now(); return; }          // a sun stays in the sky
@@ -340,7 +340,12 @@ const work = () => {
   else if (hand.dirty) b.d.pull(simplify(hand.path, 0.012));
   hand.dirty = false;
 };
-const step = live.update; live.update = (...a) => { sculptOn(40); if (crowded && !moves.length && (rested() || calm.matches)) seeAll(); work(); for (const b of beings) if (b.up && !b.script && !calm.matches) b.life.at[1] = bob(b.up, floats++ / beings.length); dry(); look(); company(); step(...a); };
+// Once everybody has turned to look, the table is not drawn again until the line is done: the graphics card is then
+// free for the crayon, which has to keep up with the hand.
+let held = false;
+const moving = (b) => b.script && !b.hangs;
+const letGo = () => { if (held) { held = false; run(); } };
+const step = live.update; live.update = (...a) => { sculptOn(40); if (crowded && !moves.length && (rested() || calm.matches)) seeAll(); work(); for (const b of beings) if (b.up && !b.script && !calm.matches) b.life.at[1] = bob(b.up, floats++ / beings.length); dry(); look(); company(); step(...a); if (hand?.kind === 'draw' && !moves.length && !beings.some(moving)) { held = true; stage.pause(); } };
 
 // Left alone together they do things to each other: one starts, and the other answers a beat later.
 let quiet = 40, turn = 0, floats = 0;
@@ -370,7 +375,7 @@ canvas.addEventListener('pointerdown', (e) => {
   busyDrawing(); if (h) h.b.guest = false;
   const eye = h && !h.piece && h.b.ops.length < MOST_OPS ? h.b : null;                  // a tap on an eye is a poke in it, a line from there is a drawing
   if (h && !eye && h.b.ops.length < MOST_OPS) return poke(e, h);
-  for (const b of beings) if (!b.script) b.life.freeze({ sway: 0, squash: 1 });
+  for (const b of beings) if (!moving(b)) b.life.freeze({ sway: 0, squash: 1 });
   began = performance.now(); if (sheet.length) pace = min(1900, max(pace, (began - lifted) * 1.8));
   hand = { kind: 'draw', id: e.pointerId, points: [onSheet(e)], color, on: eye, eye, held, loose: 0 }; if (!chosen) hand.color = (held?.fresh ?? sheet)[0]?.color ?? color; inked.add(hand);
 });
@@ -388,7 +393,7 @@ canvas.addEventListener('pointermove', (e) => {
 const onSomebody = (points) => Boolean(ownerOf(points));
 function let_go(e) {
   if (!hand || e.pointerId !== hand.id) return;
-  const h = hand; hand = null; lifted = performance.now(); const free = () => { for (const b of beings) if (!b.script) b.life.hold = null; };
+  const h = hand; hand = null; letGo(); lifted = performance.now(); const free = () => { for (const b of beings) if (!moving(b)) b.life.hold = null; };
   if (h.kind === 'draw') {
     inked.delete(h);
     const l = h.points.reduce((s, p, i) => s + (i ? hypot(p[0] - h.points[i - 1][0], p[1] - h.points[i - 1][1]) : 0), 0);
@@ -426,7 +431,8 @@ addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === '
 const soundButton = $('#sound'); soundButton.onclick = () => { const on = soundButton.textContent !== 'Mute'; soundButton.textContent = on ? 'Mute' : 'Unmute'; setSound(on); };
 
 const recipe = () => beings.map(({ seed, ops }) => ({ seed, ops }));
-const store = () => { const who = recipe(); history.length = min(history.length, 200); window.history.replaceState(null, '', who.length ? '#' + encode(who) : location.pathname + location.search); sessionStorage.setItem('mine', location.hash); $('#keep').disabled = !who.length; $('#clear').disabled = !who.length; $('#undo').disabled = !history.length; tell(); };
+let keeper = null;                                   // keep.js, once it is here
+const store = () => { const who = recipe(); keeper?.drawnOn(); history.length = min(history.length, 200); window.history.replaceState(null, '', who.length ? '#' + encode(who) : location.pathname + location.search); sessionStorage.setItem('mine', location.hash); $('#keep').disabled = !who.length; $('#clear').disabled = !who.length; $('#undo').disabled = !history.length; tell(); };
 const HINTS = ['Your turn. Draw anything.', 'Pull its head. Poke its tummy.', 'Give it legs, or draw it a friend.', ''];
 let noting = 0; const note = (t) => { clearTimeout(noting); $('#hint').textContent = t; say(t); noting = setTimeout(() => { noting = 0; tell(); }, 6000); };
 // Who leads the film: the last one drawn, unless it is a small thing beside somebody big. A link keeps the order it was sent with.
@@ -478,6 +484,6 @@ addEventListener('hashchange', () => { sculptOn(); const w = decode(location.has
 // A graphics card short of memory can drop the whole table. The browser mostly gives it back; if not, start again: the drawing is in the address.
 canvas.addEventListener('webglcontextlost', () => setTimeout(() => { if (stage.renderer.getContext().isContextLost()) window.noClay('The clay went missing.'); }, 1500));
 let seen = true, open = false;
-const run = () => (seen && !open ? stage.play() : stage.pause());
+const run = () => (seen && !open && !held ? stage.play() : stage.pause());
 new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }).observe(table); run();
-import('./keep.js').then((m) => m.keep({ finish() { rise(); sculptOn(); }, recipe: () => { const mine = beings.filter((b) => !b.guest); return (mine.length ? cast(mine) : beings).map(({ seed, ops }) => ({ seed, ops })); }, encode, sceneCode, drawing, starring, kit, given, still() { stage.redraw(); return canvas; }, setOpen(v) { open = v; run(); } }));
+import('./keep.js').then((m) => { keeper = m.keep({ finish() { rise(); sculptOn(); }, recipe: () => { const mine = beings.filter((b) => !b.guest); return (mine.length ? cast(mine) : beings).map(({ seed, ops }) => ({ seed, ops })); }, encode, sceneCode, kit, given, still() { stage.redraw(); return canvas; }, setOpen(v) { open = v; run(); } }); keeper.drawnOn(); });

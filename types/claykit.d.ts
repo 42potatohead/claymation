@@ -54,6 +54,10 @@ export declare function handmade(f: Shape, options?: HandmadeOptions): Shape;
 export interface SculptOptions { detail?: number; maxSamples?: number; ao?: number; aoReach?: number; floor?: number | null }
 /** A shape to a closed mesh (surface nets), with baked occlusion as vertex colours. */
 export declare function sculpt(f: Shape, bounds: Bounds, options?: SculptOptions): THREE.BufferGeometry;
+/** Pieces sculpted by one run of a build, in order. Plain data and typed arrays, so a worker can post it. */
+export interface Sculpts { pieces?: object[]; /** Pieces an earlier run made, to be used in place of sculpting. */ from?: object[] | null }
+/** Run a build and keep what it sculpts in `work.pieces`; with `work.from`, take the pieces from there instead of sculpting them again. */
+export declare function sculpted<T>(work: Sculpts, run: () => T): T;
 /** What sculpting a geometry cost (time in ms, grid cell size, triangles), or null for one sculpt() did not make. */
 export declare function sculptCost(geometry: THREE.BufferGeometry): { ms: number; cell: number; triangles: number } | null;
 
