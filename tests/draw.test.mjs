@@ -254,3 +254,29 @@ test('spots stay spots: coloured dots on a body are no eyes, a pair high up is',
   assert.ok(low > 0.55, 'two yellow spots on the belly'); assert.equal(drawn.length, 2);
   assert.equal(eyes(at(0.3, 1.05, 0x2e2b30), at(-0.3, 0.5, 0xf0ae27), at(0.1, 0.5, 0xf0ae27)).length, 1, 'one black eye, and two spots');
 });
+
+test('a release never runs on files left over from the one before, and asks for them all at once', () => {
+  const read = (f) => fs.readFileSync(path.join(out, f), 'utf8'), v = read('index.html').match(/\?v=[0-9a-f]{10}/)[0];
+  for (const page of ['index.html', 'playground/index.html', 'playground/preview.html', 'stage/index.html', 'games/pad-hop/index.html', 'pages/landing/index.html']) {
+    const html = read(page), dir = path.posix.dirname(page), { imports } = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
+    assert.ok(html.indexOf('importmap') < html.indexOf('modulepreload') || !html.includes('modulepreload'), `${page}: the map comes first`);
+    for (const f of ['lib/claykit.js', 'stage/stage.js', 'scenes/lily-pond.js', 'draw/film.js']) assert.equal(imports[path.posix.relative(dir, f).replace(/^(?!\.)/, './')], path.posix.relative(dir, f).replace(/^(?!\.)/, './') + v, `${page} ${f}`);
+    for (const [, href] of html.matchAll(/(?:src|href)="((?!https?:|data:)[^"]+\.(?:js|css)[^"]*)"/g)) { assert.ok(href.endsWith(v), `${page}: ${href}`); assert.ok(fs.existsSync(path.join(out, dir, href.split('?')[0])), href); }
+  }
+  for (const f of ['draw/sketches.js', 'webpage.js', 'lib/clayexport.js']) assert.ok(read('index.html').includes(`modulepreload" href="./${f}${v}"`), f);
+});
+
+test('lines are read together: a house in six lines and a scribble are bodies, letters and stick figures stay lines', async () => {
+  const { mend } = await load(path.join(out, 'draw/mend.js')), go = (...p) => p.slice(1).flatMap(([x, y], i) => Array.from({ length: 9 }, (_, k) => [p[i][0] + (x - p[i][0]) * k / 8, p[i][1] + (y - p[i][1]) * k / 8]));
+  const read = (...ls) => mend(ls.map((points) => ({ points, color: 'tomato', closed: kit.isClosed(points) })), () => 'liquorice'), bodies = (m) => m.filter((l) => l.closed);
+  const house = read(go([0.1, 0], [0.1, 0.9]), go([0.1, 0.02], [1.1, 0]), go([1.1, 0.03], [1.08, 0.9]), go([0, 0.9], [0.6, 1.5]), go([0.6, 1.5], [1.2, 0.92]), go([0.05, 0.9], [1.15, 0.9]));
+  assert.equal(bodies(house).length, 1); assert.ok(kit.isClosed(house[0].points)); assert.equal(house.length, 2, 'and the line of its eaves is pressed on'); assert.equal(house[1].color, 'liquorice');
+  assert.equal(bodies(read(...Array.from({ length: 9 }, (_, i) => go([i * 0.13, 0], [i * 0.13 + 0.15, 1])))).length, 1, 'shading');
+  assert.equal(bodies(read(go(...Array.from({ length: 24 }, (_, i) => [i * 0.05, i % 2 ? 1 : 0])))).length, 1, 'one long zigzag');
+  const armed = read(go([0, 0], [0, 1]), go([0, 1], [1, 1]), go([1, 1], [1, 0]), go([1, 0], [0, 0]), go([1, 0.5], [1.6, 0.8])); assert.equal(bodies(armed).length, 1); assert.ok(armed.some((l) => l.limb && l.color === 'tomato'), 'what sticks out is an arm');
+  const same = (...ls) => assert.deepEqual(read(...ls).map((l) => l.points), ls);
+  same(go([0, 0], [0, 1]), go([0, 1], [0.6, 1]), go([0, 0.5], [0.5, 0.5]), go([0, 0], [0.6, 0]));
+  same(ring(0.2, 24, 1, 1.4), go([0, 1.2], [0, 0.6]), go([-0.4, 1], [0.4, 1]), go([0, 0.6], [-0.3, 0]), go([0, 0.6], [0.3, 0]));
+  same(Array.from({ length: 70 }, (_, i) => [0.008 * i * Math.cos(i * 0.35), 0.6 + 0.008 * i * Math.sin(i * 0.35)]));
+  const suns = [ring(0.3), ...Array.from({ length: 12 }, (_, i) => go([0.38 * Math.cos(i * 0.5236), 1 + 0.38 * Math.sin(i * 0.5236)], [0.7 * Math.cos(i * 0.5236), 1 + 0.7 * Math.sin(i * 0.5236)]))]; same(...suns);
+});

@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { fresh } from './fresh.mjs';
 
 const repo = path.resolve(import.meta.dirname, '..'), out = path.resolve(process.argv[2] || '_site');
 if (out === repo || repo.startsWith(out + path.sep)) throw new Error('give a folder of its own to build into');
@@ -15,3 +16,4 @@ copy('site/index.html', 'index.html'); copy('site/webpage.js', 'webpage.js');
 for (const d of ['draw', 'playground', 'showcase']) copy(`site/${d}`, d);
 for (const f of fs.readdirSync(path.join(out, 'showcase'))) if (f.endsWith('.mjs')) fs.rmSync(path.join(out, 'showcase', f));
 execFileSync(process.execPath, [path.join(repo, 'site/share.mjs'), out], { stdio: 'inherit' });
+fresh(out);

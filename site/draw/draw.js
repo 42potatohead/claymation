@@ -6,6 +6,7 @@ import { mountStage } from '../stage/stage.js';
 import * as kit from '../lib/index.js';
 import { COLORS, SET, view, perform, fall, aloft, bob, drawing, starring } from '../scenes/doodle.js';
 import { encode, decode, simplify, sceneCode } from './recipe.js';
+import { mend } from './mend.js';
 import { SKETCHES } from './sketches.js';
 import { thup, plop, squeak, setSound } from './sound.js';
 
@@ -130,7 +131,7 @@ const waiting = (p) => beings.findLast((b) => {
 });
 const asItStands = (b) => { const dx = b.d.origin[0] - b.born[0], dy = b.life.at[1] - b.born[1]; return b.fresh.map((l) => ({ ...l, points: l.points.map(([x, y]) => [x + dx, y + dy]) })); };
 function backToPaper(b, line) {
-  const lines = asItStands(b); if (!lines.some((l) => near(l, line))) return;
+  const lines = asItStands(b); if (![...lines, ...mend(lines)].some((l) => near(l, line))) return;
   pace = 1900; sheet.push(...lines); for (const l of lines) { l.fill = l.closed ? 0.85 : 0; inked.add(l); } history = history.filter((h) => h.b !== b); leave(b);
 }
 
@@ -177,6 +178,9 @@ const busyDrawing = () => { clearTimeout(resting); clearInterval(filling); };
 function rise() {
   busyDrawing(); const left = sheet.splice(0), groups = [];
   while (left.length) { const g = [left.shift()]; for (let i = 0; i < g.length; i++) for (let k = left.length - 1; k >= 0; k--) if (near(g[i], left[k])) g.push(...left.splice(k, 1)); groups.push(g); }
+  // Eyes in a face of four lines: no one line holds them, but what the lines make together does.
+  for (const g of [...groups]) for (const whole of groups.includes(g) && g.length > 1 ? mend(g).filter((l) => l.closed && !g.includes(l)) : [])
+    for (const o of groups.filter((q) => q !== g && q.every((l) => holds(whole, l)))) g.push(...groups.splice(groups.indexOf(o), 1)[0]);
   // The dot of an i belongs to the stroke right under it, however high it was put.
   for (const g of [...groups]) {
     const [x0, y0, x1, y1] = spanOf(g.flatMap((l) => l.points)), mid = (x0 + x1) / 2; if (g.length > 1 || max(x1 - x0, y1 - y0) > 0.28) continue;
@@ -191,12 +195,12 @@ function rise() {
 const contrast = (name) => (name === 'liquorice' ? 'bone' : 'liquorice');
 // The body, which gets the face: the middle of a flower, else the highest of the big closed shapes, else the longest line.
 function raise(all) {
-  const lines = all, closed = lines.filter((l) => l.closed), biggest = max(0, ...closed.map((l) => sizeOf(l.points))), heads = closed.filter((l) => sizeOf(l.points) > biggest * 0.45 && !closed.some((o) => o !== l && holds(o, l)));
+  const lines = mend(all, contrast), closed = lines.filter((l) => l.closed), biggest = max(0, ...closed.map((l) => sizeOf(l.points))), heads = closed.filter((l) => sizeOf(l.points) > biggest * 0.45 && !closed.some((o) => o !== l && holds(o, l)));
   const top = (l) => spanOf(l.points)[3], bulk = heads.reduce((a, l) => (!a || sizeOf(l.points) > sizeOf(a.points) ? l : a), null), [, low, , high] = bulk ? spanOf(bulk.points) : [];
   const above = (l) => l === bulk || (spanOf(l.points)[1] + top(l)) / 2 > low + (high - low) * 0.78;       // a fish's tail is as high as the fish, but it is no head
   const middle = heads.find((l) => closed.filter((o) => o !== l && near(o, l)).length > 3), body = middle ?? (heads.length ? heads.filter(above).reduce((a, l) => (top(l) > top(a) ? l : a)) : lines.reduce((a, l) => (sizeOf(l.points) > sizeOf(a.points) ? l : a)));
   // A mark in the colour of the clay it is on would not show, so it is pressed on in black, or bone on black.
-  for (const l of lines) { const on = lines.find((o) => o !== l && o.color === l.color && holds(o, l)); if (on) l.color = contrast(on.color); }
+  for (const l of lines) { const on = !l.limb && lines.find((o) => o !== l && o.color === l.color && holds(o, l)); if (on) l.color = contrast(on.color); }
   const [x0, y0, x1] = spanOf(body.points), o = [(x0 + x1) / 2, y0], order = [body, ...lines.filter((l) => l !== body).sort((a, b) => lines.indexOf(a) - lines.indexOf(b))];
   const drawnAs = all.map((l) => ({ ...l })), made = birth(order.map((l) => ({ stroke: l === body ? l.points : l.points.map(([x, y]) => [x - o[0], y - o[1]]), color: l.color })), { lines: all });
   if (!made.script) makeRoom(made, extent(made)); picked = false; history.push({ b: made, made: true }); for (let i = 1; i < order.length; i++) history.push({ b: made }); made.fresh = !calm.matches && drawnAs; made.born = [made.d.origin[0], made.low]; pace = max(800, pace * 0.8); plop(); store();
