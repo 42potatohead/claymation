@@ -1,21 +1,19 @@
-// The creature as a film, made in the page: every frame of the loop is posed and drawn once, in its own stage, so
+// The drawing as a film, made in the page: every frame of the loop is posed and drawn once, in its own stage, so
 // nothing depends on how fast the machine is. WebCodecs and a small MP4 muxer where the browser has H.264;
 // otherwise the browser records the canvas in real time.
 import * as THREE from 'three';
 import { createStage } from '../lib/claystage.js';
-import { printOnPaper } from './paper.js';
 
-const LAPS = 2, FPS = 24;            // twice round, since a four second clip is short for a post
+const LAPS = 1, FPS = 24;
 
-async function studio(scene, { width, height, drawWord, ink }) {
+async function studio(scene, { width, height }) {
   const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
   const renderer = new THREE.WebGLRenderer({ canvas, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1); renderer.setSize(width, height, false);
   const stage = await createStage(scene, { renderer, width, height });
-  const paper = printOnPaper(stage); paper.ink.set(ink); paper.draw(width, height, (c) => drawWord(c, width, height));
   return { canvas, stage, done() {
     stage.scene.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); });
-    paper.dispose(); renderer.dispose(); renderer.forceContextLoss();
+    renderer.dispose(); renderer.forceContextLoss();
   } };
 }
 

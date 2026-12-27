@@ -17,7 +17,7 @@
     "./stage": { "types": "./types/claystage.d.ts", "default": "./skills/claymation/assets/lib/claystage.js" },
     "./export": { "types": "./types/clayexport.d.ts", "default": "./skills/claymation/assets/lib/clayexport.js" },
     "./mount": { "types": "./types/mount.d.ts", "default": "./skills/claymation/assets/stage/stage.js" },
-    "./creature": { "types": "./types/creature.d.ts", "default": "./skills/claymation/assets/scenes/creature.js" },
+    "./doodle": { "types": "./types/doodle.d.ts", "default": "./skills/claymation/assets/scenes/doodle.js" },
     "./package.json": "./package.json"
   },
   "types": "./types/index.d.ts",
@@ -26,7 +26,7 @@
     "skills/claymation/assets/lib/",
     "skills/claymation/assets/stage/stage.js",
     "skills/claymation/assets/scenes/starter.js",
-    "skills/claymation/assets/scenes/creature.js",
+    "skills/claymation/assets/scenes/doodle.js",
     "skills/claymation/scripts/render.mjs",
     "types/*.d.ts"
   ],
@@ -37,7 +37,7 @@
     "types": "tsc -p types/tsconfig.json",
     "gallery": "node scripts/gallery.mjs",
     "reel": "node scripts/reel.mjs",
-    "toy": "node scripts/toy-reel.mjs",
+    "clip": "node scripts/draw-reel.mjs",
     "figures": "node scripts/figures.mjs",
     "bench": "node scripts/bench-build.mjs",
     "showcase": "node site/showcase/build.mjs",

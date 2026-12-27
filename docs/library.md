@@ -1,0 +1,142 @@
+# Using the kit in your own code
+
+No agent needed: write scenes by hand, put them on your own pages, and render or export them from the command line.
+
+```bash
+npm install claymation three@0.162.0
+```
+
+A scene is one small module. This one is the whole file:
+
+```js
+// hello.js: a scene is a module that exports meta and build()
+export const meta = { seconds: 2, light: 'golden', set: { backdrop: 0xf1d9c4 } };
+
+export function build({ kit, scene, camera, aspect }) {
+  const { sd, piece, text, hop, squash } = kit;
+  kit.frame(camera, aspect, { target: [0.3, 0.45, 0], width: 5.6, height: 2.6 });
+
+  const word = text('HELLO', [0xd8574a, 0xeea64a, 0x7fae58, 0x5a9fd6, 0xb07cc6], { size: 0.8 });
+  const ball = piece(sd.sphere(0, 0.25, 0, 0.25), [-0.3, 0, -0.3, 0.3, 0.55, 0.3], 0xe8848f);
+  ball.position.set(2.3, 0, 0.3);
+  scene.add(word, ball);
+
+  return {
+    update(t) {   // called on twos: 12 new poses a second
+      word.children.forEach((letter, i) => {
+        const h = hop(t - i * 0.15, 1, 0.25);
+        letter.position.y = h.y;
+        squash(letter, h.s);
+      });
+    },
+  };
+}
+```
+
+Render it, or take it into another program:
+
+```bash
+npx claymation hello.js --still 1 --size 4k   # out/hello.png
+npx claymation hello.js --webp                # a loop for a README or a post (--mp4, --gif too)
+npx claymation hello.js --glb                 # out/hello.glb, motion included
+npx claymation hello.js --obj --at 0.5        # one pose as .obj + .mtl, for a slicer or a sculpting app
+```
+
+Or play it live on a page (with three mapped in an import map, or through any bundler):
+
+```js
+import { mountStage } from 'claymation/mount';
+import * as hello from './hello.js';
+
+await mountStage({ scene: hello, canvas: document.querySelector('#hero') });
+```
+
+The pieces are there on their own too, for a three.js app of your own: `piece()`, `clay()`, `claySet()` and the rest from `claymation/kit`, the lens from `claymation/post`, and `createStage()` from `claymation/stage`. Types are included (add `@types/three@0.162` for three's own).
+
+## Drawings that come alive
+
+`doodle()` takes lines somebody drew and makes them clay. A line that closes is a body, an open one is a rolled coil, and the first line gets the face. `alive()` moves it on, one pose at a time, and gives it things to do.
+
+```js
+const d = kit.doodle([{ points: [[0, 0], [0.5, 1.2], [1, 0], [0, 0]], color: 0xdb3f28 }], { seed: 3 });
+d.pull([[0.2, 0.5], [0.8, 0.9]], true);      // clay pulled out of the body along a path: an arm
+scene.add(d.group);
+
+const life = kit.alive(d, { seed: 3 });
+life.play('hop');                            // look, wave, dance, sneeze, peek, stretch, giggle, huff ...
+return { update() { life.step(); } };
+```
+
+The front page's **Copy the code** gives you a scene file built on the same thing, with the drawing in it:
+
+```bash
+npx claymation creature.js --mp4 --size post
+```
+
+## Words and logos
+
+`text()` rolls letters from coils of clay, one mesh per letter, so each one can hop or wave on its own. Three styles: `coil` (rolled snakes), `slab` (cut from a pressed sheet) and `puffy`. The built-in font has A to Z, 0 to 9 and common punctuation.
+
+```js
+const sign = kit.text('OPEN', 0xf4e9d6, { style: 'slab', size: 0.6 });
+const heart = kit.logo('M12 21C5 15 2 11 2 7.5A4.5 4.5 0 0 1 12 5a4.5 4.5 0 0 1 10 2.5C22 11 19 15 12 21z', 0xe8848f, { size: 0.6 });
+```
+
+`logo()` presses any SVG path into a slab: your logo, an icon, or a word in a script the font does not have, such as Thai. Convert the text to a path in any vector editor, copy its `d`, and pass it in (with `fillRule: 'nonzero'` if the letters come out with holes where their strokes cross). `textShape()` and `logoShape()` give you the shape instead of a mesh, to carve a hole or press a label onto another piece.
+
+## Exporting
+
+`--glb` writes the pieces with their lumps and dents, their colours and baked shadow, how matte or waxy each one is, the camera the scene is framed with, and the loop as stop-motion keyframes, so it plays on twos in Blender or any glTF viewer. `--at 1.5` exports one pose instead, `--set` brings the backdrop, and `--scale 0.05` makes it a true-size miniature in metres for AR. The finger marks and the boil are drawn by the clay shader, so they stay behind; the lumps and dents come along because they are in the mesh. In code, `toGLB(stage.scene, { stage })` and `toOBJ(scene)` from `claymation/export` do the same in a browser.
+
+## Running the examples yourself
+
+The browser needs nothing installed. Open the [live demos](https://fournarin.github.io/claymation/), or serve the assets folder and open a page:
+
+```bash
+cd skills/claymation/assets && npx serve .
+# then open /stage/?scene=../scenes/breakfast.js, /games/pad-hop/ or /pages/landing/
+```
+
+Add `?orbit` to look around, `?t=1.5` to hold a frame, and `?light=golden` (or `night`) to relight. Space pauses, and `s` saves a PNG.
+
+Headless rendering, which the agent uses to check its work, needs Node 22+ (ffmpeg too, for video). It needs no display or GPU:
+
+```bash
+npm run setup                                   # three 0.162.0, headless-gl, pngjs
+node skills/claymation/scripts/render.mjs skills/claymation/assets/scenes/breakfast.js --still 1.2
+node skills/claymation/scripts/render.mjs skills/claymation/assets/scenes/lily-pond.js --webp --size square
+```
+
+`npm run gallery` renders the gallery again, `npm run reel` the showreel and `npm run figures` the pictures above. `npm run clip` films the front page and takes the social preview, and `npm run site` builds the whole site into `_site`.
+
+## What is inside
+
+```
+skills/claymation/
+  SKILL.md                 the workflow, the look rules and the checklist the agent follows
+  references/              shapes, motion, set-light-lens, web-and-games: detail it reads as needed
+  assets/lib/              claykit.js (shapes, sculpting, materials, set, clock), claypost.js (lens),
+                           claystage.js (one stage for the browser and the headless renderer),
+                           claytext.js (letters and logos), claydoodle.js and clayalive.js
+                           (a drawn line becomes a creature, and acts), clayexport.js (GLB and OBJ)
+  assets/scenes/           starter.js, doodle.js (the front page's drawings) and five worked scenes
+  assets/games/pad-hop/    a complete game: pure rules, clay view, HTML input and HUD
+  assets/pages/landing/    a landing page with a live clay hero that blends into the page
+  assets/stage/            mountStage() for any page, and a full-window viewer
+  scripts/render.mjs       headless renders: --still, --sheet, --mp4, --webp, --gif, --stats, --glb, --obj
+types/                     TypeScript declarations for the npm package
+```
+
+## Good to know
+
+- **The renderer uses headless-gl 10** (a release candidate), which ships ready-made builds for Node 22, 24 and 26 on Linux, macOS and Windows. The older 8.x has none for Node 24 or newer. If it still will not load, the agent says so and gives you the browser viewer to look at instead. Everything still works in the browser.
+- **three.js is pinned to 0.162.0**, the last release that runs on headless-gl's WebGL1. The pages load the same version.
+- **Sculpting runs on the CPU**, so a detailed scene takes a few seconds to build before the first frame.
+
+## Tests
+
+```bash
+npm test
+```
+
+The tests cover sculpting (every piece comes out as a closed mesh, even where its bounds cut it), letters and logos (every character in every style, SVG paths with curves, arcs and holes, the right way up), exporting (valid GLB and OBJ from real scenes, motion on twos, files that load back into three.js), the npm package (what it ships, and types that match the exports), the game rules (determinism, every level solvable, the autopilot surviving 40+ rows), the browser stage under a stand-in DOM with a real WebGL context (playing on twos, pause, held frames, reduced motion, tall screens, orbit, the game's input) and the landing page's own script (matching the sky, playing only on screen, the pause button), the front page (any scribble becomes a creature that stands, undo, links that open as the same drawing) and the site (every file a page names is there).

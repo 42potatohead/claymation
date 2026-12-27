@@ -65,13 +65,10 @@ const mesh = kit.piece(shape, [x0, y0, z0, x1, y1, z1], 0xd8453b, {
 | `wax` | 1 | how much light the clay lets in: shadows stay saturated and edges facing away from the light glow a little, as real plasticine does. 0 for chalky, opaque clay (stone, dry mud); about 0.3 for big background surfaces |
 | `grip` | 0 | how much darker the hollows of the marks are than the ridges. 0.3 to 0.5 for a model seen close up |
 | `offset` | from the seed | moves the marks, so copies of a shape don't carry the same prints |
-| `press` | none | live finger presses, below |
-| `lift` | 0 | for a thin patch laid on a pressed piece: how far it rises inside a dent, so the piece below never shows through. About 0.02 |
+| `hand` | 0 | 1 for a model that fills the frame: thumbed cups that meet in soft ridges, drag lines, and light that soaks through the edges. Costs more to draw, so leave it off for sets and small pieces |
 | `vertexColors` | false | must be `true` on a material you share between pieces, to keep the baked contact shading |
 
 The marks follow the piece's own coordinates, so they stay stuck to the piece as it moves. Pass a colour to `piece` and it makes a material for you. To share one material between many pieces, make it with `kit.clay(c, { vertexColors: true })`. Without `vertexColors` a piece silently loses its contact shading and looks flat.
-
-`kit.presses(max)` gives a material finger presses that can change while the scene runs: `const fingers = kit.presses(8)`, `material: { press: fingers }`, then `fingers.set(i, point, normal, radius, depth)` in the piece's own space and `fingers.depth(i, d)` to deepen or smooth one. The dent and its fingerprint are drawn by the shader, so nothing is sculpted again. `assets/scenes/creature.js` uses it. For a dent that never changes, carve it into the shape instead.
 
 `kit.bead(colour, { gloss })` is the glossy material for eyes, buttons, berries and gems. `kit.eye(radius, { white, pupil, pupilSize })` returns a group with a clay white and a bead pupil, looking along +z. Its pupil is in `eye.userData.pupil`, so you can move it to make the eye look somewhere.
 

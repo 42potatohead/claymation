@@ -12,6 +12,6 @@ fs.mkdirSync(out, { recursive: true });
 copy('skills/claymation/assets', '.');
 copy('gallery', 'gallery');
 copy('site/index.html', 'index.html');
-for (const d of ['toy', 'playground', 'showcase']) copy(`site/${d}`, d);
+for (const d of ['draw', 'playground', 'showcase']) copy(`site/${d}`, d);
 for (const f of fs.readdirSync(path.join(out, 'showcase'))) if (f.endsWith('.mjs')) fs.rmSync(path.join(out, 'showcase', f));
 execFileSync(process.execPath, [path.join(repo, 'site/share.mjs'), out], { stdio: 'inherit' });

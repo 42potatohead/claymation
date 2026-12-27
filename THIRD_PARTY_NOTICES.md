@@ -4,8 +4,8 @@ The kit, the scenes and the skill are original work under the [MIT licence](LICE
 
 | File | What it is | Licence |
 | --- | --- | --- |
-| `site/toy/fonts/archivo.woff2` | [Archivo](https://github.com/Omnibus-Type/Archivo), the variable font, by The Archivo Project Authors | SIL Open Font License 1.1, in `site/toy/fonts/OFL.txt` |
-| `site/toy/vendor/mp4-muxer.js` | [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) 5.2.2, by Vanilagy | MIT, in `site/toy/vendor/mp4-muxer.LICENSE` |
+| `site/draw/fonts/archivo.woff2` | [Archivo](https://github.com/Omnibus-Type/Archivo), the variable font, by The Archivo Project Authors | SIL Open Font License 1.1, in `site/draw/fonts/OFL.txt` |
+| `site/draw/vendor/mp4-muxer.js` | [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) 5.2.2, by Vanilagy | MIT, in `site/draw/vendor/mp4-muxer.LICENSE` |
 | `site/playground/vendor/codemirror.js` | [CodeMirror](https://codemirror.net) 6, bundled by `scripts/editor.mjs` | MIT |
 
 three.js is loaded from a CDN by the pages and installed from npm by the renderer. It is MIT licensed.

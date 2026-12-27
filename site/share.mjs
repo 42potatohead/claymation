@@ -13,8 +13,8 @@ const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g
 
 const PAGES = [
   { file: 'index.html', url: '', image: 'gallery/social-preview.jpg', badge: false,
-    title: 'claymation: press the clay',
-    desc: 'A clay creature you can press, change and keep as a film. Made of three.js code by claymation, an open-source skill for coding agents.' },
+    title: 'claymation: draw something and it comes alive in clay',
+    desc: 'Draw on the page and your drawing stands up in clay. Made with claymation, a free clay kit for three.js that your coding agent can film with.' },
   { file: 'games/pad-hop/index.html', url: 'games/pad-hop/', image: 'gallery/pad-hop-card.jpg', badge: true,
     title: 'Pad Hop: a clay game you can play in your browser',
     desc: 'Hop a clay frog across a drifting lily pond. Made with claymation, an open-source three.js skill for coding agents.' },

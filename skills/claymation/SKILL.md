@@ -24,7 +24,7 @@ The kit in `assets/lib/` handles 2 to 4 for you. Your job is mostly 1: model the
 | `assets/lib/claytext.js` | `text` (words rolled or cut from clay, one mesh per letter) and `logo` (any SVG path as a clay slab), plus `textShape` and `logoShape` for the shapes alone |
 | `assets/lib/clayexport.js` | `toGLB` and `toOBJ`: the scene as a 3D model, with the loop as stop-motion keyframes |
 | `assets/stage/` | `stage.js` (`mountStage` for any web page) and `index.html` (a full-window viewer for any scene) |
-| `assets/scenes/` | `starter.js` (copy this to begin), `lily-pond.js`, `breakfast.js`, `balloon-hill.js`, `snail-log.js` (a tall 9:16 reel), `clay-letters.js` (a word and a logo in clay), `creature.js` (a mascot from a short recipe) |
+| `assets/scenes/` | `starter.js` (copy this to begin), `lily-pond.js`, `breakfast.js`, `balloon-hill.js`, `snail-log.js` (a tall 9:16 reel), `clay-letters.js` (a word and a logo in clay), `doodle.js` (a drawing that swells into clay and comes alive) |
 | `assets/games/pad-hop/` | A complete endless hopper game. Pure rules in `logic.js`, clay view in `scene.js`, HUD and input in `index.html` |
 | `assets/pages/landing/` | A landing page with a live clay hero that blends into the page |
 | `scripts/render.mjs` | Headless renderer for stills, contact sheets, MP4, WebP, GIF and `--stats`, and `--glb` / `--obj` export |

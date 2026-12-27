@@ -1,0 +1,380 @@
+// claydoodle.js: a drawing becomes a clay creature.
+//
+//   const d = kit.doodle([{ points: [[0, 0], [0.4, 1], ...], color: 0xe2542f }]);
+//   scene.add(d.group);
+//   d.pose({ squash: 0.9, bend: 0.1 });       // any time, on twos like everything else
+//
+// A stroke is a line somebody drew, as [x, y] points in world units with y up. A stroke that comes back to where it
+// started is filled and swells up like a cushion; an open one is rolled as a coil. The first stroke is the body and
+// gets eyes. Later strokes are more clay stuck onto it: legs, ears, a tail, a stripe across the belly.
+//
+// Every mesh keeps its shape at rest and is bent on the processor for each pose. At twelve poses a second that costs
+// about a millisecond, and shadows, picking and model export all see the bent shape with no shader of their own.
+
+import * as THREE from 'three';
+import { sd, op, clay, handmade, sculpt, noise3 } from './claykit.js';
+
+const { min, max, abs, hypot, sqrt, sin, cos, PI } = Math;
+const clamp = (v, a, b) => max(a, min(b, v));
+
+// ---------------------------------------------------------------------------------------------------------------
+// 1. The line. A hand shakes and a mouse steps, so even out the spacing and take the jitter off, keeping corners.
+
+export function tidy(points, step) {
+  const pts = [points[0]];
+  let left = step;
+  for (let i = 1; i < points.length; i++) {
+    let [ax, ay] = points[i - 1]; const [bx, by] = points[i];
+    let l = hypot(bx - ax, by - ay);
+    while (l >= left) { const t = left / l; ax += (bx - ax) * t; ay += (by - ay) * t; pts.push([ax, ay]); l -= left; left = step; }
+    left -= l;
+  }
+  pts.push(points.at(-1));
+  for (let pass = 0; pass < 5; pass++) for (let i = 1; i < pts.length - 1; i++) {
+    pts[i] = [0, 1].map((k) => pts[i][k] * 0.5 + (pts[i - 1][k] + pts[i + 1][k]) * 0.25);
+  }
+  return pts;
+}
+
+const box = (pts) => { const b = [Infinity, Infinity, -Infinity, -Infinity]; for (const [x, y] of pts) { b[0] = min(b[0], x); b[1] = min(b[1], y); b[2] = max(b[2], x); b[3] = max(b[3], y); } return b; };
+const area = (p) => abs(p.reduce((s, [x, y], i) => { const [u, v] = p[(i + 1) % p.length]; return s + x * v - u * y; }, 0)) / 2;
+
+// People rarely close a shape exactly: a gap up to a third of its size still means "this is a thing", as long as it
+// holds some area.
+export function isClosed(points) {
+  const b = box(points), size = hypot(b[2] - b[0], b[3] - b[1]), [a, z] = [points[0], points.at(-1)];
+  return hypot(a[0] - z[0], a[1] - z[1]) < size * 0.34 && area(points) > size * size * 0.06;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// 2. The swelling. A sheet held at the outline and blown up from inside has a height whose square solves
+//    laplacian(u) = -4 with u = 0 along the outline: a circle gives exactly a ball, and any other shape gives the
+//    cushion it would make, with no ridges down the middle.
+
+function inside(polys, g) {
+  const edges = polys.flatMap((p) => p.map((a, i) => [a, p[(i + 1) % p.length]])), out = new Uint8Array(g.nx * g.ny);
+  for (let j = 0; j < g.ny; j++) {
+    const y = g.y0 + j * g.cell + g.cell * 1e-3, xs = [];
+    for (const [a, b] of edges) if ((a[1] > y) !== (b[1] > y)) xs.push([a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1]), b[1] > a[1] ? 1 : -1]);
+    xs.sort((p, q) => p[0] - q[0]);
+    for (let i = 0, n = 0, w = 0; i < g.nx; i++) { const x = g.x0 + i * g.cell; while (n < xs.length && xs[n][0] < x) w += xs[n++][1]; out[i + g.nx * j] = w !== 0 ? 1 : 0; }
+  }
+  return out;
+}
+
+function outlineDistance(polys, g) {
+  const d = new Float32Array(g.nx * g.ny).fill(1e9);
+  for (const p of polys) for (let i = 0; i < p.length; i++) {
+    const [ax, ay] = p[i], [bx, by] = p[(i + 1) % p.length], ex = bx - ax, ey = by - ay, l = ex * ex + ey * ey || 1e-9, reach = 4 * g.cell + sqrt(l);
+    const cx = (ax + bx) / 2, cy = (ay + by) / 2;
+    for (let j = max(0, Math.floor((cy - reach - g.y0) / g.cell)); j <= min(g.ny - 1, Math.ceil((cy + reach - g.y0) / g.cell)); j++)
+      for (let k = max(0, Math.floor((cx - reach - g.x0) / g.cell)); k <= min(g.nx - 1, Math.ceil((cx + reach - g.x0) / g.cell)); k++) {
+        const x = g.x0 + k * g.cell - ax, y = g.y0 + j * g.cell - ay, t = clamp((x * ex + y * ey) / l, 0, 1), q = k + g.nx * j;
+        d[q] = min(d[q], hypot(x - ex * t, y - ey * t));
+      }
+  }
+  return d;
+}
+
+// Polygons (world units) -> { u, at(x, y) }: u is the squared half-thickness, positive inside.
+function swell(polys, resolution = 120) {
+  const b = box(polys.flat()), size = max(b[2] - b[0], b[3] - b[1]), cell = size / resolution, pad = 4;
+  const g = { cell, x0: b[0] - pad * cell, y0: b[1] - pad * cell, nx: Math.ceil((b[2] - b[0]) / cell) + pad * 2 + 1, ny: Math.ceil((b[3] - b[1]) / cell) + pad * 2 + 1 };
+  const { nx, ny } = g, mask = inside(polys, g), d = outlineDistance(polys, g), u = new Float32Array(nx * ny);
+  let slope = size * 0.35;                                  // how steeply u falls outside: as steep as just inside
+  const outside = () => { for (let q = 0; q < u.length; q++) if (!mask[q]) u[q] = -slope * min(d[q], cell * 5); };
+  outside();
+  const w = 2 / (1 + PI / (0.6 * max(nx, ny))), h2 = 4 * cell * cell;
+  const relax = (rounds) => { for (let r = 0; r < rounds; r++) for (let odd = 0; odd < 2; odd++) for (let j = 1; j < ny - 1; j++) for (let i = 1 + ((j + odd) & 1), q = i + nx * j; i < nx - 1; i += 2, q += 2) if (mask[q]) u[q] += w * ((u[q - 1] + u[q + 1] + u[q - nx] + u[q + nx] + h2) / 4 - u[q]); };
+  relax(90);
+  let sum = 0, n = 0; for (let q = 0; q < u.length; q++) if (mask[q] && d[q] < cell * 1.5 && d[q] > cell * 0.4) { sum += u[q] / d[q]; n++; }
+  if (n) { slope = sum / n; outside(); relax(40); }
+  return { ...g, u, slope, bounds: b, peak: u.reduce((a, v) => max(a, v), 0) };
+}
+
+// u and its slope at a point, smooth enough (a quadratic spline over nine cells) that the clay shows no facets.
+function sampleSwell(s) {
+  const out = [0, 0, 0], { u, nx, ny, cell } = s;
+  return (x, y) => {
+    let fx = (x - s.x0) / cell, fy = (y - s.y0) / cell; const ox = fx, oy = fy;
+    fx = clamp(fx, 1, nx - 2.001); fy = clamp(fy, 1, ny - 2.001);
+    const i = Math.round(fx), j = Math.round(fy), a = fx - i, b = fy - j;
+    const wx0 = 0.5 * (0.5 - a) ** 2, wx1 = 0.75 - a * a, wx2 = 0.5 * (0.5 + a) ** 2, wy0 = 0.5 * (0.5 - b) ** 2, wy1 = 0.75 - b * b, wy2 = 0.5 * (0.5 + b) ** 2;
+    const q = i + nx * j, r0 = q - nx, r2 = q + nx;
+    const v0 = wx0 * u[r0 - 1] + wx1 * u[r0] + wx2 * u[r0 + 1], v1 = wx0 * u[q - 1] + wx1 * u[q] + wx2 * u[q + 1], v2 = wx0 * u[r2 - 1] + wx1 * u[r2] + wx2 * u[r2 + 1];
+    const dx = (r) => (a - 0.5) * u[r - 1] - 2 * a * u[r] + (a + 0.5) * u[r + 1];
+    out[0] = wy0 * v0 + wy1 * v1 + wy2 * v2;
+    out[1] = (wy0 * dx(r0) + wy1 * dx(q) + wy2 * dx(r2)) / cell;
+    out[2] = ((b - 0.5) * v0 - 2 * b * v1 + (b + 0.5) * v2) / cell;
+    const off = hypot(ox - fx, oy - fy) * cell; if (off > 0) out[0] -= s.slope * off;
+    return out;
+  };
+}
+
+// The cushion as a distance function: z squared against u, divided by its slope. depth flattens it front to back.
+function cushion(at, depth = 0.85) {
+  return (x, y, z) => { const zz = z / depth, [u, ux, uy] = at(x, y); return depth * (zz * zz - u) / (2 * sqrt(zz * zz + (ux * ux + uy * uy) / 4 + 1e-7)); };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// 3. Pieces: one stroke, one lump of clay.
+
+const SURFACE = { detail: 1, prints: 0.25, boil: 0, shine: 0.45, tint: 0.7, grip: 0.3, hand: 1 };
+
+function makePiece(shape, bounds, color, { seed, scale, detail }) {
+  const span = min(bounds[3] - bounds[0], bounds[4] - bounds[1], bounds[5] - bounds[2]);
+  const f = handmade(shape, { seed, size: max(0.1, span * 0.45), amount: span * 0.02, dents: 0, bounds });
+  const geometry = sculpt(f, bounds, { detail, ao: 0.9, aoReach: max(0.06, span * 0.3), floor: null, maxSamples: 9e5 });
+  geometry.setAttribute('rest', geometry.attributes.position.clone());
+  const mesh = new THREE.Mesh(geometry, clay(color, { ...SURFACE, scale, offset: seed * 1.37, vertexColors: true, rest: true }));
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
+
+// How deep the body is at (x, y): where things pressed onto its front sit.
+const front = (at, depth) => (x, y) => { const u = at(x, y)[0]; return u > 0 ? depth * sqrt(u) : 0; };
+
+// ---------------------------------------------------------------------------------------------------------------
+// 4. Finger marks: a dent, or the groove a finger leaves when it is dragged, with the clay it moved in a low lip
+//    along the sides. They change the shape at rest, so they stay through every pose.
+
+function markShift(m, x, y, z, out) {
+  let best = 1e9, bi = 0;
+  for (let i = 0; i < m.path.length; i++) { const [px, py, pz] = m.path[i].p, d = (x - px) ** 2 + (y - py) ** 2 + (z - pz) ** 2; if (d < best) { best = d; bi = i; } }
+  const reach = m.r * 2.6; if (best > reach * reach) return false;
+  const { p, n } = m.path[bi], dx = x - p[0], dy = y - p[1], dz = z - p[2], h = dx * n[0] + dy * n[1] + dz * n[2];
+  const r = hypot(dx - n[0] * h, dy - n[1] * h, dz - n[2] * h) / m.r, side = 1 - THREE.MathUtils.smoothstep(abs(h) / m.r, 1, 2.2);
+  const k = m.depth * side * (-Math.exp(-(r ** 3) * 1.6) + 0.3 * Math.exp(-(((r - 1.35) / 0.34) ** 2)));
+  out[0] += n[0] * k; out[1] += n[1] * k; out[2] += n[2] * k;
+  return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// 5. Eyes: two pellets of white clay with a dark one pressed into each, and a lid of the body's own clay.
+
+function makeEye(r, coat, seed) {
+  const lump = (geo, amount) => { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + amount * noise3(p.getX(i) / r * 1.3, p.getY(i) / r * 1.3, p.getZ(i) / r * 1.3, seed); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } geo.computeVertexNormals(); return geo; };
+  const white = new THREE.Mesh(lump(new THREE.SphereGeometry(r, 28, 20), 0.05), clay(0xf6f0e2, { detail: 0.5, prints: 0, boil: 0, shine: 0.7, scale: 1 / r }));
+  const pupil = new THREE.Mesh(lump(new THREE.SphereGeometry(r * 0.5, 22, 16), 0.04), new THREE.MeshPhysicalMaterial({ color: 0x17120f, roughness: 0.32, clearcoat: 0.5, clearcoatRoughness: 0.25 }));
+  const lid = new THREE.Mesh(lump(new THREE.SphereGeometry(r * 1.1, 28, 14, 0, PI * 2, 0, PI / 2), 0.05), clay(coat, { ...SURFACE, detail: 0.6, prints: 0, scale: 1 / r, side: THREE.DoubleSide }));
+  white.scale.z = 0.8; const g = new THREE.Group(); g.add(white, pupil, lid);
+  g.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+  return { group: g, white, pupil, lid, r };
+}
+
+// look is [x, y] in -1..1; shut goes from 0 (wide open) to 1 (closed).
+function poseEye(e, look, shut) {
+  const a = clamp(look[0], -1, 1) * 0.62, b = clamp(look[1], -1, 1) * 0.55, r = e.r;
+  e.pupil.position.set(sin(a) * cos(b) * r * 0.74, sin(b) * r * 0.74, cos(a) * cos(b) * r * 0.62);
+  e.pupil.rotation.set(-b, a, 0, 'YXZ'); e.pupil.scale.set(1, 1, 0.5);
+  e.lid.rotation.x = -0.55 + shut * 1.95; e.lid.scale.set(1, 1, 1); e.lid.visible = shut > 0.02;
+}
+
+const MOUTHS = {
+  smile: (u) => [u, 0.34 * u * u - 0.12], flat: (u) => [u * 0.7, 0.05 * u], frown: (u) => [u * 0.8, -0.3 * u * u + 0.1], oh: (u) => [0.3 * cos((u + 1) * PI), 0.36 * sin((u + 1) * PI) - 0.1],
+};
+
+// Where a face goes: high up, but where the clay is thick enough to hold two eyes.
+function facePlace(s) {
+  let best = null; const [, y0, , y1] = s.bounds, rBody = sqrt(s.peak);
+  for (let j = 2; j < s.ny - 2; j += 2) for (let i = 2; i < s.nx - 2; i += 2) {
+    const u = s.u[i + s.nx * j]; if (u <= 0) continue;
+    const x = s.x0 + i * s.cell, y = s.y0 + j * s.cell, reach = Math.round(sqrt(u) * 0.5 / s.cell);
+    const r = sqrt(max(0, min(u, 1.6 * s.u[clamp(i - reach, 0, s.nx - 1) + s.nx * j], 1.6 * s.u[clamp(i + reach, 0, s.nx - 1) + s.nx * j])));   // room for an eye on each side
+    const score = min(r, rBody * 0.8) / rBody + 0.75 * (y - y0) / (y1 - y0) - 0.12 * abs(x - (s.bounds[0] + s.bounds[2]) / 2) / (s.bounds[2] - s.bounds[0]);
+    if (!best || score > best.score) best = { x, y, r, score };
+  }
+  return best;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// 6. The creature.
+
+export const REST = { squash: 1, bend: 0, twist: 0, lean: 0, turn: 0, x: 0, y: 0, sway: 0, swell: 1, eyes: 1, look: [0, 0], shut: 0, mouth: 'smile' };
+
+export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {}) {
+  const group = new THREE.Group(), hull = new THREE.Group(); group.add(hull);
+  const d = { group, hull, pieces: [], eyes: [], mouths: {}, marks: [], pulls: [], done: [], origin: null, foot: 0, height: 1, width: 1, seed, coat: 0xd9472f };
+  let body = null;
+
+  const refit = () => {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const p of d.pieces) { const b = p.mesh.geometry.boundingBox; x0 = min(x0, b.min.x); x1 = max(x1, b.max.x); y0 = min(y0, b.min.y); y1 = max(y1, b.max.y); }
+    d.foot = y0; d.height = y1 - y0; d.width = x1 - x0; d.left = x0; d.right = x1;
+    for (const p of d.pieces) p.leg = p.attach && p.reach && p.low < y0 + d.height * 0.06;
+  };
+
+  // Take a fresh sculpt into use: keep the resting shape, put the marks back, let go of the old one.
+  const install = (piece, mesh) => {
+    if (piece.mesh) { hull.remove(piece.mesh); piece.mesh.geometry.dispose(); piece.mesh.material.dispose(); }
+    const g = mesh.geometry; g.computeBoundingBox();
+    Object.assign(piece, { mesh, base: g.attributes.position.array.slice(), baseN: g.attributes.normal.array.slice(), low: g.boundingBox.min.y });
+    mesh.userData.piece = piece; hull.add(mesh); if (piece === body) loosen(); remark(piece);
+  };
+
+  // Which of the body's points belong to a limb that was pulled out of it, and how far along, so it can wave.
+  const loosen = () => {
+    body.swing = null; if (!d.pulls.length) return;
+    const n = body.base.length / 3, w = body.swing = new Float32Array(n), from = body.from = new Uint8Array(n);
+    d.pulls.forEach((p, k) => {
+      const out = max(0, p.path.findIndex(([x, y]) => !(body.surface?.(x, y) > 0)) - 1), a = p.attach = p.path[out], reach = p.reach = max(0.05, ...p.path.slice(out).map((q) => hypot(q[0] - a[0], q[1] - a[1])));
+      p.leg = p.path.at(-1)[1] < body.bounds[1];               // legs hold still while the arms wave
+      if (p.leg) return;
+      const line = p.path.slice(out), run = [0]; for (let i = 1; i < line.length; i++) run.push(run[i - 1] + hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
+      const whole = max(run.at(-1), 0.05), ease = THREE.MathUtils.smoothstep;
+      for (let i = 0; i < n; i++) {                        // every edge of the weight fades, or the clay would tear along it
+        const x = body.base[i * 3], y = body.base[i * 3 + 1]; let near = Infinity, along = 0;
+        for (let j = 1; j < line.length; j++) {
+          const [ux, uy] = line[j - 1], vx = line[j][0] - ux, vy = line[j][1] - uy, t = clamp(((x - ux) * vx + (y - uy) * vy) / (vx * vx + vy * vy || 1), 0, 1), q = hypot(x - ux - vx * t, y - uy - vy * t);
+          if (q < near) { near = q; along = run[j - 1] + (run[j] - run[j - 1]) * t; }
+        }
+        const v = ease(along / whole, 0, 0.8) * (1 - ease(near / p.r, 1.7, 3)) * (1 - ease(body.surface?.(x, y) ?? 0, 0, p.r)); if (v > w[i]) { w[i] = v; from[i] = k; }
+      }
+    });
+  };
+
+  const remark = (piece) => {
+    const pos = piece.shape = piece.base.slice(), nrm = piece.shapeN = piece.baseN.slice(), out = [0, 0, 0], hit = [];
+    for (const m of d.marks) for (let i = 0; i < pos.length; i += 3) {
+      out[0] = out[1] = out[2] = 0;
+      if (markShift(m, piece.base[i], piece.base[i + 1], piece.base[i + 2], out)) { pos[i] += out[0]; pos[i + 1] += out[1]; pos[i + 2] += out[2]; hit.push(i); }
+    }
+    if (!hit.length) return;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(piece.mesh.geometry.index); g.computeVertexNormals();
+    const n = g.attributes.normal.array; for (const i of hit) { nrm[i] = n[i]; nrm[i + 1] = n[i + 1]; nrm[i + 2] = n[i + 2]; }
+  };
+
+  const build = (piece) => {
+    const [x0, y0, z0, x1, y1, z1] = piece.bounds, size = max(x1 - x0, y1 - y0);
+    let f = piece.f, b = piece.bounds;
+    if (piece === body && d.pulls.length) {                 // limbs pulled out of the body are the same clay: one sculpt
+      f = op.blend(0.09 * size, f, ...d.pulls.map((p) => p.f));
+      b = d.pulls.reduce((a, p) => a.map((v, i) => (i < 3 ? min(v, p.bounds[i]) : max(v, p.bounds[i]))), b);
+    }
+    install(piece, makePiece(f, b, piece.color, { seed: d.seed + d.pieces.indexOf(piece), scale: clamp(4.6 / size, 2.6, 4.4), detail: clamp(66 / size, 30, 110) }));
+  };
+
+  const cushionPiece = (pts, color) => {
+    const s = swell([pts]), at = sampleSwell(s), b = s.bounds, on = body?.surface && pts.filter(([x, y]) => body.surface(x, y) > 0).length > pts.length * 0.85;
+    const depth = on ? 0.42 : 0.82, z = depth * sqrt(s.peak), pad = s.cell * 3, f0 = cushion(at, depth), lift = on ? body.surface : null;
+    let f = f0, zTop = z;
+    if (on) { f = (x, y, zz) => f0(x, y, zz - lift(x, y) * 0.97) * 0.8; zTop = z + body.surface.peak; }
+    const flat = body ? 0 : (b[3] - b[1]) * 0.022;          // the first piece is pressed onto the table, so it stands
+    return { kind: 'cushion', f, bounds: [b[0] - pad, b[1] + (flat || -pad), on ? 0 : -z - pad, b[2] + pad, b[3] + pad, zTop + pad], color, on, swell: s, depth, surface: on ? null : Object.assign(front(at, depth), { peak: z }) };
+  };
+
+  const coilPiece = (pts, color) => {
+    const b = box(pts), r = body ? line : line * 1.35;
+    const held = pts.map(([x, y]) => (body?.surface ? body.surface(x, y) : 0)), on = body?.surface && held.every((h) => h > 0);
+    let path = pts.map(([x, y], i) => [x, y, on ? held[i] + r * 0.15 : held[i] * 0.75]);
+    for (let pass = 0; pass < 3 && !on; pass++) path = path.map((p, i) => [p[0], p[1], (p[2] * 2 + (path[i - 1] ?? p)[2] + (path[i + 1] ?? p)[2]) / 4]);
+    const rr = on ? r * 0.62 : r, z = max(...path.map((p) => p[2]));
+    return { kind: 'coil', f: sd.coil(path, rr, rr * (body && !on ? 0.82 : 1)), bounds: [b[0] - rr * 1.4, b[1] - rr * (body ? 1.4 : 0.9), min(0, ...path.map((p) => p[2])) - rr * 1.4, b[2] + rr * 1.4, b[3] + rr * 1.4, z + rr * 1.4], color, on, path, r: rr };
+  };
+
+  // A line that leaves the body swings from the end that is in it.
+  const hang = (piece) => {
+    if (!body || piece === body || piece.on || !piece.path) return;
+    const depthAt = (p) => (body.surface ? body.surface(p[0], p[1]) : 0), a = piece.path[0], z = piece.path.at(-1), from = depthAt(a) >= depthAt(z) ? a : z;
+    piece.attach = from; piece.reach = max(...piece.path.map((p) => hypot(p[0] - from[0], p[1] - from[1])));
+  };
+
+  const face = () => {
+    let x, y, r, put;
+    if (body.surface) {
+      const f = facePlace(body.swell); r = clamp(f.r * 0.3, 0.035, 0.17); x = f.x; y = f.y;
+      put = (ex, ey) => { const e = r * 0.5, h = body.surface; const n = new THREE.Vector3(h(ex - e, ey) - h(ex + e, ey), h(ex, ey - e) - h(ex, ey + e), 2 * e); n.z += n.length() * 0.8; return [[ex, ey, h(ex, ey) + r * 0.12], n.normalize()]; };
+    } else {                                               // a coil looks out of its higher end
+      const a = body.path[0], b = body.path.at(-1), end = a[1] >= b[1] ? a : b; r = body.r * 0.85; [x, y] = end; y += body.r * 0.5;
+      put = (ex, ey) => [[ex, ey, body.r * 0.75], new THREE.Vector3(0, 0, 1)];
+    }
+    for (const s of [-1, 1]) { const e = makeEye(r * (s < 0 ? 1.06 : 0.96), d.coat, seed + s); [e.p, e.n] = put(x + s * r * 1.04, y + (s < 0 ? r * 0.06 : 0)); d.eyes.push(e); hull.add(e.group); }
+    if (!body.surface) return;
+    const w = r * 1.15, my = y - r * 2.05, dark = new THREE.Color(d.coat).multiplyScalar(0.22);
+    if ([-w, 0, w].some((o) => body.surface(x + o, my) < r * 0.5)) return;
+    d.say = (name) => {                                    // a mouth is made the first time it is needed, then kept
+      if (d.mouths[name]) return;
+      const at = MOUTHS[name], path = Array.from({ length: 13 }, (_, i) => { const [u, v] = at(i / 6 - 1), px = x + u * w, py = my + v * w; return [px, py, body.surface(px, py) + r * 0.02]; });
+      const b = box(path), k = r * 0.17, zs = path.map((p) => p[2]);
+      const mesh = makePiece(sd.coil(path, k), [b[0] - k * 1.5, b[1] - k * 1.5, min(...zs) - k * 1.5, b[2] + k * 1.5, b[3] + k * 1.5, max(...zs) + k * 1.5], dark, { seed, scale: 1 / r, detail: 3 / k });
+      const piece = { kind: 'mouth', name }; install(piece, mesh); d.mouths[name] = piece;
+    };
+  };
+
+  // local: the points are already in the creature's own space (a stroke added to one that has been standing about).
+  d.add = ({ points, color = d.coat, local = false }) => {
+    const b = box(points), size = hypot(b[2] - b[0], b[3] - b[1]);
+    if (!d.origin) { d.origin = [(b[0] + b[2]) / 2, b[1]]; d.coat = color; }
+    const closed = isClosed(points), pts = tidy(local ? points : points.map(([x, y]) => [x - d.origin[0], y - d.origin[1]]), max(size / 70, 0.012));
+    const piece = closed ? cushionPiece(pts, color) : coilPiece(pts, color);
+    d.pieces.push(piece); body ??= piece; build(piece); hang(piece); refit();
+    if (piece === body) { if (eyes) face(); } else d.done.push({ piece });
+    d.pose();
+    return piece;
+  };
+
+  // Pull a limb out of the body along a path of [x, y]. While it grows it is a piece of its own; done melts it in.
+  let stretching = null;
+  const limb = (path) => {
+    const b0 = body.bounds, size = max(b0[3] - b0[0], b0[4] - b0[1]), len = path.reduce((s, p, i) => s + (i ? hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1]) : 0), 0);
+    const r0 = size * 0.12 / sqrt(1 + len / size), r1 = r0 * 0.72, b = box(path), z = r0 * 1.5;
+    return { path, f: op.blend(r0 * 0.6, sd.coil(path.map(([x, y]) => [x, y, 0]), r0, r1), sd.sphere(...path.at(-1), 0, r1 * 1.18)), bounds: [b[0] - z, b[1] - z, -z, b[2] + z, b[3] + z, z], r: r0 };
+  };
+  d.pull = (path, done = false) => {
+    if (stretching) { hull.remove(stretching.mesh); stretching.mesh.geometry.dispose(); stretching.mesh.material.dispose(); d.pieces.splice(d.pieces.indexOf(stretching), 1); stretching = null; }
+    if (path.length < 2) return;
+    const p = limb(path);
+    if (done) { d.pulls.push(p); d.done.push({ pull: p }); refit(); build(body); refit(); } else {
+      stretching = { kind: 'limb', color: d.coat }; d.pieces.push(stretching);
+      install(stretching, makePiece(p.f, p.bounds, d.coat, { seed, scale: 3, detail: clamp(3 / p.r, 30, 70) })); refit();
+    }
+    d.pose();
+  };
+
+  d.mark = (m) => { d.marks.push(m); d.done.push({ mark: m }); for (const p of d.pieces) remark(p); return m; };
+  d.remark = () => { for (const p of d.pieces) remark(p); };
+
+  // ---- bending. Everything below works on points in the creature's own space, feet at y = foot.
+  let P = { ...REST };
+  const bend = (piece) => {
+    const s = P.squash, w = 1 / sqrt(s), H = d.height * s || 1, k = P.bend, sw = piece?.attach && !piece.leg ? P.sway : 0, cs = cos(P.twist), sn = sin(P.twist);
+    return (x, y, z, nx, ny, nz, out, i = -1) => {
+      if (i >= 0 && piece.swing?.[i] && P.sway) { const { attach: [ax, ay] } = d.pulls[piece.from[i]], a = P.sway * piece.swing[i] * (ax < 0 ? -1 : 1), dx = x - ax, dy = y - ay, c = cos(a), q = sin(a); x = ax + dx * c - dy * q; y = ay + dx * q + dy * c; [nx, ny] = [nx * c - ny * q, nx * q + ny * c]; }
+      if (sw) { const [ax, ay] = piece.attach, dx = x - ax, dy = y - ay, a = sw * (ax < 0 ? -1 : 1) * min(1, hypot(dx, dy) / piece.reach), c = cos(a), q = sin(a); x = ax + dx * c - dy * q; y = ay + dx * q + dy * c; [nx, ny] = [nx * c - ny * q, nx * q + ny * c]; }
+      const thick = P.swell * (piece?.pop ?? 1); z *= thick; nz /= max(thick, 0.05);
+      x *= w; z *= w; y = (y - d.foot) * s; nx /= w; nz /= w; ny /= s;
+      const t = clamp(y / H, -0.2, 1.4);
+      if (P.twist) { const a = P.twist * t, c = cos(a), q = sin(a); [x, z] = [x * c + z * q, z * c - x * q]; [nx, nz] = [nx * c + nz * q, nz * c - nx * q]; }
+      if (abs(k) > 1e-4) { const a = k * t, c = cos(a), q = sin(a), cx = (H / k) * (1 - c), cy = (H / k) * q; [x, y] = [cx + x * c, cy - x * q]; [nx, ny] = [nx * c + ny * q, ny * c - nx * q]; }
+      const l = hypot(nx, ny, nz) || 1; out[0] = x; out[1] = y; out[2] = z; out[3] = nx / l; out[4] = ny / l; out[5] = nz / l;
+    };
+  };
+  const bendMesh = (piece) => {
+    const g = piece.mesh.geometry, pos = g.attributes.position, nrm = g.attributes.normal, a = piece.shape, b = piece.shapeN, f = bend(piece), o = [0, 0, 0, 0, 0, 0];
+    for (let i = 0; i < a.length; i += 3) { f(a[i], a[i + 1], a[i + 2], b[i], b[i + 1], b[i + 2], o, i / 3); pos.array[i] = o[0]; pos.array[i + 1] = o[1]; pos.array[i + 2] = o[2]; nrm.array[i] = o[3]; nrm.array[i + 1] = o[4]; nrm.array[i + 2] = o[5]; }
+    pos.needsUpdate = nrm.needsUpdate = true; g.computeBoundingSphere();
+  };
+  const FRONT = new THREE.Vector3(0, 0, 1);
+  d.pose = (next = P) => {
+    P = { ...REST, ...next };
+    for (const p of d.pieces) bendMesh(p);
+    const face = bend(null), o = [0, 0, 0, 0, 0, 0];
+    for (const e of d.eyes) { const q = [...e.p]; const m = [0, 0, 0]; for (const k of d.marks) markShift(k, ...e.p, m); face(q[0] + m[0], q[1] + m[1], q[2] + m[2], e.n.x, e.n.y, e.n.z, o); e.group.position.set(o[0], o[1], o[2]); e.group.quaternion.setFromUnitVectors(FRONT, new THREE.Vector3(o[3], o[4], o[5])); e.group.scale.setScalar(max(0.01, P.eyes)); poseEye(e, P.look, P.shut); }
+    if (P.eyes > 0.6) d.say?.(P.mouth);
+    for (const [name, m] of Object.entries(d.mouths)) { m.mesh.visible = name === P.mouth && P.eyes > 0.6; if (m.mesh.visible) bendMesh(m); }
+    group.position.set((d.origin?.[0] ?? 0) + P.x, P.y, 0); hull.rotation.set(0, P.turn, P.lean);
+  };
+  // Take back the last thing that was done to it. Returns false when only the body is left.
+  d.undo = () => {
+    const last = d.done.pop(); if (!last) return false;
+    if (last.mark) { d.marks.splice(d.marks.indexOf(last.mark), 1); d.remark(); }
+    if (last.pull) { d.pulls.splice(d.pulls.indexOf(last.pull), 1); build(body); refit(); }
+    if (last.piece) { hull.remove(last.piece.mesh); last.piece.mesh.geometry.dispose(); last.piece.mesh.material.dispose(); d.pieces.splice(d.pieces.indexOf(last.piece), 1); refit(); }
+    d.pose(); return true;
+  };
+  d.current = () => P;
+  d.dispose = () => { group.removeFromParent(); group.traverse((m) => { m.geometry?.dispose(); m.material?.dispose?.(); }); };
+  Object.defineProperty(d, 'body', { get: () => body });
+  for (const s of strokes) d.add(s);
+  return d;
+}

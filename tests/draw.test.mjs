@@ -1,0 +1,113 @@
+// The front page: any scribble becomes a creature, what is done to one can be taken back, a link opens as the same
+// drawing, and the site it lives on goes together with every file its pages ask for.
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+
+const repo = path.resolve(import.meta.dirname, '..'), assets = path.join(repo, 'skills/claymation/assets');
+globalThis.self = globalThis;
+const load = (f) => import(pathToFileURL(f).href);
+const three = createRequire(path.join(repo, 'skills/claymation/package.json')).resolve('three').replace(/three\.cjs$/, 'three.module.js');
+const THREE = await load(three), kit = await load(path.join(assets, 'lib/index.js')), scene = await load(path.join(assets, 'scenes/doodle.js'));
+const out = fs.mkdtempSync(path.join(os.tmpdir(), 'clay-site-'));
+after(() => fs.rmSync(out, { recursive: true, force: true }));
+execFileSync(process.execPath, [path.join(repo, 'site/build.mjs'), out]);
+fs.writeFileSync(path.join(out, 'package.json'), '{"type":"module"}');
+const { encode, decode, simplify, sceneCode } = await load(path.join(out, 'draw/recipe.js'));
+const { SKETCHES } = await load(path.join(out, 'draw/sketches.js'));
+
+const ring = (r, n = 40, turns = 1, cy = 1) => Array.from({ length: n }, (_, i) => { const a = (i / (n - 1)) * Math.PI * 2 * turns; return [Math.cos(a) * r, cy + Math.sin(a) * r]; });
+const place = (line) => line.map(([a, b]) => [(a - 50) / 60, (97 - b) / 60]);
+const solid = (d) => { d.group.updateMatrixWorld(true); let n = 0; d.group.traverse((o) => { if (!o.isMesh) return; const p = o.geometry.attributes.position; assert.ok(p.count > 20); for (let i = 0; i < p.count * 3; i++) if (!Number.isFinite(p.array[i])) assert.fail('a point is not a number'); n++; }); return n; };
+
+test('anything somebody can draw becomes a creature that stands on the table', () => {
+  let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const odd = {
+    dot: [[0, 1], [0.03, 1.02], [0.06, 1], [0.1, 1.05]], line: [[-1, 1], [1, 1]], upright: [[0, 0.2], [0, 1.9]], tiny: ring(0.07), huge: ring(1.6), spiral: ring(0.6, 90, 4),
+    'eight': Array.from({ length: 60 }, (_, i) => { const a = i / 59 * Math.PI * 2; return [Math.sin(a) * 0.8, 1 + Math.sin(a * 2) * 0.5]; }),
+    scribble: Array.from({ length: 70 }, () => [rnd() * 2 - 1, rnd() * 1.6 + 0.1]), 'back and forth': [[-0.6, 1], [0.6, 1], [-0.6, 1], [0.6, 1]], 'same spot': [[0, 1], [0, 1], [0.2, 1], [0.2, 1], [0.4, 1.2]],
+  };
+  for (const [name, points] of Object.entries(odd)) {
+    const d = kit.doodle([{ points: simplify(points), color: 0xff0000 }]);
+    assert.ok(solid(d) >= 5, name); assert.equal(d.eyes.length, 2, name);
+    const box = new THREE.Box3().setFromObject(d.pieces[0].mesh, true); assert.ok(Math.abs(box.min.y) < 0.03, `${name} stands at ${box.min.y}`);
+    d.dispose();
+  }
+  for (const { name, lines } of SKETCHES) { const d = kit.doodle(lines.map((l) => ({ points: place(l), color: 0x00ff00 }))); assert.equal(d.pieces.length, lines.length, name); solid(d); }
+});
+
+test('it bends without tearing: neighbours in the clay stay neighbours', () => {
+  const d = kit.doodle([{ points: ring(0.6) }], { seed: 3 }); d.pull([[-0.4, 0.7], [-0.9, 1], [-1.3, 1.3]], true);
+  const longest = () => { const g = d.body.mesh.geometry, p = g.attributes.position, ix = g.index.array, a = new THREE.Vector3(), b = new THREE.Vector3(); let l = 0; for (let i = 0; i < ix.length; i += 3) l = Math.max(l, a.fromBufferAttribute(p, ix[i]).distanceTo(b.fromBufferAttribute(p, ix[i + 1]))); return l; };
+  d.pose(); const rest = longest();
+  for (const p of [{ sway: 1 }, { sway: -1 }, { squash: 0.65, sway: 0.8, bend: 0.4 }, { twist: 0.4, squash: 1.25 }]) { d.pose(p); solid(d); assert.ok(longest() < rest * 4, `${JSON.stringify(p)}: ${longest()} against ${rest}`); }
+});
+
+test('undo takes back a limb, a line and a dent, one at a time, and stops at the body', () => {
+  const d = kit.doodle([{ points: ring(0.6) }]), size = () => [d.pieces.length, d.width.toFixed(3), d.marks.length].join(' '), was = [size()];
+  d.pull([[0.4, 0.6], [1.2, 0.9]], true); was.push(size());
+  d.add({ points: [[0, 1.1], [0.1, 1.6]], local: true }); was.push(size());
+  d.mark({ r: 0.15, depth: 0.05, path: [{ p: [0, 0.5, 0.4], n: [0, 0, 1] }] });
+  for (const s of was.reverse()) { assert.equal(d.undo(), true); assert.equal(size(), s); }
+  assert.equal(d.undo(), false);
+});
+
+const mark = { r: 0.14, depth: 0.05, path: [{ p: [0.2, 0.5, 0.4], n: [0.6, 0, 0.8] }, { p: [0.1, 0.4, 0.42], n: [0, 0.6, 0.8] }] };
+const who = [{ seed: 46, ops: [{ stroke: simplify(ring(0.7)), color: 'plum' }, { limb: [[0.3, 0.5], [1, 1]] }, { mark }, { stroke: [[0, 1.2], [0.2, 1.7]], color: 'bone' }] }, { seed: 9, ops: [{ stroke: [[-2, 0.2], [-1, 0.9]], color: 'sky' }] }];
+const flat = (o) => [o.stroke ?? o.limb ?? o.mark.path.flatMap((q) => [q.p, q.n])].flat(3);
+
+test('a link opens as the same drawing', () => {
+  const link = encode(who), back = decode(link);
+  assert.match(link, /^[\w-]+$/, 'only URL-safe characters'); assert.ok(link.length < 420, `${link.length} characters`);
+  assert.deepEqual(back.map((w) => [w.seed, w.ops.map((o) => o.color)]), who.map((w) => [w.seed, w.ops.map((o) => o.color)]));
+  who.forEach((w, i) => w.ops.forEach((o, k) => flat(o).forEach((v, j) => assert.ok(Math.abs(v - flat(back[i].ops[k])[j]) < 0.02))));
+  assert.equal(encode(back), link, 'and goes round again unchanged');
+  const long = simplify(Array.from({ length: 4000 }, (_, i) => [Math.sin(i) * 2, 1 + Math.cos(i * 1.7)])); assert.ok(long.length <= 255 && decode(encode([{ seed: 1, ops: [{ stroke: long, color: 'sky' }] }])), 'a very long scribble fits');
+});
+
+test('a mangled link is no drawing, not a broken one', () => {
+  const good = encode(who);
+  for (const bad of ['', 'films', 'install', '2', '1abcdefgh', '2!!', '<script>', good.slice(0, 40), `${good}AAAA`, '2AAAAAAAAAAAA', good.replace(/^2/, '3')]) { const w = decode(bad); if (w) for (const { ops } of w) assert.ok(ops[0].stroke.length > 1, bad); }
+  assert.equal(decode('films'), null); assert.equal(decode(good.slice(0, 40)), null);
+});
+
+test('its code is a scene that builds, draws itself, and ends with everybody on the table', async () => {
+  const code = sceneCode(who); assert.match(code, /from 'claymation\/doodle'/);
+  const file = path.join(out, 'mine.js'); fs.writeFileSync(file, code.replace('claymation/doodle', './scenes/doodle.js'));
+  for (const { meta, build } of [await load(file), scene]) {
+    const s = new THREE.Scene(), camera = new THREE.PerspectiveCamera(), live = build({ THREE, kit, scene: s, camera, aspect: 0.8, headless: true });
+    const shown = () => live.cast.filter((c) => c.d.group.visible).length, frames = meta.seconds * meta.fps;
+    live.update(0, 0); assert.equal(shown(), 0, 'it opens on the drawing');
+    for (let f = 1; f < frames; f++) live.update(f / meta.fps, f);
+    assert.equal(shown(), live.cast.length); for (const c of live.cast) assert.ok(c.life.at[1] === 0);
+    const y = () => live.cast.map((c) => c.d.group.position.y.toFixed(5)).join(); live.update(0, 50); const jumped = y(); live.update(0, 0); for (let f = 1; f <= 50; f++) live.update(0, f); assert.equal(y(), jumped, 'a still shows what the film shows');
+  }
+});
+
+test('a creature left alone keeps finding something to do, and stops when it is touched', () => {
+  const seen = new Set(), d = { height: 1, pose(p) { if (p.y > 0.2) seen.add('hop'); if (Math.abs(p.twist) > 0.15) seen.add('look'); if (Math.abs(p.turn) > 0.3) seen.add('peek'); if (p.bend > 0.25) seen.add('dance'); if (p.shut > 0.9) seen.add('blink'); this.last = p; } };
+  const life = kit.alive(d, { seed: 4 }); for (let i = 0; i < 1200; i++) life.step(); assert.ok(seen.size >= 5, [...seen].join());
+  life.freeze({ squash: 0.9 }); for (let i = 0; i < 200; i++) { life.step(); assert.equal(d.last.squash, 0.9); }
+});
+
+test('a disposed clay is let go, and boils again if it comes back', () => {
+  const m = kit.clay(0xff0000), seed = () => m.userData.clay.uClaySeed.value;
+  kit.boil(5); assert.equal(seed(), 5);
+  m.dispose(); kit.boil(9); assert.equal(seed(), 5);
+  m.onBeforeCompile({ uniforms: {}, vertexShader: '', fragmentShader: '' }); kit.boil(9); assert.equal(seed(), 9);
+});
+
+test('the site goes together, and its pages find every file they name', () => {
+  const missing = [], files = fs.readdirSync(out, { recursive: true }).filter((f) => /\.(html|js)$/.test(f) && !f.includes('vendor') && f !== 'mine.js');
+  for (const f of files) {
+    const text = fs.readFileSync(path.join(out, f), 'utf8');
+    const names = f.endsWith('.html') ? [...text.matchAll(/(?:href|src|poster)="(?![a-z]+:)([^"#$]+)[^"]*"/g)] : [...text.matchAll(/(?:from |import\()'(\.[^']+)'/g)];
+    for (const [, name] of names) { const to = path.join(out, path.dirname(f), name.replace(/[?&].*/, '')); if (!fs.existsSync(to)) missing.push(`${f}: ${name}`); }
+  }
+  assert.deepEqual(missing, []);
+});

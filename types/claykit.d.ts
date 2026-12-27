@@ -74,24 +74,14 @@ export interface ClayOptions {
   grip?: number;
   /** Moves the marks, so pieces of the same shape don't carry the same prints. */
   offset?: number;
-  /** Finger presses that can change while the scene runs: see presses(). */
-  press?: Presses | null;
-  /** For a thin patch on a pressed piece: how far it rises inside a dent, so the piece below stays below. */
-  lift?: number;
+  /** 1 for close-ups: thumbed cups, drag lines and light through the edges, in place of the plainer marks. */
+  hand?: number;
+  /** The geometry has a `rest` attribute, its shape before it was bent, and the marks follow that. */
+  rest?: boolean;
   side?: THREE.Side;
   vertexColors?: boolean;
 }
 export declare function clay(color: ColorLike, options?: ClayOptions): THREE.MeshPhysicalMaterial;
-export interface Presses {
-  max: number;
-  uniforms: Record<string, THREE.IUniform>;
-  /** Press finger i into the clay at p, along the outward normal n, in the piece's own space. */
-  set(i: number, p: { x: number; y: number; z: number }, n: { x: number; y: number; z: number }, radius: number, depth: number): void;
-  depth(i: number, depth: number): void;
-  clear(): void;
-}
-/** Finger presses for clay({ press }): dents drawn by the shader, so they can be made and smoothed on a live scene. */
-export declare function presses(max?: number): Presses;
 /** Move every clay surface on to stop-motion frame `frame`. */
 export declare function boil(frame: number): void;
 /** Visible light (a beam, a halo, a haze): additive, brightest face-on, fading at the outline. */
@@ -142,6 +132,8 @@ export interface SetOptions {
   sweep?: boolean;
   back?: number | null;
   shadowSize?: number | null;
+  /** How wide the key lamp is for its distance: 0.1 is a softbox, whose shadows are crisp at the feet and soft further off. 0 keeps one softness. */
+  lampSize?: number;
   pool?: number;
 }
 export interface ClaySet {
