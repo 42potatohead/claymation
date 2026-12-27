@@ -66,7 +66,7 @@ export function clayLens(renderer, scene, camera, { focus = 0.45, band = 0.16, b
       p.uniforms.uRes.value.set(size.x * pr, size.y * pr);
       if (o.focus != null) p.uniforms.uFocus.value = o.focus;
       if (o.band != null) p.uniforms.uBand.value = o.band;
-      if (o.blur != null) p.uniforms.uBlur.value = o.blur;
+      if (o.blur != null) { p.uniforms.uBlur.value = o.blur; p.enabled = o.blur > 0; }   // two full screens of nothing otherwise
     }
     f.uniforms.uRes.value.set(size.x * pr, size.y * pr);
     if (o.vignette != null) f.uniforms.uVignette.value = o.vignette;

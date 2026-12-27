@@ -38,14 +38,14 @@
     <canvas id="ink" aria-hidden="true"></canvas>
     <header>
       <a class="home" href="./">claymation</a>
-      <button type="button" id="sound" aria-pressed="true">Sound on</button>
+      <button type="button" id="sound">Mute</button>
       <a class="wide" href="showcase/">Films</a>
       <a class="wide" href="playground/">Playground</a>
       <a href="https://github.com/fournarin/claymation">GitHub</a>
     </header>
     <div class="say">
       <h1>Draw something. It comes alive <br>in clay.</h1>
-      <p class="what" id="what">Everything here is code, sculpted and lit in your browser as you watch.</p>
+      <p class="what" id="what">No video, no AI. Your browser sculpts it from code.</p>
     </div>
     <p class="hint" id="hint"></p>
     <div class="bench">
@@ -60,13 +60,13 @@
     <p class="sr" id="say" role="status"></p>
   </section>
 
-  <a class="under" href="#films"><span>claymation is a free clay kit for three.js <span class="wide">that your coding agent can film with</span></span><span aria-hidden="true">↓</span></a>
+  <a class="under" href="#films"><span>Free and open source: clay films<span class="wide"> from your coding agent</span></span><span aria-hidden="true">↓</span></a>
 
   <section id="films">
-    <h2>Then ask for a whole film.</h2>
-    <p class="lead">Install the kit as a skill and describe a scene to your coding agent. It writes the scene as code and renders the video. No 3D models and no video AI.</p>
+    <h2>Your coding agent can make the whole film.</h2>
+    <p class="lead">Install claymation, describe a scene, and Claude Code, Codex or Cursor writes it in three.js and renders an MP4. Every shape is made in code, with no downloaded models and no video AI.</p>
     <ul class="films">
-      <li><a href="showcase/balloon-festival/"><video src="showcase/media/balloons.mp4" poster="showcase/media/balloons.jpg" muted loop playsinline preload="none"></video><p>A hot air balloon festival over hills, wide 16:9 loop.<small>One prompt, 11 minutes</small></p></a></li>
+      <li><a href="showcase/balloon-festival/"><video src="showcase/media/balloons.mp4" poster="showcase/media/balloons.jpg" muted loop playsinline preload="none"></video><p>A hot air balloon festival over hills, wide 16:9 loop.<small>One sentence, 5 rounds by the agent, 11 minutes</small></p></a></li>
       <li><a href="showcase/breakfast/"><video src="showcase/media/breakfast.mp4" poster="showcase/media/breakfast.jpg" muted loop playsinline preload="none"></video><p>A clay breakfast on a wooden table: fried egg on toast, strawberries, a mug of coffee with steam, jam and daisies.<small>Worked example, built up over many rounds</small></p></a></li>
       <li><a href="showcase/lily-pond/"><video src="showcase/media/lily-pond.mp4" poster="showcase/media/lily-pond.jpg" muted loop playsinline preload="none"></video><p>A frog hopping between lily pads on a little clay pond, stop-motion, seamless loop.<small>Worked example</small></p></a></li>
       <li><a href="showcase/hello/"><video src="showcase/media/clay-letters.mp4" poster="showcase/media/clay-letters.jpg" muted loop playsinline preload="none"></video><p>Rolled clay letters spelling HELLO hop one after another on a craft table.<small>Worked example</small></p></a></li>
@@ -93,15 +93,21 @@
 
 <dialog id="shelf" aria-labelledby="shelfName">
   <div class="card">
-    <div class="shot"><img id="shot" alt="Your clay creatures"><video id="clip" loop muted autoplay playsinline hidden></video></div>
+    <button type="button" class="cross" id="cross" aria-label="Close">×</button>
+    <div class="shot">
+      <div id="screen"></div>
+      <fieldset class="places"><legend class="sr">Where they perform</legend>
+        <label><input type="radio" name="place" value="pond" checked><span>In a pond</span></label><label><input type="radio" name="place" value="hill"><span>On a hill</span></label><label><input type="radio" name="place" value="hello"><span>Saying hello</span></label><label><input type="radio" name="place" value="paper"><span>On paper</span></label>
+      </fieldset>
+    </div>
     <div class="take">
-      <h2 id="shelfName">Yours to keep.</h2>
+      <h2 id="shelfName" tabindex="-1">It got the part.</h2>
       <button type="button" class="go" id="saveFilm">Save the film</button>
       <button type="button" id="savePicture">Save a picture</button>
       <button type="button" id="copyLink">Copy the link</button>
-      <button type="button" id="copyCode">Copy the code</button>
       <p class="note" id="note" role="status"></p>
-      <p class="star">Nothing you draw is uploaded. The link holds the drawing itself.</p>
+      <div class="more"><p>Any scene you can describe, your coding agent can film with it.</p><button type="button" id="copyCode">Copy it for my agent</button></div>
+      <p class="star">claymation is free and open source. <a href="https://github.com/fournarin/claymation">Star it on GitHub</a><br>Nothing you draw is uploaded.</p>
       <button type="button" class="close" id="close">Back to the paper</button>
     </div>
   </div>

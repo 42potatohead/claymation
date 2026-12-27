@@ -10,37 +10,11 @@ export const INSTALL = 'npx skills add fournarin/claymation';
 
 export const SCENES = [
   {
-    id: 'pad-hop', title: 'Pad Hop', from: 'example', media: 'pad-hop', aspect: '16 / 9',
-    prompt: 'A frog crosses an endless pond by hopping onto drifting lily pads.',
-    source: 'skills/claymation/assets/games/pad-hop/scene.js', file: 'skills/claymation/assets/games/pad-hop/scene.js',
-    live: 'games/pad-hop/', liveLabel: 'Play it',
-    note: 'A playable game: arrow keys or tap to hop. The clip is its autopilot. It ships with the skill and was worked on over many rounds.',
-  },
-  {
-    id: 'lily-pond', title: 'Lily pond', from: 'example', media: 'lily-pond', aspect: '16 / 9',
-    prompt: 'A frog hopping between lily pads on a little clay pond, stop-motion, seamless loop.',
-    file: 'skills/claymation/assets/scenes/lily-pond.js', live: 'stage/?scene=../scenes/lily-pond.js',
-  },
-  {
-    id: 'breakfast', title: 'Breakfast', from: 'example', media: 'breakfast', aspect: '16 / 9',
-    prompt: 'A clay breakfast on a wooden table: fried egg on toast, strawberries, a mug of coffee with steam, jam and daisies.',
-    file: 'skills/claymation/assets/scenes/breakfast.js', live: 'stage/?scene=../scenes/breakfast.js',
-  },
-  {
-    id: 'balloon-island', title: 'Balloon island', from: 'example', media: 'balloon-hill', aspect: '16 / 9',
-    prompt: 'A hot-air balloon bobbing beside a little floating clay island with a cottage and a tree, birds and clouds drifting by. Loops.',
-    file: 'skills/claymation/assets/scenes/balloon-hill.js', live: 'stage/?scene=../scenes/balloon-hill.js',
-  },
-  {
-    id: 'snail-log', title: 'Snail on a log', from: 'example', media: 'snail-log', aspect: '9 / 16',
-    prompt: 'A clay snail on a mossy log in a little wood pokes out its eye stalks and looks around, then tucks them back. A 4 second loop for a reel.',
-    file: 'skills/claymation/assets/scenes/snail-log.js', live: 'stage/?scene=../scenes/snail-log.js',
-    note: 'It began as the test of a fresh install: an agent made it from this sentence alone in five rounds. It ships with the skill and was worked on after that.',
-  },
-  {
-    id: 'hello', title: 'HELLO in clay', from: 'example', media: 'clay-letters', aspect: '16 / 9',
-    prompt: 'Rolled clay letters spelling HELLO hop one after another on a craft table, then the clay heart cut from a sheet beside them beats twice. Loops.',
-    file: 'skills/claymation/assets/scenes/clay-letters.js', live: 'stage/?scene=../scenes/clay-letters.js',
+    id: 'balloon-festival', title: 'Balloon festival', from: 'eval', media: 'balloons', aspect: '16 / 9',
+    prompt: 'A hot air balloon festival over hills, wide 16:9 loop.',
+    how: 'A fresh agent got only this sentence and the skill. 5 rounds, 11 min.',
+    off: 'The motion is a calm bob, and the middle hills are one flat band of green.',
+    file: 'evals/round2/blind/balloons/balloons.js', eval: 'evals/round2/blind/README.md',
   },
   {
     id: 'lighthouse', title: 'Lighthouse at night', from: 'eval', media: 'lighthouse', aspect: '9 / 16',
@@ -48,13 +22,6 @@ export const SCENES = [
     how: 'A fresh agent got only this sentence and the skill. 6 rounds, 19 min.',
     off: 'The spray looks like round balls and the rock is plain.',
     file: 'evals/round2/blind/lighthouse/lighthouse.js', eval: 'evals/round2/blind/README.md',
-  },
-  {
-    id: 'balloon-festival', title: 'Balloon festival', from: 'eval', media: 'balloons', aspect: '16 / 9',
-    prompt: 'A hot air balloon festival over hills, wide 16:9 loop.',
-    how: 'A fresh agent got only this sentence and the skill. 5 rounds, 11 min.',
-    off: 'The motion is a calm bob, and the middle hills are one flat band of green.',
-    file: 'evals/round2/blind/balloons/balloons.js', eval: 'evals/round2/blind/README.md',
   },
   {
     id: 'snail-turtle-race', title: 'Snail vs turtle', from: 'eval', media: 'race', aspect: '16 / 9',
@@ -89,5 +56,38 @@ export const SCENES = [
     prompt: 'A birthday cake with candles flickering, still, studio light.',
     how: 'Made from scratch from this sentence by following the skill. 5 rounds, 3 min.',
     file: 'evals/scenes/birthday-cake.js', eval: 'evals/README.md',
+  },
+  {
+    id: 'pad-hop', title: 'Pad Hop', from: 'example', media: 'pad-hop', aspect: '16 / 9',
+    prompt: 'A frog crosses an endless pond by hopping onto drifting lily pads.',
+    source: 'skills/claymation/assets/games/pad-hop/scene.js', file: 'skills/claymation/assets/games/pad-hop/scene.js',
+    live: 'games/pad-hop/', liveLabel: 'Play it',
+    note: 'A playable game: arrow keys or tap to hop. The clip is its autopilot. It ships with the skill and was worked on over many rounds.',
+  },
+  {
+    id: 'lily-pond', title: 'Lily pond', from: 'example', media: 'lily-pond', aspect: '16 / 9',
+    prompt: 'A frog hopping between lily pads on a little clay pond, stop-motion, seamless loop.',
+    file: 'skills/claymation/assets/scenes/lily-pond.js', live: 'stage/?scene=../scenes/lily-pond.js',
+  },
+  {
+    id: 'breakfast', title: 'Breakfast', from: 'example', media: 'breakfast', aspect: '16 / 9',
+    prompt: 'A clay breakfast on a wooden table: fried egg on toast, strawberries, a mug of coffee with steam, jam and daisies.',
+    file: 'skills/claymation/assets/scenes/breakfast.js', live: 'stage/?scene=../scenes/breakfast.js',
+  },
+  {
+    id: 'balloon-island', title: 'Balloon island', from: 'example', media: 'balloon-hill', aspect: '16 / 9',
+    prompt: 'A hot-air balloon bobbing beside a little floating clay island with a cottage and a tree, birds and clouds drifting by. Loops.',
+    file: 'skills/claymation/assets/scenes/balloon-hill.js', live: 'stage/?scene=../scenes/balloon-hill.js',
+  },
+  {
+    id: 'snail-log', title: 'Snail on a log', from: 'example', media: 'snail-log', aspect: '9 / 16',
+    prompt: 'A clay snail on a mossy log in a little wood pokes out its eye stalks and looks around, then tucks them back. A 4 second loop for a reel.',
+    file: 'skills/claymation/assets/scenes/snail-log.js', live: 'stage/?scene=../scenes/snail-log.js',
+    note: 'It began as the test of a fresh install: an agent made it from this sentence alone in five rounds. It ships with the skill and was worked on after that.',
+  },
+  {
+    id: 'hello', title: 'HELLO in clay', from: 'example', media: 'clay-letters', aspect: '16 / 9',
+    prompt: 'Rolled clay letters spelling HELLO hop one after another on a craft table, then the clay heart cut from a sheet beside them beats twice. Loops.',
+    file: 'skills/claymation/assets/scenes/clay-letters.js', live: 'stage/?scene=../scenes/clay-letters.js',
   },
 ];

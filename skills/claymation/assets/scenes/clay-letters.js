@@ -22,7 +22,7 @@ export function build({ THREE, kit, scene, camera, aspect }) {
   scene.add(word);
 
   // The heart, puffy, standing at the end of the word.
-  const heart = kit.logo(HEART, 0xe8848f, { size: 0.62, depth: 0.26, round: 0.11, seed: 5 });
+  const heart = new THREE.Group(); heart.add(kit.logo(HEART, 0xe8848f, { size: 0.62, depth: 0.26, round: 0.11, seed: 5 }));
   heart.position.set(1.95, 0, 0.12); heart.rotation.y = -0.25;
   scene.add(heart);
 
@@ -64,6 +64,7 @@ export function build({ THREE, kit, scene, camera, aspect }) {
   const beat = (t, at) => { const q = (t - at) / 0.25; return q > 0 && q < 1 ? Math.sin(q * Math.PI) * (1 - q * 0.3) : 0; };
 
   return {
+    star: { group: heart, height: 1.15, width: 0.95, size: [1280, 720], view: { target: [-0.1, 0.5, 0.15], dir: [0, 0.42, 1], width: 5.5, height: 2.9 } },   // who can be recast: see starring() in doodle.js
     resize: fit,
     update(t) {
       word.children.forEach((l, i) => {

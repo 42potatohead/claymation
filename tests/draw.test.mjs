@@ -111,3 +111,18 @@ test('the site goes together, and its pages find every file they name', () => {
   }
   assert.deepEqual(missing, []);
 });
+
+test('a drawing can take the place of the star in each scene the page offers', async () => {
+  const { starring } = await import('../skills/claymation/assets/scenes/doodle.js');
+  const who = [{ seed: 3, ops: [{ stroke: ring(0.5), color: 'tomato' }] }, { seed: 9, ops: [{ stroke: ring(0.5), color: 'sky' }] }];
+  for (const name of ['lily-pond', 'balloon-hill', 'clay-letters']) {
+    const show = await import(`../skills/claymation/assets/scenes/${name}.js`), group = new THREE.Group(), scene = new THREE.Scene(); scene.add(group); group.add(new THREE.Mesh());
+    const src = fs.readFileSync(new URL(`../skills/claymation/assets/scenes/${name}.js`, import.meta.url), 'utf8'); assert.match(src, /star: \{ group: \w+, height: .*view: \{ target:/, `${name} says who its star is and where to look from`);
+    let hosted = 0; const host = { meta: show.meta, build: () => ({ star: { group, height: 1, width: 1, view: { target: [0, 0.5, 0], width: 4, height: 3 }, others: [[1, 0.2, 0, 0.6]] }, update(t) { hosted++; group.position.y = Math.max(0, Math.sin(t * 4)); } }) };
+    const film = starring(host, { who }), live = film.build({ THREE, kit, scene, camera: new THREE.PerspectiveCamera(), aspect: 1 });
+    assert.equal(live.cast.length, 2); assert.equal(group.children.length, 1, 'the one who played it before has gone');
+    for (let f = 0; f < 30; f++) live.update(f / 12, f);
+    const a = live.cast[0].d.current().squash; live.update(5 / 12, 5); live.update(29 / 12, 29); assert.equal(live.cast[0].d.current().squash, a, 'any frame can be shot again');
+    assert.ok(hosted >= 30);
+  }
+});

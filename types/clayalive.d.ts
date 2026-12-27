@@ -1,9 +1,9 @@
 // Types for assets/lib/clayalive.js: what a clay creature does when nobody tells it to.
 import type { Doodle, DoodlePose } from './claydoodle.js';
 
-export type Act = 'born' | 'hop' | 'look' | 'wave' | 'dance' | 'sneeze' | 'peek' | 'stretch' | 'puzzled' | 'drop' | 'giggle' | 'huff' | 'amazed';
+export type Act = 'born' | 'hop' | 'look' | 'wave' | 'dance' | 'sneeze' | 'peek' | 'stretch' | 'puzzled' | 'drop' | 'giggle' | 'huff' | 'topple' | 'spring' | 'shove' | 'amazed';
 /** Each act as an exposure sheet: one row per pose, twelve to the second. */
-export declare const ACTS: Record<Act, Partial<DoodlePose>[]>;
+export declare const ACTS: Record<Act, (Partial<DoodlePose> & { /** Falling on its side, in radians. */ roll?: number })[]>;
 export interface Life {
   d: Doodle; look: [number, number] | null; hold: Partial<DoodlePose> | null; at: [number, number]; readonly busy: boolean;
   play(act: Act, options?: { mirror?: boolean }): void;

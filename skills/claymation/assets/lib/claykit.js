@@ -384,27 +384,38 @@ float clayFbm(vec3 p){ return clayNoise(p) * 0.55 + clayNoise(p * 2.03 + 7.1) * 
 // in soft ridges, and the drag of the skin leaves fine lines along one way in each. A few keep part of a print.
 const GLSL_HAND = /* glsl */`
 uniform float uClayHand;
-float clayDabs(vec3 p, float pixel){
-  vec3 c = floor(p - 0.5); float sum = 0.0, best = 9.0, next = 9.0; vec3 id = vec3(0.0), q = vec3(0.0);
+vec3 claySlope; float clayFine;
+// Returns the height of the cups. slope is how it changes along p, worked out here rather than by looking three times;
+// fine is the drag and the prints, too small to matter to anything but the light.
+float clayDabs(vec3 p, float pixel, out vec3 slope, out float fine){
+  vec3 c = floor(p - 0.5); float sum = 0.0, best = 9.0, next = 9.0; vec3 id = vec3(0.0), q = vec3(0.0); slope = vec3(0.0); fine = 0.0;
   for (int i = 0; i < 8; i++) {
     vec3 g = c + vec3(mod(float(i), 2.0), mod(floor(float(i) / 2.0), 2.0), floor(float(i) / 4.0));
-    vec3 o = vec3(clayHash(g + 3.1), clayHash(g + 31.7), clayHash(g + 57.3)) * 0.8 + 0.1, d = p - g - o; float l = dot(d, d);
-    sum += exp(-17.0 * l); if (l < best) { next = best; best = l; id = g; q = d; } else next = min(next, l);
+    vec3 o = vec3(clayHash(g + 3.1), clayHash(g + 31.7), clayHash(g + 57.3)) * 0.6 + 0.2, d = p - g - o; float l = dot(d, d);
+    float w = max(0.0, 1.0 - l / 0.49), k = w * w * (0.25 + 1.5 * clayHash(g + 77.1));   // gone by 0.7, the nearest a dab that is not looked at can be
+    sum += w * k; slope -= d * k;
+    if (l < best) { next = best; best = l; id = g; q = d; } else next = min(next, l);
   }
-  float cup = -log(sum + 1e-4) / 17.0;
-  float a = clayHash(id + 5.1) * 6.2831, b = clayHash(id + 9.7) * 2.0 - 1.0; vec3 along = normalize(vec3(cos(a), b * 0.7, sin(a))), over = normalize(cross(along, vec3(0.31, 0.9, 0.17)));
-  float mid = smoothstep(0.0, 0.25, next - best);
-  float drag = clayNoise(vec3(dot(q, over) * 17.0, dot(q, along) * 1.6, id.x + id.y * 3.0 + id.z * 7.0)) * (1.0 - smoothstep(0.12, 0.4, pixel * 17.0));
-  float whorl = length(vec2(dot(q, over), dot(q, along) * 0.55 + 0.35)) + 0.03 * clayNoise(p * 4.0);
-  float print = sin(whorl * 95.0) * (1.0 - smoothstep(0.12, 0.42, pixel * 95.0 / 6.2831)) * step(0.86, clayHash(id + 11.3)) * smoothstep(-0.1, 0.5, clayNoise(p * 2.3 + 8.0)) * (1.0 - smoothstep(0.1, 0.28, best));
-  return cup * 1.5 + mid * smoothstep(0.35, 0.8, clayHash(id + 17.9)) * drag * 0.16 + print * 0.045;
+  slope *= -1.5 * 6.0 / 0.49 / 8.0 / (sum + 0.06);
+  if (pixel * 17.0 < 0.4) {
+    float a = clayHash(id + 5.1) * 6.2831, b = clayHash(id + 9.7) * 2.0 - 1.0; vec3 along = normalize(vec3(cos(a), b * 0.7, sin(a))), over = normalize(cross(along, vec3(0.31, 0.9, 0.17)));
+    float mid = smoothstep(0.0, 0.25, next - best);
+    float drag = clayNoise(vec3(dot(q, over) * 17.0, dot(q, along) * 1.6, id.x + id.y * 3.0 + id.z * 7.0)) * (1.0 - smoothstep(0.12, 0.4, pixel * 17.0));
+    float whorl = length(vec2(dot(q, over), dot(q, along) * 0.55 + 0.35)) + 0.03 * clayNoise(p * 4.0);
+    float print = sin(whorl * 95.0) * (1.0 - smoothstep(0.12, 0.42, pixel * 95.0 / 6.2831)) * step(0.86, clayHash(id + 11.3)) * smoothstep(-0.1, 0.5, clayNoise(p * 2.3 + 8.0)) * (1.0 - smoothstep(0.08, 0.2, best)) * mid;
+    fine = mid * smoothstep(0.35, 0.8, clayHash(id + 17.9)) * drag * 0.03 + print * 0.045;
+  }
+  return -log(sum + 0.06) / 8.0 * 1.5;
 }
-float clayHandHeight(vec3 p, float pixel){
-  vec3 o = (p + uClayOff) * uClayScale; pixel *= uClayScale;
-  o += 0.22 * vec3(clayNoise(o * 0.8), clayNoise(o * 0.8 + 9.0), clayNoise(o * 0.8 + 21.0));
+float clayHandHeight(vec3 p, float pixel, out vec3 slope, out float fine){
+  const mat3 turn = mat3(0.73, 0.42, -0.54, -0.61, 0.75, -0.24, 0.31, 0.51, 0.8);   // off the axes, or a flat side shows the rows the dabs come in
+  vec3 o = turn * ((p + uClayOff) * uClayScale), s1, s2, squash = vec3(1.3, 0.85, 1.15); float f1, f2; pixel *= uClayScale;
+  o += 0.34 * vec3(clayNoise(o * 0.8), clayNoise(o * 0.8 + 9.0), clayNoise(o * 0.8 + 21.0));
   float nick = smoothstep(0.55, 0.8, clayNoise(o * 5.3)) * smoothstep(0.1, 0.5, clayNoise(o * 0.9 + 33.0));
-  float worked = smoothstep(-0.55, 0.5, clayNoise(o * 0.55 + 71.0));   // thumbed here, smoothed there
-  return (mix(0.25, 1.0, worked) * clayDabs(o * vec3(1.3, 0.85, 1.15), pixel) + 0.34 * mix(1.0, 0.4, worked) * clayDabs(o * 2.7 + 5.0, pixel * 2.7) - 0.10 * nick) * uClayDetail * 6.0;
+  float worked = smoothstep(-0.55, 0.5, clayNoise(o * 0.55 + 71.0)), big = mix(0.25, 1.0, worked), small = 0.22 * mix(1.0, 0.3, worked), k = uClayDetail * 6.0;   // thumbed here, smoothed there
+  float h = big * clayDabs(o * squash, pixel, s1, f1) + small * clayDabs(o * 2.7 + 5.0, pixel * 2.7, s2, f2);
+  slope = ((big * squash * s1 + small * 2.7 * s2) * turn) * uClayScale * k; fine = (big * f1 + small * f2 - 0.10 * nick) * k;
+  return h * k + fine;
 }
 `;
 
@@ -452,9 +463,8 @@ vec3 clayBump(vec3 surfPos, vec3 surfNorm, float h){
   if (abs(det) < 1e-10) return surfNorm;                      // a pixel off the edge of a triangle has no slope to read
   vec2 dh = vec2(dFdx(h), dFdy(h));
 #ifdef CLAY_HAND
-  vec3 hx = dFdx(vClayPos), hy = dFdy(vClayPos); float hp = length(hx) + length(hy);
-  hx *= min(1.0, 0.03 / hp); hy *= min(1.0, 0.03 / hp);       // a sliver of surface seen edge on, not a cliff
-  dh = vec2(clayHandHeight(vClayPos + hx, hp), clayHandHeight(vClayPos + hy, hp)) - h;
+  vec3 hx = dFdx(vClayPos), hy = dFdy(vClayPos);
+  dh = (vec2(dot(claySlope, hx), dot(claySlope, hy)) + vec2(dFdx(clayFine), dFdy(clayFine))) * min(1.0, 0.03 / (length(hx) + length(hy)));       // a sliver of surface seen edge on, not a cliff
 #endif
   vec3 grad = sign(det) * (dh.x * r1 + dh.y * r2);
 #ifdef CLAY_HAND
@@ -481,15 +491,20 @@ float clayShadow(sampler2D map, vec2 size, float bias, float radius, vec4 coord)
   vec3 c = coord.xyz / coord.w; c.z += bias;
   if (c.x < 0.0 || c.x > 1.0 || c.y < 0.0 || c.y > 1.0 || c.z > 1.0) return 1.0;
   float turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831, depth = 0.0, n = 0.0;
+  // how the lit surface itself slopes under the samples, or a wide search would find the table shading the table
+  vec3 px = dFdx(c), py = dFdy(c); float det = px.x * py.y - px.y * py.x;
+  vec2 tilt = abs(det) < 1e-12 ? vec2(0.0) : clamp(vec2(py.y * px.z - px.y * py.z, px.x * py.z - py.x * px.z) / det, -2.5, 2.5);
   for (int i = 0; i < 12; i++) {
-    float a = turn + float(i) * 2.39996, d = unpackRGBAToDepth(texture2D(map, c.xy + vec2(cos(a), sin(a)) * (i < 4 ? 3.0 / size.x : sqrt((float(i) - 3.5) / 8.0) * uClayLamp.y)));   // the first four look close by, for contact
-    if (d < c.z) { depth += d; n += 1.0; }
+    float a = turn + float(i) * 2.39996; vec2 o = vec2(cos(a), sin(a)) * (i < 4 ? 3.0 / size.x : sqrt((float(i) - 3.5) / 8.0) * uClayLamp.y);   // the first four look close by, for contact
+    float d = unpackRGBAToDepth(texture2D(map, c.xy + o));
+    if (d < c.z + dot(tilt, o) - length(o) * 0.12) { depth += d; n += 1.0; }
   }
   if (n < 0.5) return 1.0;
   float spread = clamp((c.z - depth / n) * uClayLamp.x, 1.2 / size.x, uClayLamp.y), lit = 0.0;
   for (int i = 0; i < 20; i++) {
     float a = turn + float(i) * 2.39996;
-    lit += step(c.z, unpackRGBAToDepth(texture2D(map, c.xy + vec2(cos(a), sin(a)) * sqrt((float(i) + 0.5) / 20.0) * spread)));
+    vec2 o = vec2(cos(a), sin(a)) * sqrt((float(i) + 0.5) / 20.0) * spread;
+    lit += step(c.z + dot(tilt, o) - length(o) * 0.12, unpackRGBAToDepth(texture2D(map, c.xy + o)));
   }
   return lit / 20.0;
 }
@@ -554,14 +569,15 @@ ${GLSL_HAND}
 ${GLSL_DETAIL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 diffuseColor.rgb *= 1.0 + uClayTint * (0.10 * clayFbm(vClayPos * uClayScale * 0.6 + 4.0) - 0.03 * smoothstep(0.3, 0.9, clayNoise(vClayPos * uClayScale * 3.0)));
+float clayH;
 #ifdef CLAY_HAND
-float clayH = clayHandHeight(vClayPos, length(dFdx(vClayPos)) + length(dFdy(vClayPos)));
+clayH = clayHandHeight(vClayPos, length(dFdx(vClayPos)) + length(dFdy(vClayPos)), claySlope, clayFine);
 // traces of other clay left on the fingers, dragged out thin
 vec3 claySm = (vClayPos + uClayOff) * uClayScale;
 float claySmear = smoothstep(0.42, 0.75, clayNoise(vec3(claySm.x * 0.5 + clayNoise(claySm * 0.7) * 0.9, claySm.y * 1.5 + claySm.x * 0.8 + clayNoise(claySm * 0.6 + 5.0), claySm.z * 0.5) + 60.0)) * smoothstep(0.0, 0.5, clayNoise(claySm * 0.5 + 80.0));
 diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.95, 0.9, 0.82), diffuseColor.rgb, 0.45), claySmear * 0.2 * uClayHand * (0.6 + 0.4 * clayNoise(claySm * vec3(9.0, 3.0, 3.0))));
 #else
-float clayH = clayHeight(vClayPos);
+clayH = clayHeight(vClayPos);
 #endif
 float clayTone = clayH / max(uClayDetail, 1e-5);
 diffuseColor.rgb *= 1.0 - uClayGrip * 0.42 * (1.0 - smoothstep(-0.9, 1.1, clayTone));`)

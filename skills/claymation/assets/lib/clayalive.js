@@ -12,7 +12,7 @@ import { REST } from './claydoodle.js';
 
 const S = (...rows) => rows;
 const hold = (row, n) => Array.from({ length: n }, () => row);
-const flip = (rows) => rows.map((r) => ({ ...r, ...(r.bend && { bend: -r.bend }), ...(r.lean && { lean: -r.lean }), ...(r.turn && { turn: -r.turn }), ...(r.twist && { twist: -r.twist }), ...(r.x && { x: -r.x }), ...(r.look && { look: [-r.look[0], r.look[1]] }) }));
+const flip = (rows) => rows.map((r) => ({ ...r, ...(r.bend && { bend: -r.bend }), ...(r.lean && { lean: -r.lean }), ...(r.roll && { roll: -r.roll }), ...(r.turn && { turn: -r.turn }), ...(r.twist && { twist: -r.twist }), ...(r.x && { x: -r.x }), ...(r.look && { look: [-r.look[0], r.look[1]] }) }));
 
 export const ACTS = {
   // out of the paper: the line fills, puffs up past its size, settles, and the eyes come last
@@ -29,6 +29,11 @@ export const ACTS = {
   drop: S({ squash: 0.62, shut: 1, sway: -0.6 }, { squash: 0.7, shut: 1, sway: -0.3 }, { squash: 1.16, shut: 0.6, sway: 0.3 }, { squash: 0.92, sway: -0.1 }, { squash: 1.04 }, { shut: 1 }, ...hold({ look: [0, 0.1] }, 3), {}),
   giggle: S({ squash: 0.93, shut: 0.7, bend: 0.06 }, { squash: 1.05, shut: 0.7, bend: -0.06, sway: 0.3 }, { squash: 0.94, shut: 0.7, bend: 0.05 }, { squash: 1.04, shut: 0.7, bend: -0.05, sway: 0.3 }, { squash: 0.97, shut: 0.4 }, {}),
   huff: S({ squash: 0.9, shut: 1, mouth: 'flat' }, { squash: 1.05, shut: 0.3, mouth: 'frown' }, ...hold({ shut: 0.42, mouth: 'frown', look: [0, -0.1], lean: 0.02 }, 9), { shut: 1, mouth: 'flat' }, {}),
+  // poked once too often: over it goes, thinks about it, and is up again
+  topple: S({ roll: 0.12, mouth: 'oh' }, { roll: -0.1, mouth: 'oh' }, { roll: 0.3, mouth: 'oh', look: [1, 0] }, { roll: 0.75, mouth: 'oh', sway: 0.8 }, { roll: 1.35, mouth: 'oh', sway: 1 }, { roll: 1.62, squash: 0.94, shut: 1, sway: -0.4, mouth: 'flat' }, { roll: 1.48, shut: 1, mouth: 'flat' }, ...hold({ roll: 1.57, shut: 0.2, mouth: 'flat', look: [-0.6, 0.6] }, 9), { roll: 1.57, shut: 1, mouth: 'flat' }, { roll: 1.66, squash: 0.92, shut: 0.6 }, { roll: 0.9, sway: 0.8 }, { roll: 0.15, squash: 1.1, y: 0.08 }, { roll: -0.14, squash: 0.84, shut: 1 }, { roll: 0.05, squash: 1.05 }, { squash: 0.98 }, {}),
+  // let go of after being held down
+  spring: S({ squash: 1.3, sway: 0.6, mouth: 'oh' }, { squash: 1.2, y: 0.3, sway: 0.9, mouth: 'oh' }, { squash: 1.06, y: 0.52, sway: 1, mouth: 'oh' }, { squash: 1.02, y: 0.56, sway: 0.9, mouth: 'oh' }, { squash: 1.08, y: 0.4, sway: 0.5 }, { squash: 1.16, y: 0.12 }, { squash: 0.66, shut: 1, sway: -0.5 }, { squash: 0.84, shut: 0.7 }, { squash: 1.1, shut: 0.6, bend: 0.06 }, { squash: 0.95, shut: 0.6, bend: -0.05 }, { squash: 1.02 }, {}),
+  shove: S({ bend: -0.12, look: [-0.8, 0] }, { bend: -0.2, squash: 0.94, look: [1, 0] }, { bend: -0.22, squash: 0.92, look: [1, 0] }, { bend: 0.42, lean: 0.12, squash: 1.06, sway: 0.7, look: [1, 0] }, { bend: 0.46, lean: 0.12, sway: 0.5, look: [1, 0] }, { bend: 0.2, look: [1, 0] }, ...hold({ look: [1, -0.2], mouth: 'smile' }, 8), { shut: 1 }, {}),
   amazed: S({ squash: 0.9, mouth: 'oh' }, { squash: 1.12, mouth: 'oh' }, ...hold({ squash: 1.03, mouth: 'oh' }, 6), { shut: 1 }, {}),
 };
 const IDLE = ['look', 'hop', 'wave', 'peek', 'dance', 'stretch', 'sneeze', 'puzzled'];
@@ -55,7 +60,11 @@ export function alive(d, { seed = 1, calm = false } = {}) {
       if (life.hold) Object.assign(p, life.hold);
       if (--blink <= 0) { p.shut = Math.max(p.shut, 1); if (blink < 0) blink = rnd() < 0.2 ? 3 : 20 + Math.floor(rnd() * 46); }
       if (life.look && !act) p.look = life.look; else if (!act && !life.hold) p.look = [Math.sin(Math.floor(frame / 26) * 2.4 + seed) * 0.5, Math.sin(Math.floor(frame / 26) * 5.1 + seed) * 0.2];
-      p.x += life.at[0]; p.y = p.y * d.height * 0.8 + life.at[1];
+      if (p.roll) {                                      // over on its side: it turns about its middle and rests on whatever is lowest
+        const a = -p.roll, c = d.height / 2, w = d.width / 2; p.lean += a;
+        p.x += Math.sin(a) * c - a * (c + w) / 2; p.y += (Math.hypot(w * Math.sin(a), c * Math.cos(a)) - Math.cos(a) * c) / (Math.min(d.height, 1.3) * 0.8);
+      }
+      p.x += life.at[0]; p.y = p.y * Math.min(d.height, 1.3) * 0.8 + life.at[1];
       d.pose(p);
     },
   };

@@ -81,6 +81,8 @@ function swell(polys, resolution = 120) {
   const b = box(polys.flat()), size = max(b[2] - b[0], b[3] - b[1]), cell = size / resolution, pad = 4;
   const g = { cell, x0: b[0] - pad * cell, y0: b[1] - pad * cell, nx: Math.ceil((b[2] - b[0]) / cell) + pad * 2 + 1, ny: Math.ceil((b[3] - b[1]) / cell) + pad * 2 + 1 };
   const { nx, ny } = g, mask = inside(polys, g), d = outlineDistance(polys, g), u = new Float32Array(nx * ny);
+  // a little more clay all along the line, so an ear or a corner ends in a rolled tip and not in a blade
+  for (let q = 0; q < d.length; q++) { const s = (mask[q] ? -d[q] : d[q]) - cell * 2; mask[q] = s < 0 ? 1 : 0; d[q] = abs(s); }
   let slope = size * 0.35;                                  // how steeply u falls outside: as steep as just inside
   const outside = () => { for (let q = 0; q < u.length; q++) if (!mask[q]) u[q] = -slope * min(d[q], cell * 5); };
   outside();
@@ -89,7 +91,7 @@ function swell(polys, resolution = 120) {
   relax(90);
   let sum = 0, n = 0; for (let q = 0; q < u.length; q++) if (mask[q] && d[q] < cell * 1.5 && d[q] > cell * 0.4) { sum += u[q] / d[q]; n++; }
   if (n) { slope = sum / n; outside(); relax(40); }
-  return { ...g, u, slope, bounds: b, peak: u.reduce((a, v) => max(a, v), 0) };
+  return { ...g, u, slope, bounds: [b[0] - cell * 2, b[1] - cell * 2, b[2] + cell * 2, b[3] + cell * 2], peak: u.reduce((a, v) => max(a, v), 0) };
 }
 
 // u and its slope at a point, smooth enough (a quadratic spline over nine cells) that the clay shows no facets.
@@ -121,12 +123,37 @@ function cushion(at, depth = 0.85) {
 
 const SURFACE = { detail: 1, prints: 0.25, boil: 0, shine: 0.45, tint: 0.7, grip: 0.3, hand: 1 };
 
+// The sculpt is coarse enough to be quick; its edge would show as short straight lines on a sharp screen. Split every
+// triangle in four and lift the new points onto the curve their normals describe. Crumbs left in thin tips go too.
+function refine(g) {
+  const names = ['position', 'normal', 'color'].filter((k) => g.attributes[k]), src = names.map((k) => g.attributes[k].array), old = g.index.array, n = src[0].length / 3;
+  const up = Int32Array.from({ length: n }, (_, i) => i), root = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  for (let i = 0; i < old.length; i += 3) { const a = root(old[i]); up[root(old[i + 1])] = a; up[root(old[i + 2])] = a; }
+  const count = new Int32Array(n); for (let i = 0; i < n; i++) count[root(i)]++;
+  const most = count.reduce((a, v) => max(a, v), 0), out = src.map((a) => Array.from(a)), idx = [], mids = new Map(), [p, m] = out;
+  const mid = (a, b) => {
+    const key = a < b ? a * n + b : b * n + a; let k = mids.get(key); if (k !== undefined) return k;
+    k = p.length / 3; mids.set(key, k); let da = 0, db = 0; const q = [0, 1, 2].map((c) => (p[a * 3 + c] + p[b * 3 + c]) / 2), v = [0, 1, 2].map((c) => m[a * 3 + c] + m[b * 3 + c]), l = hypot(...v) || 1;
+    for (let c = 0; c < 3; c++) { da += (q[c] - p[a * 3 + c]) * m[a * 3 + c]; db += (q[c] - p[b * 3 + c]) * m[b * 3 + c]; }
+    p.push(...q.map((x, c) => x - 0.375 * (da * m[a * 3 + c] + db * m[b * 3 + c]))); m.push(...v.map((x) => x / l));
+    if (out[2]) for (let c = 0; c < 3; c++) out[2].push((out[2][a * 3 + c] + out[2][b * 3 + c]) / 2);
+    return k;
+  };
+  for (let i = 0; i < old.length; i += 3) {
+    const a = old[i], b = old[i + 1], c = old[i + 2]; if (count[root(a)] < most * 0.2) continue;
+    const x = mid(a, b), y = mid(b, c), z = mid(c, a); idx.push(a, x, z, x, b, y, z, y, c, x, y, z);
+  }
+  const fine = new THREE.BufferGeometry(); names.forEach((k, i) => fine.setAttribute(k, new THREE.Float32BufferAttribute(out[i], 3))); fine.setIndex(idx); g.dispose();
+  return fine;
+}
+
 function makePiece(shape, bounds, color, { seed, scale, detail }) {
   const span = min(bounds[3] - bounds[0], bounds[4] - bounds[1], bounds[5] - bounds[2]);
   const f = handmade(shape, { seed, size: max(0.1, span * 0.45), amount: span * 0.02, dents: 0, bounds });
-  const geometry = sculpt(f, bounds, { detail, ao: 0.9, aoReach: max(0.06, span * 0.3), floor: null, maxSamples: 9e5 });
+  const geometry = refine(sculpt(f, bounds, { detail, ao: 0.9, aoReach: max(0.06, span * 0.3), floor: null, maxSamples: 9e5 }));
   geometry.setAttribute('rest', geometry.attributes.position.clone());
   const mesh = new THREE.Mesh(geometry, clay(color, { ...SURFACE, scale, offset: seed * 1.37, vertexColors: true, rest: true }));
+  mesh.material.shadowSide = THREE.FrontSide;               // back faces would leave a rim of light where a foot meets the table
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
 }
@@ -152,26 +179,34 @@ function markShift(m, x, y, z, out) {
 // ---------------------------------------------------------------------------------------------------------------
 // 5. Eyes: two pellets of white clay with a dark one pressed into each, and a lid of the body's own clay.
 
-function makeEye(r, coat, seed) {
+function makeEye(r, coat, seed, brow = 0) {
   const lump = (geo, amount) => { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + amount * noise3(p.getX(i) / r * 1.3, p.getY(i) / r * 1.3, p.getZ(i) / r * 1.3, seed); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } geo.computeVertexNormals(); return geo; };
   const white = new THREE.Mesh(lump(new THREE.SphereGeometry(r, 28, 20), 0.05), clay(0xf6f0e2, { detail: 0.5, prints: 0, boil: 0, shine: 0.7, scale: 1 / r }));
   const pupil = new THREE.Mesh(lump(new THREE.SphereGeometry(r * 0.5, 22, 16), 0.04), new THREE.MeshPhysicalMaterial({ color: 0x17120f, roughness: 0.32, clearcoat: 0.5, clearcoatRoughness: 0.25 }));
-  const lid = new THREE.Mesh(lump(new THREE.SphereGeometry(r * 1.1, 28, 14, 0, PI * 2, 0, PI / 2), 0.05), clay(coat, { ...SURFACE, detail: 0.6, prints: 0, scale: 1 / r, side: THREE.DoubleSide }));
-  white.scale.z = 0.8; const g = new THREE.Group(); g.add(white, pupil, lid);
+  const lid = new THREE.Mesh(lump(new THREE.SphereGeometry(r * 1.06, 28, 14, 0, PI * 2, 0, PI / 2), 0.03), clay(coat, { ...SURFACE, detail: 0.2, prints: 0, scale: 1 / r, side: THREE.DoubleSide }));
+  const g = new THREE.Group(), cap = new THREE.Group(); white.scale.z = 0.8; cap.scale.z = 0.84; cap.add(lid); g.add(white, pupil, cap);
+  let hair = null;
+  if (brow) {                                              // a short roll of dark clay laid along the top of the eye
+    const w = r * 0.95, k = r * 0.17; hair = makePiece(sd.coil([-1, -0.7, -0.35, 0, 0.35, 0.7, 1].map((u) => [u * w, (1 - u * u) * r * 0.16, (1 - u * u) * r * 0.1]), k, k * 0.75), [-w - k * 1.6, -k * 1.6, -k * 1.6, w + k * 1.6, r * 0.16 + k * 1.6, r * 0.1 + k * 1.6], isDark(coat) ? 0xe2cda4 : 0x2e2b30, { seed, scale: 1 / r, detail: 3.4 / k });
+    g.add(hair);
+  }
   g.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
-  return { group: g, white, pupil, lid, r };
+  return { group: g, white, pupil, lid, hair, side: Math.sign(brow), r };
 }
 
+const isDark = (c) => { const { r, g, b } = new THREE.Color(c); return r + g + b < 0.12; };
+
 // look is [x, y] in -1..1; shut goes from 0 (wide open) to 1 (closed).
-function poseEye(e, look, shut) {
+function poseEye(e, look, shut, mouth) {
   const a = clamp(look[0], -1, 1) * 0.62, b = clamp(look[1], -1, 1) * 0.55, r = e.r;
   e.pupil.position.set(sin(a) * cos(b) * r * 0.74, sin(b) * r * 0.74, cos(a) * cos(b) * r * 0.62);
   e.pupil.rotation.set(-b, a, 0, 'YXZ'); e.pupil.scale.set(1, 1, 0.5);
-  e.lid.rotation.x = -0.55 + shut * 1.95; e.lid.scale.set(1, 1, 1); e.lid.visible = shut > 0.02;
+  e.lid.rotation.x = -0.55 + shut * 1.95; e.lid.visible = shut > 0.02;
+  if (e.hair) { const up = mouth === 'oh' ? 0.3 : mouth === 'frown' ? -0.12 : 0; e.hair.position.set(0, r * (1.12 + up - 0.16 * shut), r * 0.42); e.hair.rotation.z = e.side * (mouth === 'frown' ? 0.42 : mouth === 'oh' ? 0.12 : -0.06); }
 }
 
 const MOUTHS = {
-  smile: (u) => [u, 0.34 * u * u - 0.12], flat: (u) => [u * 0.7, 0.05 * u], frown: (u) => [u * 0.8, -0.3 * u * u + 0.1], oh: (u) => [0.3 * cos((u + 1) * PI), 0.36 * sin((u + 1) * PI) - 0.1],
+  smile: (u) => [u, 0.34 * u * u - 0.12], little: (u) => [u * 0.5, 0.24 * u * u - 0.05], smirk: (u) => [u * 0.8 + 0.12, 0.2 * u * u + 0.2 * u - 0.1], wavy: (u) => [u * 0.8, 0.09 * sin(u * 6)], grin: (u) => [u * 1.12, 0.5 * u * u - 0.22], flat: (u) => [u * 0.7, 0.05 * u], frown: (u) => [u * 0.8, -0.3 * u * u + 0.1], oh: (u) => [0.3 * cos((u + 1) * PI), 0.36 * sin((u + 1) * PI) - 0.1],
 };
 
 // Where a face goes: high up, but where the clay is thick enough to hold two eyes.
@@ -233,11 +268,15 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
     });
   };
 
+  // A finger never takes the smile off a face: marks fade out where the mouth is.
+  let mouthAt = null;
+  const clear = (x, y, z) => (mouthAt && z > 0 ? THREE.MathUtils.smoothstep(hypot((x - mouthAt[0]) / mouthAt[2], (y - mouthAt[1]) / mouthAt[3]), 0.9, 1.9) : 1);
   const remark = (piece) => {
+    if (piece.kind === 'mouth') { piece.shape = piece.base; piece.shapeN = piece.baseN; return; }
     const pos = piece.shape = piece.base.slice(), nrm = piece.shapeN = piece.baseN.slice(), out = [0, 0, 0], hit = [];
     for (const m of d.marks) for (let i = 0; i < pos.length; i += 3) {
       out[0] = out[1] = out[2] = 0;
-      if (markShift(m, piece.base[i], piece.base[i + 1], piece.base[i + 2], out)) { pos[i] += out[0]; pos[i + 1] += out[1]; pos[i + 2] += out[2]; hit.push(i); }
+      if (markShift(m, piece.base[i], piece.base[i + 1], piece.base[i + 2], out)) { const k = clear(piece.base[i], piece.base[i + 1], piece.base[i + 2]); pos[i] += out[0] * k; pos[i + 1] += out[1] * k; pos[i + 2] += out[2] * k; hit.push(i); }
     }
     if (!hit.length) return;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(piece.mesh.geometry.index); g.computeVertexNormals();
@@ -279,22 +318,29 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
     piece.attach = from; piece.reach = max(...piece.path.map((p) => hypot(p[0] - from[0], p[1] - from[1])));
   };
 
+  // No two people press eyes in the same way: how far apart, how alike, whether there are brows, and the mouth it
+  // wears when nothing is happening all come with the seed.
+  const pick = (n, k) => abs(Math.floor(sin(seed * 12.9898 + k * 78.233) * 43758.5453)) % n;
+  const look = { apart: [1.04, 1.04, 1.32, 1.6][pick(4, 1)], uneven: [0.05, 0.05, 0.12, 0.24][pick(4, 2)] * (pick(2, 6) ? 1 : -1), brows: pick(5, 3) < 2, rest: ['smile', 'smile', 'little', 'smirk', 'grin', 'wavy'][pick(6, 4)] };
+
   const face = () => {
-    let x, y, r, put;
+    let x, y, r, put, { apart } = look;
     if (body.surface) {
       const f = facePlace(body.swell); r = clamp(f.r * 0.3, 0.035, 0.17); x = f.x; y = f.y;
       put = (ex, ey) => { const e = r * 0.5, h = body.surface; const n = new THREE.Vector3(h(ex - e, ey) - h(ex + e, ey), h(ex, ey - e) - h(ex, ey + e), 2 * e); n.z += n.length() * 0.8; return [[ex, ey, h(ex, ey) + r * 0.12], n.normalize()]; };
-    } else {                                               // a coil looks out of its higher end
-      const a = body.path[0], b = body.path.at(-1), end = a[1] >= b[1] ? a : b; r = body.r * 0.85; [x, y] = end; y += body.r * 0.5;
+    } else {                                               // a coil looks out of its higher end, or its peak if it has one
+      const a = body.path[0], b = body.path.at(-1), top = body.path.reduce((m, p) => (p[1] > m[1] ? p : m)), peak = top[1] - max(a[1], b[1]) > (body.bounds[4] - body.bounds[1]) * 0.35, end = peak ? top : a[1] >= b[1] ? a : b; r = body.r * 0.85; apart = 1.04; [x, y] = end; y += body.r * 0.5;
       put = (ex, ey) => [[ex, ey, body.r * 0.75], new THREE.Vector3(0, 0, 1)];
     }
-    for (const s of [-1, 1]) { const e = makeEye(r * (s < 0 ? 1.06 : 0.96), d.coat, seed + s); [e.p, e.n] = put(x + s * r * 1.04, y + (s < 0 ? r * 0.06 : 0)); d.eyes.push(e); hull.add(e.group); }
+    while (apart > 1.04 && body.surface && [-1, 1].some((s) => body.surface(x + s * r * (apart + 0.85), y) <= r * 0.5)) apart = max(1.04, apart - 0.14);   // both on the head
+    for (const s of [-1, 1]) { const e = makeEye(r * (1 - s * look.uneven), d.coat, seed + s, look.brows ? s : 0); [e.p, e.n] = put(x + s * r * apart, y + (s < 0 ? r * 0.06 : 0)); d.eyes.push(e); hull.add(e.group); }
     if (!body.surface) return;
-    const w = r * 1.15, my = y - r * 2.05, dark = new THREE.Color(d.coat).multiplyScalar(0.22);
+    const w = r * 1.15, my = y - r * 2.05, dark = isDark(d.coat) ? new THREE.Color(0xb9a489) : new THREE.Color(d.coat).multiplyScalar(0.22);
     if ([-w, 0, w].some((o) => body.surface(x + o, my) < r * 0.5)) return;
+    mouthAt = [x, my, w * 1.25, r * 0.85];
     d.say = (name) => {                                    // a mouth is made the first time it is needed, then kept
       if (d.mouths[name]) return;
-      const at = MOUTHS[name], path = Array.from({ length: 13 }, (_, i) => { const [u, v] = at(i / 6 - 1), px = x + u * w, py = my + v * w; return [px, py, body.surface(px, py) + r * 0.02]; });
+      const at = MOUTHS[name === 'smile' ? look.rest : name], path = Array.from({ length: 13 }, (_, i) => { const [u, v] = at(i / 6 - 1), px = x + u * w, py = my + v * w; return [px, py, body.surface(px, py) + r * 0.02]; });
       const b = box(path), k = r * 0.17, zs = path.map((p) => p[2]);
       const mesh = makePiece(sd.coil(path, k), [b[0] - k * 1.5, b[1] - k * 1.5, min(...zs) - k * 1.5, b[2] + k * 1.5, b[3] + k * 1.5, max(...zs) + k * 1.5], dark, { seed, scale: 1 / r, detail: 3 / k });
       const piece = { kind: 'mouth', name }; install(piece, mesh); d.mouths[name] = piece;
@@ -359,7 +405,7 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
     P = { ...REST, ...next };
     for (const p of d.pieces) bendMesh(p);
     const face = bend(null), o = [0, 0, 0, 0, 0, 0];
-    for (const e of d.eyes) { const q = [...e.p]; const m = [0, 0, 0]; for (const k of d.marks) markShift(k, ...e.p, m); face(q[0] + m[0], q[1] + m[1], q[2] + m[2], e.n.x, e.n.y, e.n.z, o); e.group.position.set(o[0], o[1], o[2]); e.group.quaternion.setFromUnitVectors(FRONT, new THREE.Vector3(o[3], o[4], o[5])); e.group.scale.setScalar(max(0.01, P.eyes)); poseEye(e, P.look, P.shut); }
+    for (const e of d.eyes) { const q = [...e.p]; const m = [0, 0, 0]; for (const k of d.marks) markShift(k, ...e.p, m); face(q[0] + m[0], q[1] + m[1], q[2] + m[2], e.n.x, e.n.y, e.n.z, o); e.group.position.set(o[0], o[1], o[2]); e.group.quaternion.setFromUnitVectors(FRONT, new THREE.Vector3(o[3], o[4], o[5])); e.group.scale.setScalar(max(0.01, P.eyes)); poseEye(e, P.look, P.shut, P.mouth); }
     if (P.eyes > 0.6) d.say?.(P.mouth);
     for (const [name, m] of Object.entries(d.mouths)) { m.mesh.visible = name === P.mouth && P.eyes > 0.6; if (m.mesh.visible) bendMesh(m); }
     group.position.set((d.origin?.[0] ?? 0) + P.x, P.y, 0); hull.rotation.set(0, P.turn, P.lean);

@@ -4,52 +4,89 @@
 import * as THREE from 'three';
 import { createStage } from '../lib/claystage.js';
 
-const LAPS = 1, FPS = 24;
+const FPS = 24;
+const breathe = () => new Promise((r) => setTimeout(r, 0));
 
-async function studio(scene, { width, height }) {
-  const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
+// A stage of its own on a canvas of its own: it plays the scene, takes its picture and shoots it.
+export async function studio(scene, { width, height, label }) {
+  const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height; canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', label);
   const renderer = new THREE.WebGLRenderer({ canvas, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1); renderer.setSize(width, height, false);
   const stage = await createStage(scene, { renderer, width, height });
-  return { canvas, stage, done() {
-    stage.scene.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); });
-    renderer.dispose(); renderer.forceContextLoss();
-  } };
+  let timer = 0; const still = () => {
+    stage.pose(stage.meta.still); for (const c of stage.live.cast ?? []) if (c.d.group.visible) { c.life.freeze({ look: [0, 0], sway: 0 }); c.life.step(); }   // nobody blinks
+    stage.redraw();
+  };
+  const pause = () => { clearInterval(timer); timer = 0; };
+  return {
+    canvas, stage, still, pause,
+    play() { pause(); let f = 0; const n = Math.round(stage.meta.seconds * stage.meta.fps); timer = setInterval(() => { if (!document.hidden) stage.shoot((f++ % n) / stage.meta.fps); }, 1000 / stage.meta.fps); },
+    picture: () => { still(); return new Promise((r, no) => canvas.toBlob((b) => (b ? r(b) : no(new Error('The picture did not come out. Try again.'))), 'image/png')); },
+    film: (onProgress) => film(canvas, stage, onProgress),
+    done() { pause(); stage.scene.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); renderer.dispose(); renderer.forceContextLoss(); },
+  };
 }
 
-export async function picture(scene, opts) {
-  const s = await studio(scene, opts);
-  try { s.stage.shoot(s.stage.meta.still); return await new Promise((r, no) => s.canvas.toBlob((b) => (b ? r(b) : no(new Error('The picture did not come out. Try again.'))), 'image/png')); } finally { s.done(); }
+// What the film sounds like: a thup wherever a foot comes down, as [seconds, how hard].
+async function soundtrack(steps, seconds) {
+  const rate = 48000, c = new OfflineAudioContext(1, Math.ceil(rate * seconds), rate); let n = 7; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647;
+  for (const [t, hard] of steps) {
+    const len = 0.16, out = c.createGain(), buf = c.createBuffer(1, rate * len, rate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = rnd() * 2 - 1;
+    out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(0.5 * hard, t + 0.006); out.gain.exponentialRampToValueAtTime(0.0008, t + len); out.connect(c.destination);
+    const noise = c.createBufferSource(), low = c.createBiquadFilter(), tone = c.createOscillator(); noise.buffer = buf; low.type = 'lowpass'; low.frequency.setValueAtTime(900, t); low.frequency.exponentialRampToValueAtTime(140, t + len);
+    noise.connect(low).connect(out); noise.start(t); const hz = 130 + rnd() * 50; tone.frequency.setValueAtTime(hz, t); tone.frequency.exponentialRampToValueAtTime(hz * 0.45, t + len); tone.connect(out); tone.start(t); tone.stop(t + len);
+  }
+  return c.startRendering();
+}
+async function addSound(muxer, steps, seconds, config) {
+  const sound = (await soundtrack(steps, seconds)).getChannelData(0), enc = new AudioEncoder({ output: (chunk, m) => muxer.addAudioChunk(chunk, m), error() {} }); enc.configure(config);
+  for (let i = 0; i < sound.length; i += 4800) { const data = sound.slice(i, i + 4800), a = new AudioData({ format: 'f32-planar', sampleRate: 48000, numberOfChannels: 1, numberOfFrames: data.length, timestamp: Math.round(i / 0.048), data }); enc.encode(a); a.close(); }
+  await enc.flush(); enc.close();
 }
 
-const breathe = () => new Promise((r) => setTimeout(r, 0));
+// The last second says where it came from.
+export function endCard(pen, width, height) {
+  const k = width / 1080, line = (font, y, t) => { pen.font = font; pen.fillText(t, width / 2, height / 2 + y * k); };
+  pen.fillStyle = '#f3e7d3'; pen.fillRect(0, 0, width, height); pen.fillStyle = '#2b2422'; pen.textAlign = 'center';
+  line(`900 extra-condensed ${190 * k}px Archivo, sans-serif`, 10, 'Draw yours.'); line(`600 ${38 * k}px Archivo, sans-serif`, 90, 'fournarin.github.io/claymation');
+}
 
-export async function film(scene, { onProgress = () => {}, ...opts }) {
-  const s = await studio(scene, opts), { canvas, stage } = s, { width, height } = opts;
-  const poses = Math.round(stage.meta.seconds * stage.meta.fps), hold = FPS / stage.meta.fps;
-  try {
-    const config = { codec: 'avc1.640028', width, height, bitrate: 9e6, framerate: FPS };
+// Short loops are shot more than once, so that nobody is handed a three second film.
+async function film(shown, stage, onProgress) {
+  const canvas = document.createElement('canvas'), pen = canvas.getContext('2d'), { width, height } = shown; canvas.width = width; canvas.height = height;
+  const LAPS = Math.max(1, Math.round(8 / stage.meta.seconds));
+  const poses = Math.round(stage.meta.seconds * stage.meta.fps), hold = FPS / stage.meta.fps, card = 14, total = LAPS * poses + card, seconds = total / stage.meta.fps, steps = [], up = [];
+  const world = (o) => { let y = 0; for (; o; o = o.parent) y += o.position.y * (o.parent?.scale.y ?? 1); return y; };
+  const shootAt = (i) => {
+    if (i >= LAPS * poses) return endCard(pen, width, height);
+    stage.shoot((i % poses) / stage.meta.fps); pen.drawImage(shown, 0, 0);
+    (stage.live.cast ?? []).forEach((c, k) => { const y = c.d.group.visible ? world(c.d.group) : 0, was = up[k] ?? [y, y]; if (y < was[1] - 0.06 && y <= was[0] + 0.03) { steps.push([i / stage.meta.fps, Math.min(1, 0.45 + (was[1] - y))]); up[k] = [y, y]; } else up[k] = [Math.min(was[0], y), Math.max(was[1], y)]; });
+  };
+  await document.fonts?.load('900 100px Archivo').catch(() => {});
+    const config = { codec: 'avc1.640028', width, height, bitrate: 3.6e6, framerate: FPS };
     const able = typeof VideoEncoder === 'function' && (await VideoEncoder.isConfigSupported(config).catch(() => null))?.supported;
     if (able) {
       const { Muxer, ArrayBufferTarget } = await import('./vendor/mp4-muxer.js');
-      const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'avc', width, height, frameRate: FPS }, fastStart: 'in-memory' });
+      const voice = { codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 1, bitrate: 96000 }, heard = typeof AudioEncoder === 'function' && (await AudioEncoder.isConfigSupported(voice).catch(() => null))?.supported;
+      const muxer = new Muxer({ ...(heard && { audio: { codec: 'aac', numberOfChannels: 1, sampleRate: 48000 } }), target: new ArrayBufferTarget(), video: { codec: 'avc', width, height, frameRate: FPS }, fastStart: 'in-memory' });
       let failed = null;
       const enc = new VideoEncoder({ output: (chunk, m) => muxer.addVideoChunk(chunk, m), error: (e) => { failed = e; } });
       enc.configure(config);
       try {
-      for (let lap = 0, n = 0; lap < LAPS; lap++) for (let f = 0; f < poses; f++) {
+      for (let i = 0, n = 0; i < total; i++) {
         if (failed) throw failed;
-        stage.shoot(f / stage.meta.fps);
+        shootAt(i);
         for (let h = 0; h < hold; h++, n++) {
           const frame = new VideoFrame(canvas, { timestamp: Math.round((n * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
           enc.encode(frame, { keyFrame: n % 48 === 0 }); frame.close();
         }
-        onProgress((lap * poses + f + 1) / (LAPS * poses));
+        onProgress((i + 1) / total);
         await breathe();
         while (enc.encodeQueueSize > 8) await new Promise((r) => setTimeout(r, 10));
       }
       await enc.flush(); if (failed) throw failed;
       } finally { if (enc.state !== 'closed') enc.close(); }
+      if (heard) await addSound(muxer, steps, seconds, voice);
       muxer.finalize();
       return { blob: new Blob([muxer.target.buffer], { type: 'video/mp4' }), ext: 'mp4' };
     }
@@ -58,15 +95,14 @@ export async function film(scene, { onProgress = () => {}, ...opts }) {
     const rec = new MediaRecorder(canvas.captureStream(FPS), { mimeType: type, videoBitsPerSecond: 9e6 }), parts = [];
     rec.ondataavailable = (e) => parts.push(e.data);
     const ended = new Promise((r) => { rec.onstop = r; });
-    stage.shoot(0); rec.start();
-    const t0 = performance.now(), total = LAPS * poses;
+    shootAt(0); rec.start();
+    const t0 = performance.now();
     try {
     for (let i = 0; i < total; i++) {
-      stage.shoot((i % poses) / stage.meta.fps); onProgress((i + 1) / total);
+      shootAt(i); onProgress((i + 1) / total);
       await new Promise((r) => setTimeout(r, Math.max(0, t0 + (i + 1) * 1000 / stage.meta.fps - performance.now())));
     }
     } finally { rec.stop(); }
     await ended;
     return { blob: new Blob(parts, { type: type.split(';')[0] }), ext: type.includes('mp4') ? 'mp4' : 'webm' };
-  } finally { s.done(); }
 }

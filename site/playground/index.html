@@ -7,9 +7,10 @@
   <meta name="description" content="Edit a stop-motion clay scene in three.js and watch it re-sculpt in your browser. Remix the demos and share your scene as a link.">
   <link rel="modulepreload" href="vendor/codemirror.js">
   <style>
-    :root { --bg: #f3e6d4; --ink: #33291f; --soft: #6b5a49; --cream: #fffaf2; --lip: #dcc6a6; --red: #e5533d; --red-lip: #b83a28;
+    @font-face { font-family: Archivo; src: url(../draw/fonts/archivo.woff2) format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+    :root { --bg: #f3e7d3; --ink: #2b2422; --soft: #6d5f57; --cream: #fffaf0; --lip: #d9c7a9; --red: #db3f28;
             --line: #e6d4bb; --err: #b8321f; --ok: #4f7a3a;
-            --round: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
+            --round: Archivo, system-ui, sans-serif;
             --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
             --split: 50%; }
     * { box-sizing: border-box; }
@@ -21,17 +22,14 @@
 
     /* Top bar */
     header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; flex-wrap: wrap; }
-    .brand { font-weight: 900; font-size: 20px; letter-spacing: -.02em; text-decoration: none; margin-right: 4px; white-space: nowrap; }
+    .brand { font-weight: 900; font-stretch: 75%; font-size: 25px; text-decoration: none; margin-right: 4px; white-space: nowrap; }
     .brand span { color: var(--soft); font-weight: 700; }
     .spacer { flex: 1; }
-    .btn { border: 0; border-radius: 999px; padding: 8px 15px; font-weight: 800; cursor: pointer; background: var(--cream); white-space: nowrap;
-           box-shadow: inset 0 2px 0 #fff, 0 3px 0 var(--lip), 0 6px 12px #0001; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
-    .btn:active { transform: translateY(2px); box-shadow: inset 0 2px 0 #fff, 0 1px 0 var(--lip); }
-    .btn.primary { background: var(--red); color: #fff; box-shadow: inset 0 2px 0 #fff4, 0 3px 0 var(--red-lip), 0 6px 12px #0002; }
-    .btn.primary:active { box-shadow: inset 0 2px 0 #fff4, 0 1px 0 var(--red-lip); }
+    .btn { border: 0; border-radius: 10px; padding: 0 14px; min-height: 44px; font-weight: 700; cursor: pointer; background: none; white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+    .btn:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .25em; }
+    .btn.primary { background: var(--ink); color: var(--cream); font-weight: 800; }
     .btn kbd { font: 600 11px var(--mono); opacity: .75; }
-    select { border: 0; border-radius: 999px; padding: 8px 30px 8px 14px; font-weight: 700; background: var(--cream); cursor: pointer; appearance: none;
-             box-shadow: inset 0 2px 0 #fff, 0 3px 0 var(--lip);
+    select { border: 0; border-radius: 10px; min-height: 44px; padding: 8px 30px 8px 14px; font-weight: 700; background: var(--cream); cursor: pointer; appearance: none;
              background-image: linear-gradient(45deg, transparent 50%, var(--soft) 50%), linear-gradient(135deg, var(--soft) 50%, transparent 50%);
              background-position: right 15px top 55%, right 10px top 55%; background-size: 5px 5px; background-repeat: no-repeat; }
     label.toggle { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--soft); cursor: pointer; white-space: nowrap; }
@@ -39,8 +37,7 @@
 
     /* Work area: editor | splitter | preview */
     main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(280px, var(--split)) 10px minmax(280px, 1fr); padding: 0 14px 14px; }
-    .pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--cream); border-radius: 20px; overflow: hidden;
-            box-shadow: inset 0 2px 0 #fff, 0 5px 0 var(--lip), 0 10px 22px #0001; }
+    .pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--cream); border-radius: 10px; overflow: hidden; }
     #splitter { cursor: col-resize; display: grid; place-items: center; touch-action: none; }
     #splitter::after { content: ""; width: 4px; height: 44px; border-radius: 4px; background: var(--lip); transition: background .15s; }
     #splitter:hover::after, #splitter.drag::after { background: var(--soft); }
@@ -63,7 +60,7 @@
     #stagebox { position: relative; flex: 1; min-height: 0; background: #ead2bd; }
     #stagebox iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
     #veil { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; transition: opacity .35s; }
-    #veil span { background: #fff8f0e6; padding: 10px 18px; border-radius: 999px; font-weight: 800; color: var(--soft); box-shadow: 0 3px 0 #0001; }
+    #veil span { background: #fff8f0e6; padding: 10px 18px; border-radius: 10px; font-weight: 700; color: var(--soft); }
     #veil.gone { opacity: 0; }
     #controls { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--line); flex-wrap: wrap; }
     #controls .icon { width: 36px; height: 36px; padding: 0; justify-content: center; font-size: 13px; }
@@ -105,7 +102,8 @@
     <a class="brand" href="../">claymation <span>playground</span></a>
     <select id="example" aria-label="Start from a scene">
       <option value="" hidden>Your scene</option>
-      <option value="starter">Starter: bird and mushroom</option>
+      <option value="ball">A hopping ball</option>
+      <option value="starter">Bird and mushroom</option>
       <option value="lily-pond">Lily pond</option>
       <option value="breakfast">Breakfast</option>
       <option value="balloon-hill">Balloon island</option>
@@ -118,6 +116,7 @@
     <button class="btn primary" id="run" type="button">Run <kbd class="wide" id="run-key">Ctrl ↵</kbd></button>
     <button class="btn" id="share" type="button">Share link</button>
     <button class="btn" id="download" type="button" title="Save the scene as a .js file">Download</button>
+    <a class="btn wide" href="../showcase/">Films</a>
     <a class="btn wide" href="https://github.com/fournarin/claymation#readme" target="_blank" rel="noopener">How scenes work</a>
   </header>
 

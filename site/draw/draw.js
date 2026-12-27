@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mountStage } from '../stage/stage.js';
 import * as kit from '../lib/index.js';
-import { COLORS, SET, view, perform, fall, drawing } from '../scenes/doodle.js';
+import { COLORS, SET, view, perform, fall, drawing, starring } from '../scenes/doodle.js';
 import { encode, decode, simplify, sceneCode } from './recipe.js';
 import { SKETCHES } from './sketches.js';
 import { thup, plop, squeak, setSound } from './sound.js';
@@ -18,7 +18,7 @@ const MOST = 5, MOST_OPS = 30;
 
 // ---- the set: paper, a lamp and a row of clay to dip a finger in
 let tall = 3.3;                                     // how much of the table is in view; grows when it fills up
-let live = null, color = 'tomato', chosen = false;
+let live = null, color = 'tomato', chosen = false, picked = false;
 const beings = [], moves = [];
 const set = {
   meta: { seconds: 0, loop: false, still: 0, ...SET },
@@ -33,7 +33,7 @@ const set = {
     return live;
   },
 };
-const stage = await mountStage({ scene: set, canvas }).catch((e) => {
+const stage = await mountStage({ scene: set, canvas, maxPixels: 3.6e6 }).catch((e) => {
   window.noClay(/webgl/i.test(e.message) ? 'This browser has WebGL turned off. The films below still play.' : 'Something went wrong. Reload to try again.');
   throw e;
 });
@@ -66,53 +66,101 @@ function grain(name) {
   for (let i = 0; i < im.data.length; i += 4) { im.data[i] = n >> 16; im.data[i + 1] = (n >> 8) & 255; im.data[i + 2] = n & 255; im.data[i + 3] = Math.random() < 0.16 ? 90 : 215 + Math.random() * 40; }
   g.putImageData(im, 0, 0); return (grains[name] = pen.createPattern(c, 'repeat'));
 }
-function crayonLine(points, name, upTo = points.length) {
-  pen.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight); if (points.length < 2) return;
-  pen.strokeStyle = grain(name); pen.lineWidth = unit() * 0.075; pen.lineCap = pen.lineJoin = 'round'; pen.beginPath();
+// Lines wait here, { points, color, upTo, fill }, until the clay has taken their place.
+const inked = new Set();
+function paint() { pen.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight); for (const l of inked) crayonLine(l); }
+function crayonLine({ points, color: name, upTo = points.length, fill = 0 }) {
+  if (points.length < 2) return;
+  pen.strokeStyle = pen.fillStyle = grain(name); pen.lineWidth = unit() * 0.075; pen.lineCap = pen.lineJoin = 'round'; pen.beginPath();
   points.slice(0, upTo).forEach(([x, y], i, a) => { const [sx, sy] = toScreen(x, y); if (!i) return pen.moveTo(sx, sy); const [nx, ny] = i < a.length - 1 ? toScreen(...a[i + 1]) : [sx, sy]; pen.quadraticCurveTo(sx, sy, (sx + nx) / 2, (sy + ny) / 2); });
+  if (fill) { pen.globalAlpha = fill; pen.fill(); pen.globalAlpha = 1; }
   pen.stroke();
 }
-const wipe = () => { $('#sketch')?.remove(); pen.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight); };
+const wipe = (lines = []) => { if (!lines.length) $('#sketch')?.remove(); for (const l of lines) inked.delete(l); paint(); };
 
 // ---- creatures
 const local = (b, [x, y]) => [x - b.d.origin[0] - b.life.at[0], y - b.life.at[1] + b.d.foot];
 function* until(b) { while (b.life.busy) yield; }
-function* arrive(b, from) {
-  b.life.at[1] = from; b.life.play('born'); yield; wipe(); yield* until(b);
+function* arrive(b, from, lines) {
+  b.d.group.visible = true; b.life.at[1] = from; b.life.play('born'); yield; wipe(lines); yield* until(b);
   if (from > 0.02) { b.life.freeze({ squash: 1.08, sway: 0.6, look: [0, -0.6], mouth: 'oh' }); for (const y of fall(from)) { b.life.at[1] = y; yield; } b.life.hold = null; }
   thup(0.8); b.life.play('drop'); yield* until(b); if (beings.length > 1) b.life.play('look', { mirror: b.d.origin[0] > 0 }); else b.life.play('wave');
 }
-function* settle(b, piece, from) {               // new clay stuck on: it swells, and new legs push the body up
-  for (const k of [0.15, 0.7, 1.35, 0.92, 1]) { if (piece) piece.pop = k; b.life.at[1] = from * max(0, 1 - k); yield; if (k === 0.15) wipe(); }
+function* settle(b, piece, from, lines) {               // new clay stuck on: it swells, and new legs push the body up
+  for (const k of [0.15, 0.7, 1.35, 0.92, 1]) { if (piece) piece.pop = k; b.life.at[1] = from * max(0, 1 - k); yield; if (k === 0.15) wipe(lines); }
   b.life.at[1] = 0; b.life.hold = null; b.life.play('giggle'); yield* until(b);
 }
-function birth(ops, { seed = 1 + Math.floor(Math.random() * 250), quick = false } = {}) {
-  if (beings.length >= MOST) leave(beings[0]);
+function birth(ops, { seed = 1 + Math.floor(Math.random() * 250), quick = false, lines } = {}) {
+  if (beings.length >= MOST) { moves.push(goHome(beings.find((q) => q.guest) ?? beings[0])); note('Five fit on the table.'); }
   const d = kit.doodle([], { seed }), b = { d, seed, ops: [], life: kit.alive(d, { seed, calm: calm.matches }) };
   for (const o of ops) { perform(d, o); b.ops.push(o); }
   const low = max(0, min(...ops[0].stroke.map((p) => p[1])) + d.foot);
   stage.scene.add(d.group); beings.push(b);
-  if (quick || calm.matches) { b.life.at[1] = 0; wipe(); d.pose(); } else b.script = arrive(b, low);
+  if (quick || calm.matches) { b.life.at[1] = 0; wipe(lines); d.pose(); } else { d.group.visible = false; b.script = arrive(b, low, lines); }   // not before its first pose
   return b;
+}
+// No room for a sixth: the one that has been here longest hops off the table.
+function* goHome(b) {
+  beings.splice(beings.indexOf(b), 1); b.gone = true; b.script = null; const way = b.d.origin[0] < 0 ? -1 : 1, end = half() + b.d.width;
+  for (let i = 1; Math.abs(b.d.origin[0]) < end && i < 60; i++) { b.d.origin[0] += way * 0.24; b.life.freeze({ look: [way, 0], bend: way * 0.12 }); b.life.at[1] = 0.14 * Math.abs(Math.sin(i * 0.9)); b.life.step(); yield; }
+  b.d.dispose();
 }
 function leave(b) { b.gone = true; b.d.dispose(); beings.splice(beings.indexOf(b), 1); }
 
-// Whose is this line? A creature's, if it was drawn on it or runs from it; a big new shape is somebody new, even if it
-// was drawn right across a creature. A line that almost reaches one is joined up to it. Returns [creature, points].
+// Whose is this line? A creature's, if it is no bigger than the creature and one of its ends is in the clay or almost
+// touches it (then it is joined up). Anything else is somebody new, even drawn right across a creature. The cat that
+// was here first is a guest: nothing gets stuck to it unless you have touched it. Returns [creature, points].
 const solidAt = (b, p) => { const [x, y] = local(b, p); return b.d.pieces.some((q) => (q.surface ? q.surface(x, y) > 0 : q.path?.some((c) => hypot(c[0] - x, c[1] - y) < q.r * 1.6))) || b.d.pulls.some((q) => q.path.some((c) => hypot(c[0] - x, c[1] - y) < q.r)); };
 const spanOf = (points) => { const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]); return [min(...xs), min(...ys), max(...xs), max(...ys)]; };
+const sizeOf = (points) => { const [x0, y0, x1, y1] = spanOf(points); return max(x1 - x0, y1 - y0); };
 function ownerOf(points) {
-  let best = null, most = 0; const [x0, y0, x1, y1] = spanOf(points), size = max(x1 - x0, y1 - y0), shape = kit.isClosed(points);
+  let best = null, most = 0;
   for (const b of beings) {
-    const on = points.filter((p) => solidAt(b, p)).length / points.length, big = size > 0.5 * max(b.d.width, b.d.height); if (shape && big && on < 0.9) continue;
-    let joined = points, touch = on > 0;
-    if (!touch) for (const end of [0, points.length - 1]) for (const reach of [0.06, 0.12, 0.19]) for (let k = 0; k < 12 && !touch; k++) {
+    if (b.guest || sizeOf(points) > 0.75 * max(b.d.width, b.d.height)) continue;
+    const on = points.filter((p) => solidAt(b, p)).length / points.length, ends = [0, points.length - 1];
+    let joined = points, touch = on > 0.6 || ends.some((i) => solidAt(b, points[i]));
+    if (!touch && !on) for (const end of ends) for (const reach of [0.06, 0.12, 0.19]) for (let k = 0; k < 12 && !touch; k++) {
       const p = [points[end][0] + reach * Math.cos(k * 0.5236), points[end][1] + reach * Math.sin(k * 0.5236)];
       if (solidAt(b, p)) { touch = true; joined = end ? [...points, p] : [p, ...points]; }
     }
     if (touch && on + 0.01 > most) { most = on + 0.01; best = [b, joined]; }
   }
   return best;
+}
+
+// A drawing is often several lines: a head, then a body, then arms. They stay crayon until the hand has rested for a
+// moment, filling in meanwhile, and lines that meet become one creature.
+const REST = 620, sheet = []; let resting = 0, filling = 0;
+const toLine = ([x, y], line) => line.reduce((d, [bx, by], i) => { if (!i) return d; const [ax, ay] = line[i - 1], ex = bx - ax, ey = by - ay, t = min(1, max(0, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1))); return min(d, hypot(x - ax - ex * t, y - ay - ey * t)); }, Infinity);
+const cross = (p, q, a, b) => { const side = (u, v, w) => (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0]); return side(p, q, a) * side(p, q, b) < 0 && side(a, b, p) * side(a, b, q) < 0; };
+const near = (a, b) => a.points.some((p) => toLine(p, b.points) < 0.15) || b.points.some((p) => toLine(p, a.points) < 0.15) || holds(a, b) || holds(b, a)
+  || a.points.some((q, i) => i && b.points.some((v, k) => k && cross(a.points[i - 1], q, b.points[k - 1], v)));
+const holds = (a, b) => { if (!a.closed) return false; const [x0, y0, x1, y1] = spanOf(a.points), [u0, v0, u1, v1] = spanOf(b.points); return u0 > x0 && u1 < x1 && v0 > y0 && v1 < y1; };
+function rest() {
+  clearTimeout(resting); clearInterval(filling); if (!sheet.length) return;
+  const from = performance.now(); if (!calm.matches) filling = setInterval(() => { const k = min(1, (performance.now() - from) / REST); for (const l of sheet) if (l.closed) l.fill = k * 0.85; paint(); }, 83);
+  resting = setTimeout(rise, REST);
+}
+const busyDrawing = () => { clearTimeout(resting); clearInterval(filling); };
+function rise() {
+  busyDrawing(); const left = sheet.splice(0), groups = [];
+  while (left.length) { const g = [left.shift()]; for (let i = 0; i < g.length; i++) for (let k = left.length - 1; k >= 0; k--) if (near(g[i], left[k])) g.push(...left.splice(k, 1)); groups.push(g); }
+  for (const g of groups) raise(g);
+}
+// The body, which gets the face: the middle of a flower, else the highest of the big closed shapes, else the longest line.
+function raise(all) {
+  let lines = all; const closed = lines.filter((l) => l.closed), biggest = max(0, ...closed.map((l) => sizeOf(l.points))), heads = closed.filter((l) => sizeOf(l.points) > biggest * 0.45 && !closed.some((o) => o !== l && holds(o, l)));
+  const top = (l) => spanOf(l.points)[3], middle = heads.find((l) => closed.filter((o) => o !== l && near(o, l)).length > 3), body = middle ?? (heads.length ? heads.reduce((a, l) => (top(l) > top(a) ? l : a)) : lines.reduce((a, l) => (sizeOf(l.points) > sizeOf(a.points) ? l : a)));
+  // Marks inside the body: two dots side by side are its eyes and a line under them its mouth, and it gets real ones
+  // instead. Any other mark in the body's own colour would not show, so it is pressed on in black, or bone on black.
+  const inner = lines.filter((l) => l !== body && holds(body, l)), dots = inner.filter((l) => l.closed && sizeOf(l.points) < 0.32 * sizeOf(body.points)), mid = (l) => (spanOf(l.points)[1] + spanOf(l.points)[3]) / 2;
+  const face = dots.length === 2 && Math.abs(mid(dots[0]) - mid(dots[1])) < 0.15 * sizeOf(body.points) ? [...dots, ...inner.filter((l) => !l.closed && mid(l) < mid(dots[0]))] : [];
+  for (const l of inner) if (l.color === body.color) l.color = body.color === 'liquorice' ? 'bone' : 'liquorice';
+  lines = lines.filter((l) => !face.includes(l));
+  const [x0, y0, x1] = spanOf(body.points), o = [(x0 + x1) / 2, y0], order = [body, ...lines.filter((l) => l !== body).sort((a, b) => lines.indexOf(a) - lines.indexOf(b))];
+  const made = birth(order.map((l) => ({ stroke: l === body ? l.points : l.points.map(([x, y]) => [x - o[0], y - o[1]]), color: l.color })), { lines: all });
+  makeRoom(made, extent(made)); picked = false; history.push({ b: made, made: true }); for (let i = 1; i < order.length; i++) history.push({ b: made }); plop(); store();
+  if (!chosen) { const names = Object.keys(COLORS); choose(names[(names.indexOf(color) + 1 + Math.floor(Math.random() * 5)) % 6], true); }
 }
 
 // Nobody stands inside anybody else: whoever is in the way of a new shape hops along, and the camera steps back if the
@@ -131,24 +179,34 @@ function makeRoom(who, [x0, x1]) {
 }
 const half = () => { const box = canvas.getBoundingClientRect(); return -onSheet({ clientX: box.left, clientY: box.top + box.height / 2 })[0]; };
 function* dolly(to) { const from = tall, n = calm.matches ? 1 : 6; for (let i = 1; i <= n; i++) { tall = from + (to - from) * (1 - (1 - i / n) ** 2); view(kit, stage.camera, canvas.clientWidth / canvas.clientHeight, tall); yield; } }
-function stepBack(need) { const to = min(7, max(3.3, tall * need / half())); if (to > tall + 0.05 || (to === 3.3 && tall > 3.3)) moves.push(dolly(to)); }
+const headroom = () => max(0, ...beings.map((b) => b.d.height)) / 0.68;                      // the tallest one's head stays under the page's header
+function stepBack(need) { const to = min(9, max(3.3, headroom(), tall * need / half())); if (Math.abs(to - tall) > 0.12) moves.push(dolly(to)); }
+
+// A second leg ends where the first one does, so that nobody is left standing on one.
+const level = (path, d, foot = d.foot) => {
+  const low = path.at(-1)[1], top = path[0][1], legs = d.pulls.some((q) => q.path.at(-1)[1] < d.body.bounds[1]) || d.pieces.some((q) => q !== d.body && q.path && q.bounds[1] < d.body.bounds[1]);
+  if (!legs || low > d.body.bounds[1] || top - low < 0.05 || Math.abs(low - foot) > 0.6 * (top - foot)) return path;
+  const k = (top - foot - 0.07) / (top - low); return path.map(([x, y]) => [x, top - (top - y) * k]);
+};
 
 let history = [];                                   // for Undo: { b, made } newest last
 const fit = () => stepBack(max(...beings.map((b) => max(...extent(b).map(Math.abs)))) + 0.15);
 function did(b, op) { b.ops.push(op); history.push({ b }); fit(); store(); }
-function drawn(raw) {
-  const own = ownerOf(simplify(raw)), b = own?.[0], points = own?.[1] ?? simplify(raw);
+function drawn(raw, name = color, on = null) {
+  const line = simplify(raw), own = sheet.length ? null : on ? [on, line] : ownerOf(line), b = own?.[0]; if (b && !picked) name = b.ops[0].color;
   if (b && b.ops.length < MOST_OPS) {
-    const op = { stroke: simplify(points.map((p) => local(b, p))), color }, foot = b.d.foot, piece = perform(b.d, op);
-    piece.pop = 0.05; did(b, op); b.life.freeze({ look: [0, -0.4], sway: 0 }); b.script = settle(b, piece, b.d.foot - foot); plop(); return;
+    const op = { stroke: simplify(own[1].map((p) => local(b, p))), color: name }, ink = { points: line, color: name }, foot = b.d.foot, piece = perform(b.d, op); inked.add(ink); paint();
+    piece.pop = 0.05; did(b, op); b.life.freeze({ look: [0, -0.4], sway: 0 }); b.script = settle(b, piece, b.d.foot - foot, [ink]); plop(); return;
   }
-  const made = birth([{ stroke: points, color }]); makeRoom(made, extent(made)); history.push({ b: made, made: true }); plop(); store();
-  if (!chosen) { const names = Object.keys(COLORS); choose(names[(names.indexOf(color) + 1 + Math.floor(Math.random() * 5)) % 6], true); }
+  const l = { points: line, color: name, closed: kit.isClosed(line) }; sheet.push(l); inked.add(l); paint();
+  if (sheet.length >= 24) rise(); else rest();
 }
 function undo() {
+  if (sheet.length) { busyDrawing(); wipe([sheet.pop()]); plop(); rest(); store(); return; }
+  if (history.at(-1)?.cleared) { const { who, guest } = history.pop().cleared; history = who.map(({ seed, ops }, i) => { const b = birth(ops, { seed, quick: true }); b.guest = guest[i]; return { b, made: true }; }).filter(({ b }) => !b.guest); plop(); fit(); store(); refresh(); return; }
   const last = history.pop(); if (!last || !beings.includes(last.b)) return last && undo();
   plop(); if (last.made) leave(last.b); else { last.b.d.undo(); last.b.ops.pop(); last.b.script = settle(last.b, null, 0); }
-  store(); refresh();
+  if (beings.length) fit(); store(); refresh();
 }
 
 // ---- the hand
@@ -166,15 +224,26 @@ function atRest({ face, piece, point, object }) {
   THREE.Triangle.getBarycoord(at, ...P, w); const mix = (arr) => [0, 1, 2].map((k) => arr[face.a * 3 + k] * w.x + arr[face.b * 3 + k] * w.y + arr[face.c * 3 + k] * w.z);
   const n = mix(piece.baseN), l = hypot(...n) || 1; return { p: mix(piece.base).map((v) => +v.toFixed(3)), n: n.map((v) => +(v / l).toFixed(3)) };
 }
+// A thumb on an old print presses over it: prints do not add up to a hole.
+function smooth(b, { r, path: [{ p }] }) {
+  for (const op of b.ops.filter((o) => o.mark && hypot(...o.mark.path[0].p.map((v, k) => v - p[k])) < r * 1.7)) {
+    const same = (m) => m?.path === op.mark.path, at = b.d.marks.findIndex(same); if (at < 0) continue;
+    b.d.marks.splice(at, 1); b.d.done.splice(b.d.done.findIndex((o) => same(o.mark)), 1); b.ops.splice(b.ops.indexOf(op), 1); history.splice(history.findLastIndex((q) => q.b === b && !q.made), 1);
+  }
+}
 function poke(e, h) {
   const { b } = h, size = max(b.d.width, b.d.height), r = min(0.17, 0.07 + size * 0.07);
-  const mark = { r, depth: r * 0.32, path: [atRest(h)] }; b.script = null; b.life.at[1] = 0;
+  const mark = { r, depth: r * 0.32, path: [atRest(h)], most: min(r * 0.55, size * 0.09) }; b.script = null; b.life.at[1] = 0; smooth(b, mark);
   const [dx, dy] = [h.point.x - b.d.group.position.x, h.point.y / (b.d.height || 1)];
   b.life.freeze({ squash: 0.965, bend: -Math.sign(dx || 1) * 0.05 * min(1, dy + 0.3), shut: dy > 0.5 ? 0.5 : 0.2, mouth: 'oh', sway: 0 });
-  b.d.mark(mark); hand = { kind: 'press', b, mark, id: e.pointerId, age: 0, foot: b.d.foot }; thup(); navigator.vibrate?.(9); b.life.step(); refresh();
+  b.d.mark(mark); hand = { kind: 'press', b, mark, id: e.pointerId, age: 0, foot: b.d.foot, points: picked && color !== b.ops[0].color ? [onSheet(e)] : null }; thup(); navigator.vibrate?.(9); b.life.step(); refresh();
 }
 function press(e, moves) {
-  const { b, mark } = hand; let out = null;
+  const { b, mark, points } = hand; let out = null;
+  if (points) {                                                                    // another colour was picked up: a line is a stripe to stick on, not a dent
+    for (const m of moves) points.push(onSheet(m)); if (sizeOf(points) < 0.07) return;
+    b.d.undo(); b.life.freeze({ sway: 0, squash: 1 }); hand = { kind: 'draw', id: hand.id, points, color, on: b }; inked.add(hand); return paint();
+  }
   for (const m of moves) {
     const h = touched(m); if (!h?.piece || h.b !== b) { out = m; break; }
     const spot = atRest(h), last = mark.path.at(-1).p; if (hypot(...spot.p.map((v, k) => v - last[k])) > mark.r * 0.4 && mark.path.length < 60) { mark.path.push(spot); hand.dirty = true; }
@@ -191,25 +260,52 @@ function pull(moves) {
     if (hypot(p[0] - l[0], p[1] - l[1]) > 0.045 && (hand.length ?? 0) < most) { hand.length = (hand.length ?? 0) + hypot(p[0] - l[0], p[1] - l[1]); path.push(p); hand.dirty = true; } }
   const [x] = path.at(-1); b.life.hold = { squash: 1 + min(0.1, (hand.length ?? 0) * 0.05), bend: Math.sign(x) * min(0.14, (hand.length ?? 0) * 0.09), look: [Math.sign(x) * 0.9, 0.2], mouth: 'oh', shut: 0, sway: 0 };
 }
+// Clay fills out again when the finger has gone, and keeps a little of the dent.
+function* ease(b, mark, to) { for (let i = 0; i < 9 && !b.gone; i++) { mark.depth += (to - mark.depth) * 0.36; if (i === 8) mark.depth = to; b.d.remark(); yield; } }
 // Once per pose while a hand is on the clay: work the clay itself, which costs too much to do for every move.
 const work = () => {
   if (!hand || hand.kind === 'draw') return;
   const { b, mark } = hand;
-  if (hand.kind === 'press') { hand.age++; const d = mark.r * min(0.62, 0.32 + hand.age * 0.045); if (d !== mark.depth || hand.dirty) { mark.depth = d; b.d.remark(); } }
+  if (hand.kind === 'press') { 
+    hand.age++; const d = min(mark.most, mark.r * (0.32 + hand.age * 0.03)); if (d !== mark.depth || hand.dirty) { mark.depth = d; b.d.remark(); }
+    const k = min(1, hand.age / 18); Object.assign(b.life.hold, { squash: 0.965 - 0.2 * k, sway: k * 0.5 * (hand.age % 2 ? 1 : -1), shut: max(b.life.hold.shut, k * 0.8) });   // held down it sinks, and strains
+    if (k > 0.5) b.life.hold.bend = (hand.age % 2 ? 0.03 : -0.03) * k;
+  }
   else if (hand.dirty) b.d.pull(simplify(hand.path, 0.012));
   hand.dirty = false;
 };
-const step = live.update; live.update = (...a) => { work(); look(); step(...a); };
+const step = live.update; live.update = (...a) => { work(); look(); company(); step(...a); };
+
+// Left alone together they do things to each other: one starts, and the other answers a beat later.
+let quiet = 40, turn = 0;
+const DUETS = [
+  function* copycat(a, b, toB) { const act = a.d.pulls.length ? 'wave' : 'hop'; yield* glance(a, b, toB); for (let i = 0; i < 2; i++) { a.life.play(act, { mirror: toB < 0 }); yield* beats(7); b.life.play(act, { mirror: toB > 0 }); yield* beats(9); } },
+  function* push(a, b, toB) { a.life.play('shove', { mirror: toB < 0 }); yield* beats(3); b.life.play('topple', { mirror: toB < 0 }); yield* beats(24); b.life.play('huff'); yield* beats(3); a.life.play('giggle'); yield* beats(8); },
+  function* sneeze(a, b, toB) { a.life.play('sneeze', { mirror: toB < 0 }); yield* beats(8); b.life.play('spring'); yield* beats(12); b.life.play('look', { mirror: toB > 0 }); yield* beats(10); },
+  function* together(a, b, toB) { yield* glance(a, b, toB); a.life.play('dance'); b.life.play('dance', { mirror: true }); yield* beats(14); a.life.play('hop'); b.life.play('hop'); yield* beats(12); },
+];
+function* beats(n) { for (let i = 0; i < n; i++) yield; }
+function* glance(a, b, toB) { a.life.freeze({ look: [toB, 0.1], bend: 0.05 * toB }); b.life.freeze({ look: [-toB, 0.1], bend: -0.05 * toB }); yield* beats(6); a.life.hold = b.life.hold = null; }
+let duet = null, pair = [];
+function company() {
+  const free = beings.filter((b) => !b.script && b.d.group.visible);
+  if (duet && (hand || sheet.length || pair.some((b) => b.gone || b.script))) { duet = null; quiet = 30; for (const b of pair) if (!b.script && hand?.b !== b && hand?.kind !== 'draw') b.life.hold = null; }
+  if (duet) { if (duet.next().done) { duet = null; quiet = 50 + Math.random() * 40; } return; }
+  if (calm.matches || hand || sheet.length || free.length < 2 || --quiet > 0) return;
+  const row = free.sort((p, q) => p.d.origin[0] - q.d.origin[0]), i = Math.floor(Math.random() * (row.length - 1)); pair = Math.random() < 0.5 ? [row[i], row[i + 1]] : [row[i + 1], row[i]];
+  duet = DUETS[turn++ % DUETS.length](...pair, Math.sign(pair[1].d.origin[0] - pair[0].d.origin[0]) || 1);
+}
 
 const eventsOf = (e) => { const list = e.getCoalescedEvents?.() ?? []; return list.length ? list : [e]; };
 canvas.addEventListener('pointerdown', (e) => {
   if (e.button || hand) return;
   canvas.setPointerCapture(e.pointerId); pointer = e; seenPointer = performance.now(); begin();
-  const h = touched(e);
+  const h = sheet.length ? null : touched(e);                                   // a drawing that is not finished goes on, whoever is behind it
+  busyDrawing(); if (h) h.b.guest = false;
   if (h && !h.piece) { h.b.life.play('huff'); squeak(); return; }                 // an eye
   if (h && h.b.ops.length < MOST_OPS) return poke(e, h);
   for (const b of beings) if (!b.script) b.life.freeze({ sway: 0, squash: 1 });
-  hand = { kind: 'draw', id: e.pointerId, points: [onSheet(e)] };
+  hand = { kind: 'draw', id: e.pointerId, points: [onSheet(e)], color }; inked.add(hand);
 });
 canvas.addEventListener('pointermove', (e) => {
   pointer = e; seenPointer = performance.now();
@@ -219,19 +315,27 @@ canvas.addEventListener('pointermove', (e) => {
   if (hand.kind === 'press') return press(e, moves);
   if (hand.kind === 'pull') return pull(moves);
   for (const m of moves) { const p = onSheet(m), l = hand.points.at(-1); if (hypot(p[0] - l[0], p[1] - l[1]) > 0.012) hand.points.push([p[0], max(-0.35, p[1])]); }
-  crayonLine(hand.points, color);
+  paint();
 });
+const onSomebody = (points) => Boolean(ownerOf(points));
 function let_go(e) {
   if (!hand || e.pointerId !== hand.id) return;
   const h = hand; hand = null; const free = () => { for (const b of beings) if (!b.script) b.life.hold = null; };
   if (h.kind === 'draw') {
+    inked.delete(h);
     const l = h.points.reduce((s, p, i) => s + (i ? hypot(p[0] - h.points[i - 1][0], p[1] - h.points[i - 1][1]) : 0), 0);
-    free(); if (l > 0.16 && h.points.length > 3) return drawn(h.points);
-    wipe(); for (const b of beings) if (!b.script) b.life.play('amazed'); return;
+    free(); if (l > 0.16 && h.points.length > 3) return drawn(h.points, h.color, h.on);
+    // a dot: part of the drawing being made, or a pea of clay with a face on it
+    const [x, y] = h.points[0], r = sheet.length ? 0.05 : 0.17, up = sheet.length ? y : max(y, r);
+    if (!onSomebody(h.points)) return drawn(Array.from({ length: 18 }, (_, i) => [x + Math.cos(i * 0.37) * r, up + Math.sin(i * 0.37) * r])); paint(); return;
   }
   const { b } = h; b.life.hold = null;
-  if (h.kind === 'press') { h.mark.depth *= 0.86; b.d.remark(); did(b, { mark: h.mark }); b.life.play(h.age > 14 || h.mark.path.length > 8 ? 'huff' : 'giggle'); }
-  else { const path = simplify(h.path, 0.012), foot = b.d.foot; if (path.length > 1) { b.d.pull(path, true); did(b, { limb: path }); } b.script = settle(b, null, b.d.foot - foot); plop(); }
+  if (h.kind === 'press') {
+    const now = performance.now(), { most, ...mark } = h.mark; b.poked = now - (b.last ?? 0) < 2600 ? b.poked + 1 : 1; b.last = now;
+    mark.depth = +min(h.mark.depth * 0.4, mark.r * 0.14).toFixed(3); did(b, { mark }); moves.push(ease(b, h.mark, mark.depth));
+    if (h.age > 9) b.life.play('spring'); else if (b.poked >= 4) { b.poked = 0; b.life.play('topple', { mirror: h.mark.path[0].p[0] > 0 }); } else b.life.play(h.mark.path.length > 8 || b.poked === 3 ? 'huff' : 'giggle');
+  }
+  else { const path = level(simplify(h.path, 0.012), b.d, h.foot), foot = b.d.foot; if (path.length > 1) { b.d.pull(path, true); did(b, { limb: path }); } b.script = settle(b, null, b.d.foot - foot); plop(); }
   if (calm.matches) refresh();
 }
 canvas.addEventListener('pointerup', let_go); canvas.addEventListener('pointercancel', let_go); canvas.addEventListener('lostpointercapture', let_go);
@@ -243,22 +347,24 @@ function look() {
 
 // ---- the tools
 const say = (t) => { $('#say').textContent = t; };
-function choose(name, quietly) { color = name; if (!quietly) { chosen = true; plop(); say(`${name} clay`); } for (const b of lumps.children) b.setAttribute('aria-checked', String(b.dataset.color === name)); doc.style.setProperty('--now', css(name)); layPalette(); refresh(); }
+function choose(name, quietly) { color = name; if (!quietly) { chosen = picked = true; plop(); say(`${name} clay`); } for (const b of lumps.children) { b.setAttribute('aria-checked', String(b.dataset.color === name)); b.tabIndex = b.dataset.color === name ? 0 : -1; } doc.style.setProperty('--now', css(name)); layPalette(); refresh(); }
 for (const name of Object.keys(COLORS)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.color = name; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', name); b.onclick = () => { begin(); choose(name); }; lumps.append(b); }
 lumps.addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const all = [...lumps.children], b = all[(all.findIndex((q) => q.dataset.color === color) + d + all.length) % all.length]; b.focus(); b.click(); });
 $('#undo').onclick = undo;
-$('#clear').onclick = () => { for (const b of [...beings]) leave(b); history = []; store(); plop(); if (tall > 3.3) moves.push(dolly(3.3)); refresh(); };
+$('#clear').onclick = () => { busyDrawing(); wipe(sheet.splice(0)); wipe(); if (!beings.length) return;
+  history = [{ cleared: { who: recipe(), guest: beings.map((b) => Boolean(b.guest)) } }]; for (const b of [...beings]) leave(b); store(); note('A clean sheet. Undo brings them back.'); plop(); if (tall > 3.3) moves.push(dolly(3.3)); refresh(); };
 addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'z' && !e.shiftKey && !e.target.closest('input, dialog')) { e.preventDefault(); undo(); } });
-const soundButton = $('#sound'); soundButton.onclick = () => { const on = soundButton.getAttribute('aria-pressed') !== 'true'; soundButton.setAttribute('aria-pressed', String(on)); setSound(on); };
+const soundButton = $('#sound'); soundButton.onclick = () => { const on = soundButton.textContent !== 'Mute'; soundButton.textContent = on ? 'Mute' : 'Unmute'; setSound(on); };
 
 const recipe = () => beings.map(({ seed, ops }) => ({ seed, ops }));
-const store = () => { const who = recipe(); history.length = min(history.length, 200); window.history.replaceState(null, '', who.length ? '#' + encode(who) : location.pathname + location.search); $('#keep').disabled = !who.length; $('#clear').disabled = !who.length; $('#undo').disabled = !history.length; tell(); };
+const store = () => { const who = recipe(); history.length = min(history.length, 200); window.history.replaceState(null, '', who.length ? '#' + encode(who) : location.pathname + location.search); sessionStorage.setItem('mine', location.hash); $('#keep').disabled = !who.length; $('#clear').disabled = !who.length; $('#undo').disabled = !history.length; tell(); };
 const HINTS = ['Your turn. Draw anything.', 'Pull its head. Poke its tummy.', 'Give it legs, or draw it a friend.', ''];
-const tell = () => { const mine = history.length; $('#hint').textContent = doc.classList.contains('begun') || mine ? HINTS[min(mine, 3)] : HINTS[0]; };
+let noting = 0; const note = (t) => { clearTimeout(noting); $('#hint').textContent = t; say(t); noting = setTimeout(() => { noting = 0; tell(); }, 6000); };
+const tell = () => { if (noting) return; const mine = history.length; $('#hint').textContent = doc.classList.contains('begun') || mine ? HINTS[min(mine, 3)] : HINTS[0]; };
 let begun = false; function begin() { if (begun) return; begun = true; doc.classList.add('begun'); }
 
 // for scripts/draw-reel.mjs and the console
-window.draw = { stage, beings, kit, birth, drawn, recipe, where: (b, [x, y]) => toScreen(x + b.d.origin[0], y - b.d.foot), get hand() { return hand; } };
+window.draw = { stage, beings, kit, birth, drawn, recipe, where: (b, [x, y]) => toScreen(x + b.d.origin[0], y - b.d.foot), get hand() { return hand; }, get sheet() { return sheet; } };
 
 // ---- a drawing that makes itself, line by line: the first thing on the page, and "Draw one for me"
 let next = Math.floor(Math.random() * SKETCHES.length), drawingOne = false;
@@ -274,25 +380,25 @@ $('#one').onclick = async () => {
   const worn = beings.map((b) => b.ops[0].color); if (!chosen || worn.includes(color)) color = names.slice(0, 6).find((n) => !worn.includes(n)) ?? color;
   for (const [i, line] of lines.entries()) {
     const p = lineOf(line, x, h), c = i ? names[(names.indexOf(color) + (i > 1 && lines.length > 3 ? 2 : 1)) % 6] : color; color = c;
-    if (!calm.matches) for (let k = 3; k <= p.length; k += 5) { crayonLine(p, c, k); await new Promise((r) => setTimeout(r, 28)); }
-    drawn(p); await new Promise((r) => setTimeout(r, i ? 260 : calm.matches ? 0 : 1100));
+    if (!calm.matches) for (let k = 3; k <= p.length; k += 5) { const l = { points: p, color: c, upTo: k }; inked.add(l); paint(); inked.delete(l); await new Promise((r) => setTimeout(r, 28)); }
+    drawn(p, c); await new Promise((r) => setTimeout(r, calm.matches ? 0 : 160));
   }
-  drawingOne = false;
+  drawingOne = false; say(`${name[0].toUpperCase()}${name.slice(1)} is on the table`);
 };
 for (const b of document.querySelectorAll('[data-copy]')) b.onclick = async () => { const el = $(b.dataset.copy); try { await navigator.clipboard.writeText(el.textContent); b.textContent = 'Copied'; } catch { getSelection().selectAllChildren(el); b.textContent = 'Selected'; } setTimeout(() => { b.textContent = 'Copy'; }, 1600); };
 const films = new IntersectionObserver((list) => { for (const { target: v, isIntersecting } of list) { if (isIntersecting && !calm.matches) v.play().catch(() => {}); else v.pause(); } }, { threshold: 0.4 });
 for (const v of document.querySelectorAll('.films video')) films.observe(v);
 
 // The cat in the page's own HTML is already being drawn in crayon while this file loads. Here it turns to clay.
-const cat = () => { const x = canvas.clientWidth > canvas.clientHeight ? 0.75 : 0, path = $('#sketch path'), l = path.getTotalLength(); return Array.from({ length: 140 }, (_, i) => path.getPointAtLength(l * i / 139)).map((p) => [x + (p.x - 50) / 100 * 1.62, (97 - p.y) / 100 * 1.62]); };
+const cat = () => { const wide = canvas.clientWidth > canvas.clientHeight, x = wide ? 1.35 : 0.62, h = wide ? 1.4 : 1.02, path = $('#sketch path'), l = path.getTotalLength(); return Array.from({ length: 140 }, (_, i) => path.getPointAtLength(l * i / 139)).map((p) => [x + (p.x - 50) / 100 * h, (97 - p.y) / 100 * h]); };
 size(); choose(color, true);
 const shared = decode(location.hash.slice(1));
-if (shared) { shared.forEach((w) => birth(w.ops, { seed: w.seed, quick: true })); fit(); begin(); store(); for (const b of beings) b.life.play('wave'); }
-else Promise.race([$('#sketch path').getAnimations?.()[0]?.finished, new Promise((r) => setTimeout(r, 1600))]).then(() => { if (!beings.length && $('#sketch')) { birth([{ stroke: simplify(cat(), 0.004), color: 'tomato' }], { seed: 46 }); $('#keep').disabled = false; if (!chosen) choose('sky', true); } });
+if (shared) { shared.forEach((w) => birth(w.ops, { seed: w.seed, quick: true })); fit(); begin(); store(); for (const b of beings) b.life.play('wave'); if (sessionStorage.getItem('mine') !== location.hash) note('Somebody made this for you. Draw one back.'); }
+else Promise.race([$('#sketch path').getAnimations?.()[0]?.finished, new Promise((r) => setTimeout(r, 1600))]).then(() => { if ($('#sketch') && !recipe().some((w) => w.seed === 46)) { birth([{ stroke: simplify(cat(), 0.004), color: 'tomato' }], { seed: 46 }).guest = true; $('#keep').disabled = false; if (!chosen) choose('sky', true); } });
 layPalette(); doc.classList.add('live'); tell(); if (calm.matches) { for (const b of beings) b.life.step(); refresh(); }
 addEventListener('hashchange', () => { const w = decode(location.hash.slice(1)); if (w) { [...beings].forEach(leave); w.forEach((q) => birth(q.ops, { seed: q.seed, quick: true })); refresh(); } });
 
 let seen = true, open = false;
 const run = () => (seen && !open ? stage.play() : stage.pause());
 new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }).observe(table); run();
-import('./keep.js').then((m) => m.keep({ recipe, encode, sceneCode, drawing, kit, setOpen(v) { open = v; run(); } }));
+import('./keep.js').then((m) => m.keep({ recipe: () => { const mine = beings.filter((b) => !b.guest); return (mine.length ? mine.sort((a, b) => b.d.width * b.d.height - a.d.width * a.d.height) : beings).map(({ seed, ops }) => ({ seed, ops })); }, encode, sceneCode, drawing, starring, kit, still() { stage.redraw(); return canvas; }, setOpen(v) { open = v; run(); } }));

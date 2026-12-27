@@ -7,14 +7,14 @@
 // what was done to a creature, in order: stroke (a drawn line), limb (clay pulled out of the body) or mark (a finger
 // dent or groove). Points are in world units, y up, with the table at y = 0.
 
-export const COLORS = { tomato: 0xdb3f28, mustard: 0xf0ae27, leaf: 0x4b9a4a, sky: 0x3b84cc, plum: 0x7a4690, pink: 0xf08fa9, bone: 0xf4ebd9, liquorice: 0x2e2b30 };
+export const COLORS = { tomato: 0xdb3f28, mustard: 0xf0ae27, leaf: 0x4b9a4a, sky: 0x3b84cc, plum: 0x7a4690, pink: 0xf08fa9, bone: 0xe2cda4, liquorice: 0x2e2b30 };
 export const PAPER = 0xf3ecdf;
 export const colorOf = (c) => COLORS[c] ?? c;
 
 export const SET = {
-  light: [0xffeeda, 2.75, [-2.6, 3.7, 3.0], 0xf4f1ff, 0xf2dcc4, 1.55, 0xe4edff, 0.9, 1.0],
+  light: [0xfff3e8, 2.9, [-3.2, 4.0, 2.4], 0xfffaf4, 0xf0cfb6, 1.2, 0xfff0e4, 0.8, 1.0],
   set: { backdrop: PAPER, size: 11, pool: 0.2, lampSize: 0.11, shadowSize: 4.2 },
-  lens: { vignette: 0, band: 0.42, grain: 0.02, blur: 2 },
+  lens: { vignette: 0, grain: 0.02, blur: 0 },
 };
 const DIR = [0, 0.2, 1];
 // The camera for a page or a film: the table a fifth of the way up, room above for whatever gets drawn.
@@ -76,6 +76,7 @@ export function drawing({ who = [], draw = true, seconds = 8, tall, middle } = {
       scene.add(d.group);
       return { d, pens, life, base, drops: fall(base), start: i * 9, strokes: at };
     });
+    const frames = Math.round(seconds * 12); let at = -1;
     const ACT = ['wave', 'hop', 'dance', 'look', 'sneeze'];
     const plan = (c, k) => {                             // everything one creature does, by pose
       const born = c.strokes + 2, down = born + kit.ACTS.born.length - 1, land = down + c.drops.length;
@@ -85,15 +86,50 @@ export function drawing({ who = [], draw = true, seconds = 8, tall, middle } = {
       c.life.at = [0, t < down ? c.base : t < land ? c.drops[t - down] : 0];
       if (t === born) c.life.play('born'); if (t === down) c.life.freeze({ squash: 1.08, sway: 0.6, look: [0, -0.6], mouth: 'oh' });
       if (t === land) { c.life.hold = null; c.life.play('drop'); }
-      const since = t - land - kit.ACTS.drop.length - 3; if (since >= 0 && since % 24 === 0) c.life.play(ACT[(c.d.seed + since / 24) % ACT.length]);
+      const since = t - land - kit.ACTS.drop.length - 3; if (since >= 0 && since % 24 === 0 && at < frames - 24) c.life.play(ACT[(c.d.seed + since / 24) % ACT.length]);
       if (c.d.group.visible) c.life.step();
     };
-    const frames = Math.round(seconds * 12); let at = -1;
     return { cast, update(t, frame) {                     // acts carry over from pose to pose, so a jump in time plays up to it
       const f = ((frame % frames) + frames) % frames;
       if (f <= at) { at = -1; for (const c of cast) { c.life = kit.alive(c.d, { seed: c.d.seed, calm: true }); } }
-      while (at < f) { at++; for (const c of cast) plan(c, at - (draw ? c.start - 4 : 0)); }
+      while (at < f) { at++; if (at === frames - 20) for (const c of cast) if (!c.life.hold) c.life.play('hop'); for (const c of cast) plan(c, at - (draw ? c.start - 4 : 0)); }
     }, resize(a) { view(kit, camera, a, tall, middle); } };
+  } };
+}
+
+// Somebody's drawing given a part in another scene: it takes the place of whoever the scene calls its star, and does
+// what they did. The others stand around where the scene has room.
+//
+//   import * as pond from 'claymation/scenes/lily-pond.js';
+//   export const { meta, build } = starring(pond, { who: [{ seed: 3, ops: [...] }] });
+export function starring(show, { who = [], size = [1080, 1080], still = 0.25 } = {}) {
+  const seconds = show.meta.seconds ?? 4;
+  return { meta: { ...show.meta, size, still }, build(ctx) {
+    const { THREE, kit } = ctx, host = show.build(ctx), { group, height, width, view, others = [] } = host.star, fit = (a) => kit.frame(ctx.camera, a, view);
+    fit(ctx.aspect);
+    const put = ({ seed = 1, ops }, home, tall, wide) => {
+      const d = kit.doodle([], { seed }); ops.forEach((o) => perform(d, o));
+      const box = new THREE.Group(), k = Math.min(tall / d.height, wide / d.width); box.scale.setScalar(k); box.position.x = -(d.origin[0] + (d.left + d.right) / 2) * k; box.add(d.group); home.add(box);
+      d.group.traverse((o) => { if (o.material?.userData.clay) o.material.userData.clay.uClayDetail.value *= 0.45; });   // a set's sun rakes across the marks
+     
+      return { d, seed, home, life: kit.alive(d, { seed, calm: true }) };
+    };
+    group.clear();
+    const cast = [put(who[0], group, height, width), ...who.slice(1, 1 + others.length).map((w, i) => { const g = new THREE.Group(), [x, y, z, h] = others[i]; g.position.set(x, y, z); ctx.scene.add(g); return put(w, g, h, h * 1.1); })];
+    const floor = group.position.y; let at = -1, low = null;
+    const plan = (f) => {
+      host.update(f / show.meta.fps, f); const y = group.position.y; low ??= y; const up = y - Math.min(low, floor || low);
+      cast.forEach((c, i) => {
+        if (!i && up > 0.03) c.life.freeze({ sway: Math.min(1, up * 1.6), mouth: 'oh', look: [0, 0.3] }); else c.life.hold = null;
+        if (f % 27 === (i ? 9 : 4) && !c.life.busy && !c.life.hold) c.life.play(i || f > 20 ? 'wave' : 'look');
+        c.life.step();
+      });
+    };
+    return { ...host, cast, resize: fit, update(t, frame) {
+      const f = ((frame % Math.round(seconds * 12)) + Math.round(seconds * 12)) % Math.round(seconds * 12);
+      if (f <= at) { at = -1; for (const c of cast) c.life = kit.alive(c.d, { seed: c.seed, calm: true }); }
+      while (at < f) plan(++at);
+    } };
   } };
 }
 

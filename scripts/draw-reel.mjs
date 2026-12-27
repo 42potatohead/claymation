@@ -58,7 +58,8 @@ try {
   await js(`0`); await open(W, H); const floor = H * 0.824; await put(...at);
   await js(`{ let n = 5; Math.random = () => ((n = (n * 48271) % 2147483647) / 2147483647); document.querySelector('[data-color=tomato]').click(); }`);
   const on = async (who, points) => js(`${JSON.stringify(points)}.map((p) => draw.where(draw.beings[${who}], p))`), act = (who, name) => js(`draw.beings[${who}].life.play('${name}')`);
-  await stroke(box(CAT, W * 0.67, floor, H * 0.52), 17, 22); await act(0, 'hop'); await pose(8);
+  await stroke(box(CAT, W * 0.67, floor, H * 0.52), 17, 22); await act(0, 'hop'); await pose(8); shots = 0;     // the clip opens with the cat already standing there
+  await act(0, 'wave'); await pose(7);
   await lump('sky'); await stroke(box(BLOB, W * 0.32, floor, H * 0.42), 11, 22);
   // two legs. It stands up on the first, so the second starts from where its body is by then
   await stroke(await on(1, [[-0.2, 0.12], [-0.21, -0.12], [-0.22, -0.3]]), 4, 9);
@@ -66,13 +67,20 @@ try {
   // a tug on each side, and it has arms to wave
   await stroke(await on(1, [[-0.42, 0.5], [-0.62, 0.66], [-0.84, 0.98]]), 7, 5);
   await stroke(await on(1, [[0.42, 0.5], [0.6, 0.46], [0.78, 0.3]]), 6, 6);
-  await glide(W * 0.5, H * 0.12, 3); await act(1, 'dance'); await act(0, 'wave'); await pose(9); await act(0, 'hop'); await pose(15);
+  await glide(W * 0.5, H * 0.12, 3); await act(1, 'dance'); await act(0, 'wave'); await pose(9); await act(0, 'hop'); await pose(12);
+  // the same two, in sets from the page's own Keep it dialog
+  const hash = await js(`location.hash`);
+  for (const [set, from, n] of [['lily-pond', 0, 34], ['balloon-hill', 2, 22]]) {
+    await js(`Promise.all([import('./draw/film.js'), import('./scenes/doodle.js'), import('./scenes/${set}.js')]).then(async ([f, d, show]) => { window.reel?.done(); document.querySelector('#reel')?.remove(); window.reel = await f.studio(d.starring(show, { who: draw.recipe().reverse(), size: [${W}, ${H}] }), { width: ${W}, height: ${H}, label: '' }); window.reelFilm = f; const c = reel.canvas; c.id = 'reel'; c.style = 'position:fixed;inset:0;z-index:20'; document.body.append(c); })`);
+    for (let i = 0; i < n; i++) { await js(`reel.stage.shoot(${from} + ${i} / ${FPS})`); await picture(path.join(tmp, `f${String(shots++).padStart(4, '0')}.png`)); }
+  }
+  await js(`{ const c = document.createElement('canvas'); c.width = ${W}; c.height = ${H}; c.style = 'position:fixed;inset:0;z-index:21'; reelFilm.endCard(c.getContext('2d'), ${W}, ${H}); document.body.append(c); }`);
+  for (let i = 0; i < 18; i++) await picture(path.join(tmp, `f${String(shots++).padStart(4, '0')}.png`));
   const frames = ['-framerate', String(FPS), '-i', path.join(tmp, 'f%04d.png')];
   fs.mkdirSync(path.join(repo, 'out'), { recursive: true });
   execFileSync('ffmpeg', ['-v', 'error', '-y', ...frames, '-r', '24', '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p', '-vf', 'crop=trunc(iw/2)*2:trunc(ih/2)*2', '-movflags', '+faststart', path.join(repo, 'out/draw.mp4')]);
   execFileSync('ffmpeg', ['-v', 'error', '-y', ...frames, '-vf', 'scale=960:-1:flags=lanczos', '-c:v', 'libwebp_anim', '-quality', '72', '-compression_level', '4', '-loop', '0', path.join(repo, 'gallery/draw.webp')]);
-  const hash = await js(`location.hash`);
-  await open(1280, 640, hash); await js(`draw.stage.pause(); document.querySelector('#tip').remove(); document.head.insertAdjacentHTML('beforeend', '<style>.lumps{visibility:hidden}.say{display:block!important;top:64px!important}.say h1{opacity:1!important;font-size:112px!important}.say .what{display:none!important}</style>')`);
+  await open(1280, 640, hash); await js(`draw.stage.pause(); document.querySelector('#tip').remove(); document.querySelector('.say .what').textContent = 'claymation · open source, three.js'; document.head.insertAdjacentHTML('beforeend', '<style>.lumps{visibility:hidden}.say{display:block!important;top:64px!important}.say h1{opacity:1!important;font-size:112px!important}.say .what{opacity:1!important;font-size:27px!important;max-width:none!important;white-space:nowrap;margin-top:26px!important}</style>')`);
   await js(`for (const b of draw.beings) { b.life.play('look'); b.d.origin[0] = b.d.origin[0] * 0.8 + 0.95; } draw.stage.step(1 / 12 + 1e-6)`);
   await picture(path.join(repo, 'gallery/social-preview.jpg'), 'jpeg');
   console.log(`${shots} poses, ${(shots / FPS).toFixed(1)} s`);
