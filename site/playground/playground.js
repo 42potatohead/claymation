@@ -6,6 +6,7 @@
 //
 // Sharing: the code lives in the page's URL, deflated and base64url-encoded after #code=, so a link is the whole
 // scene and nothing is stored on a server. A demo that hasn't been edited is just #example=lily-pond.
+import { sceneToPage } from '../webpage.js';
 import {
   EditorView, basicSetup, keymap, EditorState, Compartment, indentWithTab, javascript,
   HighlightStyle, syntaxHighlighting, setDiagnostics, tags as t,
@@ -13,7 +14,7 @@ import {
 import { pack, unpack } from './link.js';
 
 const $ = (id) => document.getElementById(id);
-const EXAMPLES = ['starter', 'lily-pond', 'breakfast', 'balloon-hill', 'snail-log'];
+const EXAMPLES = ['bunny', 'starter', 'lily-pond', 'breakfast', 'balloon-hill', 'snail-log', 'clay-letters', 'doodle'];
 const store = {
   get: (k, d = null) => { try { return localStorage.getItem('claymation.playground.' + k) ?? d; } catch { return d; } },
   set: (k, v) => { try { localStorage.setItem('claymation.playground.' + k, v); } catch { /* private mode */ } },
@@ -35,7 +36,7 @@ async function example(name) {
 }
 const exampleOf = (code) => EXAMPLES.find((n) => sources[n] === code) || '';
 
-// What the hash asks for: { code, example, light, orbit }. Falls back to the last draft, then to the starter.
+// What the hash asks for: { code, example, light, orbit }. Falls back to the last draft, then to the bunny.
 async function fromHash() {
   const h = new URLSearchParams(location.hash.slice(1));
   const view = { light: h.get('light') || '', orbit: h.has('orbit') };
@@ -47,7 +48,7 @@ async function fromHash() {
   }
   const draft = store.get('draft');
   if (draft) return { ...view, code: draft };
-  return { ...view, code: await example('starter') };
+  return { ...view, code: await example('bunny') };
 }
 
 async function linkFor(code) {
@@ -96,6 +97,7 @@ const view = new EditorView({
     doc: '',
     extensions: [
       runKeys, basicSetup, javascript(), syntaxHighlighting(clayHighlight), EditorState.tabSize.of(2),
+      EditorView.lineWrapping,
       EditorView.contentAttributes.of({ 'aria-label': 'Scene code' }),
       EditorView.updateListener.of((u) => {
         if (!u.docChanged || loading) return;
@@ -184,6 +186,20 @@ function params() {
   return q.toString();
 }
 
+// A loop that never ends would freeze this page along with the scene, so each one checks the clock as it goes round.
+// The check sits on the loop's own line, which keeps every line number the same.
+function guarded(code) {
+  const edits = [], tree = javascript().language.parser.parse(code); let broken = false;
+  tree.iterate({ enter(n) {
+    if (n.type.isError) broken = true;
+    if (!/^(For|While|Do)Statement$/.test(n.name)) return;
+    const body = n.node.getChild('Statement') ?? n.node.getChild('Block') ?? n.node.lastChild; if (!body) return;
+    if (body.name === 'Block') edits.push([body.from + 1, ' __round();']); else edits.push([body.from, '{ __round(); '], [body.to, ' }']);
+  } });
+  if (broken) return code;
+  return edits.sort((a, b) => b[0] - a[0]).reduce((s, [at, text]) => s.slice(0, at) + text + s.slice(at), code);
+}
+
 function run() {
   clearTimeout(timer);
   const id = ++runId, code = doc();
@@ -214,7 +230,7 @@ function run() {
     const api = next.contentWindow.claymation;
     if (!api) return failed('The preview could not load three.js. Check your connection and run again.');
     let mounted = false;
-    const s = await api.run(code, {
+    const s = await api.run(guarded(code), {
       params: params(),
       onReport: (r) => {
         if (r.type === 'log') return log(r.level, r.message);
@@ -231,6 +247,7 @@ function run() {
           mounted = true;
           meta = r.meta;
           const kind = meta.loop ? `${meta.seconds} s loop` : `${meta.seconds} s`;
+          if (r.cut) { const t = `This piece is cut flat at the ${r.cut.sides.join(' and ')}: it is bigger than its box. Make the box bigger.`; status('error', t, r.cut); pointAt(r.cut.line, r.cut.col, t); } else
           status('', `${kind} at ${meta.fps} fps · sculpted in ${(r.ms / 1000).toFixed(1)} s`);
         }
       },
@@ -330,6 +347,10 @@ $('example').onchange = async () => {
     return;
   }
   try { load(await example(name)); run(); } catch (err) { toast(err.message); }
+};
+
+$('page').onclick = async () => {
+  try { await navigator.clipboard.writeText(sceneToPage(doc())); toast('Copied. It is a whole page that plays this scene: save it as an .html file, or take the parts you need.', 3600); } catch { toast('The browser would not let me copy. Download the scene instead.', 3200); }
 };
 
 $('share').onclick = async () => {

@@ -13,87 +13,60 @@ const site = `https://${owner.toLowerCase()}.github.io/${name}/`;
 const repo = `https://github.com/${owner}/${name}`;
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-const KIND = {
-  eval: { label: 'From one sentence', tag: 'eval' },
-  example: { label: 'Worked example', tag: 'example' },
-};
-
 function card(s, up) {
   const m = `${up}media/${s.media}`;
   const media = s.still
     ? `<img src="${m}.jpg" alt="${esc(s.title)}: a still made from the sentence below" loading="lazy">`
     : `<video muted loop playsinline preload="none" poster="${m}.jpg" data-src="${m}.mp4" aria-label="${esc(s.title)}, a looping clip"></video>`;
   const how = s.from === 'example'
-    ? (s.note ? esc(s.note) + ' ' : 'It ships with the skill and was worked on over many rounds. ') + 'A fresh run of this sentence will look different.'
+    ? esc(s.note || 'Polished by hand over many rounds. It comes with the skill.')
     : esc(s.how);
-  const live = s.live ? `<a href="${up}../${s.live}">${esc(s.liveLabel || 'Open it live')}</a>` : '';
+  // The still stands in while the browser sculpts the scene, and the playground opens the same file to change.
+  const stage = s.live?.startsWith('stage/'), scene = stage && path.basename(s.live, '.js');
+  const live = s.live ? `<a href="${up}../${s.live}${stage ? `&amp;poster=../showcase/media/${s.media}.jpg` : ''}">${esc(s.liveLabel || 'Open it live')}</a>${stage ? `<a href="${up}../playground/#example=${scene}">Change it</a>` : ''}` : '';
   return `
   <article class="card" id="${s.id}" data-from="${s.from}">
     <a class="media${s.still ? ' still' : ''}" href="${up}${s.id}/" style="aspect-ratio: ${s.aspect}" aria-label="${esc(s.title)}, its own page">${media}</a>
     <div class="body">
-      <p class="kind ${KIND[s.from].tag}">${KIND[s.from].label}${s.still ? ' · still' : ''}</p>
-      <h2><a href="${up}${s.id}/">${esc(s.title)}</a></h2>
-      <p class="prompt">“${esc(s.prompt)}”</p>
+      <h2><a href="${up}${s.id}/">“${esc(s.prompt)}”</a></h2>
       <p class="how">${how}</p>
       ${s.off ? `<p class="off">Not there yet: ${esc(s.off[0].toLowerCase() + s.off.slice(1))}</p>` : ''}
       <div class="actions">
-        <button type="button" class="b primary" data-copy="${esc(s.prompt)}">Copy prompt</button>
-        <a class="b" href="${m}.${s.still ? 'jpg' : 'mp4'}" download="claymation-${s.id}.${s.still ? 'jpg' : 'mp4'}">Download ${s.still ? 'JPG' : 'MP4'}${s.small ? ' (640 px)' : ''}</a>
-        <button type="button" class="b" data-copy="${site}showcase/${s.id}/" data-done="Link copied">Copy link</button>
+        <button type="button" data-copy="${esc(s.prompt)}">Copy the sentence</button>
+        <a href="${m}.${s.still ? 'jpg' : 'mp4'}" download="claymation-${s.id}.${s.still ? 'jpg' : 'mp4'}">Download ${s.still ? 'JPG' : 'MP4'}${s.small ? ' (640 px)' : ''}</a>
+        ${live}<a href="${repo}/blob/main/${s.file}">The code</a>${s.eval ? `<a href="${repo}/blob/main/${s.eval}">How it was tested</a>` : ''}
       </div>
-      <p class="more">${live}<a href="${repo}/blob/main/${s.file}">Scene file</a>${s.eval ? `<a href="${repo}/blob/main/${s.eval}">The eval</a>` : ''}</p>
     </div>
   </article>`;
 }
 
 const CSS = `
-:root { --bg: #f3e6d4; --ink: #33291f; --soft: #6b5a49; --cream: #fffaf2; --lip: #dcc6a6; --red: #e5533d; --red-lip: #b83a28;
-        --green: #4f7a2e; --round: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; }
+@font-face { font-family: Archivo; src: url(FONT) format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+:root { --paper: #f3e7d3; --edge: #e6d7be; --ink: #2b2422; --soft: #6d5f57; --side: 24px; }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 500 17px/1.55 var(--round); }
-a { color: inherit; }
-main { max-width: 1180px; margin: 0 auto; padding: 44px 20px 64px; }
-.top a.home { font-weight: 800; text-decoration: none; color: var(--soft); }
-h1 { font-size: clamp(40px, 7vw, 68px); line-height: 1; letter-spacing: -.03em; margin: 14px 0 12px; font-weight: 900; }
-.lead { font-size: 19px; color: var(--soft); max-width: 52ch; margin: 0 0 20px; }
-.install { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--cream); border-radius: 18px; padding: 10px 10px 10px 18px;
-           box-shadow: inset 0 3px 0 #fff, 0 5px 0 var(--lip); max-width: 560px; }
-.install code { font: 600 15px/1.4 ui-monospace, "SF Mono", Menlo, monospace; flex: 1 1 auto; white-space: nowrap; overflow-x: auto; max-width: 100%; }
-.b { display: inline-block; border: 0; cursor: pointer; padding: 9px 15px; border-radius: 999px; font: 800 14px/1.2 var(--round); text-decoration: none;
-     color: var(--ink); background: #f6ead8; box-shadow: inset 0 2px 0 #fff, 0 3px 0 var(--lip); }
-.b.primary { background: var(--red); color: #fff; box-shadow: inset 0 2px 0 #fff4, 0 3px 0 var(--red-lip); }
-.b:active { transform: translateY(2px); box-shadow: none; }
-.b:focus-visible, a:focus-visible, .chip:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
-.b.done { background: var(--green); color: #fff; box-shadow: 0 3px 0 #33521c; }
-.legend { color: var(--soft); font-size: 15px; max-width: 70ch; margin: 26px 0 14px; }
-.legend b { color: var(--ink); }
-.chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 22px; }
-.chip { border: 0; cursor: pointer; padding: 8px 14px; border-radius: 999px; font: 800 14px/1.2 var(--round); background: transparent; color: var(--soft);
-        box-shadow: inset 0 0 0 2px var(--lip); }
-.chip[aria-pressed="true"] { background: var(--ink); color: var(--cream); box-shadow: none; }
-.grid { columns: 3 330px; column-gap: 22px; }
-.card { break-inside: avoid; margin: 0 0 22px; background: var(--cream); border-radius: 24px; overflow: hidden;
-        box-shadow: inset 0 3px 0 #fff, 0 7px 0 var(--lip), 0 14px 26px #0001; scroll-margin-top: 20px; }
-.card:target { box-shadow: inset 0 3px 0 #fff, 0 0 0 4px var(--red), 0 14px 26px #0002; }
-.card[hidden] { display: none; }
-.media { display: block; background: #e8d6bd; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 500 17px/1.5 Archivo, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+a, button { color: inherit; font: inherit; } button { background: none; border: 0; padding: 0; cursor: pointer; } a { text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
+.bar { display: flex; align-items: center; gap: 4px 28px; flex-wrap: wrap; padding: 18px var(--side); font-weight: 700; }
+.bar a { min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; } .bar a:hover, .bar [aria-current] { text-decoration: underline; text-decoration-thickness: 2px; }
+.bar .home { font-weight: 900; font-stretch: 75%; font-size: 25px; margin-right: auto; }
+main { max-width: 1360px; margin: 0 auto; padding: 0 var(--side) 64px; }
+h1, .part { font-stretch: 62.5%; font-weight: 900; line-height: .92; letter-spacing: -.01em; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(56px, 9vw, 132px); padding: 40px 0 20px; } .part { font-size: clamp(38px, 5vw, 68px); padding-top: 72px; }
+.lead, .legend { max-width: 58ch; color: var(--soft); margin: 0 0 24px; } .lead { font-size: 19px; } .legend { margin: 12px 0 32px; }
+.install { display: flex; background: #fffaf0; border-radius: 10px; overflow: hidden; max-width: 560px; }
+.install code { flex: 1; min-width: 0; padding: 14px 16px; font: 600 15px/1.5 ui-monospace, "SF Mono", Menlo, monospace; overflow-wrap: anywhere; }
+.install button { flex: none; min-width: 84px; font-weight: 800; background: var(--ink); color: #fbf5ea; }
+.grid { columns: 3 330px; column-gap: 24px; }
+.card { break-inside: avoid; margin: 0 0 44px; scroll-margin-top: 20px; }
+.media { display: block; background: var(--edge); border-radius: 6px; overflow: hidden; }
 .media video, .media img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.body { padding: 14px 18px 16px; }
-.kind { margin: 0 0 2px; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--soft); }
-.kind.eval { color: var(--green); }
-.card h2 { margin: 0 0 6px; font-size: 21px; font-weight: 900; line-height: 1.2; }
-.card h2 a { text-decoration: none; }
-.prompt { margin: 0 0 8px; font-size: 16px; line-height: 1.45; }
-.how, .off { margin: 0 0 6px; font-size: 14px; color: var(--soft); }
-.off { font-style: italic; }
-.actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 10px; }
-.more { margin: 0; font-size: 14px; display: flex; gap: 14px; flex-wrap: wrap; }
-.more a { font-weight: 800; color: var(--red-lip); }
-.single { max-width: 760px; }
-.single .card { margin-top: 8px; }
-.single .media.tall { max-width: 420px; margin: 14px auto 0; border-radius: 16px; overflow: hidden; }
-footer { margin-top: 30px; color: var(--soft); font-size: 15px; max-width: 70ch; }
-@media (max-width: 520px) { main { padding-top: 28px; } .lead { font-size: 17px; } .b { padding: 9px 13px; } }
+.card h2 { margin: 14px 0 0; font-size: 19px; font-weight: 700; line-height: 1.38; text-wrap: pretty; } .card h2 a { text-decoration: none; } .card h2 a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+.how, .off { margin: 6px 0 0; font-size: 15px; line-height: 1.45; color: var(--soft); }
+.actions { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 4px 0 0; font-size: 15px; font-weight: 700; } .actions a, .actions button { min-height: 44px; display: inline-flex; align-items: center; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .25em; text-decoration-color: #2b242244; } .actions :hover { text-decoration-color: currentColor; }
+.single { max-width: 860px; } .single .card { margin: 0; } .single .card h2 { font-size: 26px; } .single .media.tall { max-width: 440px; }
+footer { margin-top: 64px; padding-top: 24px; border-top: 2px solid var(--edge); color: var(--soft); max-width: none; }
+@media (max-width: 520px) { .bar { gap: 0 18px; } .bar .home { font-size: 23px; } }
 `;
 
 const JS = `
@@ -106,8 +79,8 @@ document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-copy]'); if (!b) return;
   if (!await copy(b.dataset.copy)) return;
   const was = b.dataset.label || (b.dataset.label = b.textContent);
-  b.textContent = b.dataset.done || 'Copied'; b.classList.add('done');
-  clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = was; b.classList.remove('done'); }, 1600);
+  b.textContent = b.dataset.done || 'Copied';
+  clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = was; }, 1600);
 });
 // Clips load and play only while on screen, and not at all for people who ask for less motion (they can tap to play).
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -117,11 +90,6 @@ const seen = new IntersectionObserver((rows) => rows.forEach(({ target: v, isInt
 document.querySelectorAll('video[data-src]').forEach((v) => {
   if (still) { v.controls = true; v.preload = 'none'; v.src = v.dataset.src; } else seen.observe(v);
 });
-const chips = document.querySelectorAll('.chip');
-chips.forEach((c) => c.addEventListener('click', () => {
-  chips.forEach((o) => o.setAttribute('aria-pressed', String(o === c)));
-  document.querySelectorAll('.card').forEach((card) => { card.hidden = c.dataset.show !== 'all' && card.dataset.from !== c.dataset.show; });
-}));
 `;
 
 const page = ({ title, desc, image, video, url, body, up }) => `<!doctype html>
@@ -139,44 +107,44 @@ const page = ({ title, desc, image, video, url, body, up }) => `<!doctype html>
   <meta property="og:image" content="${image}">
   ${video ? `<meta property="og:video" content="${video}">\n  <meta property="og:video:type" content="video/mp4">` : ''}
   <meta name="twitter:card" content="summary_large_image">
-  <style>${CSS}</style>
+  <style>${CSS.replace('FONT', `${up}../draw/fonts/archivo.woff2`)}</style>
 </head>
 <body>
+<nav class="bar" aria-label="Site"><a class="home" href="${up}../">claymation</a><a href="${up || './'}"${up ? '' : ' aria-current="page"'}>Films</a><a href="${up}../playground/">Playground</a><a href="${repo}">GitHub</a></nav>
 <main${up ? ' class="single"' : ''}>
 ${body}
   <footer>The clips and the code are MIT licensed, so you can post them anywhere. If you do, a link to <a href="${repo}">the repo</a> helps people find it.
-    Everything here is three.js code rendered by the skill: no 3D models, no image or video AI.</footer>
+    Every shape is made in code, with no downloaded models and no video AI.</footer>
 </main>
 <script>${JS}</script>
 </body>
 </html>
 `;
 
-const installBox = `<div class="install"><code>${INSTALL}</code><button type="button" class="b primary" data-copy="${INSTALL}">Copy install</button></div>`;
+const installBox = `<div class="install"><code>${INSTALL}</code><button type="button" data-copy="${INSTALL}">Copy</button></div>`;
 
 fs.mkdirSync(out, { recursive: true });
 if (out !== here) fs.cpSync(path.join(here, 'media'), path.join(out, 'media'), { recursive: true });
 
-const evals = SCENES.filter((s) => s.from === 'eval').length;
+const made = (from) => SCENES.filter((s) => s.from === from);
+const words = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'], count = (n) => words[n] ?? n, Count = (n) => String(count(n)).replace(/^./, (c) => c.toUpperCase());
 fs.writeFileSync(path.join(out, 'index.html'), page({
-  title: 'claymation showcase: clay clips and the sentence behind each',
-  desc: 'Stop-motion clay clips made by an agent skill in three.js, each with the exact prompt, a copy button and an MP4 to download.',
+  title: 'claymation films: clay clips and the sentence behind each',
+  desc: 'Stop-motion clay clips made by coding agents in three.js, each with the exact sentence it came from and an MP4 to download.',
   image: `${site}gallery/social-preview.jpg`, url: `${site}showcase/`, up: '',
   body: `
-  <header class="top">
-    <a class="home" href="../">← claymation</a>
-    <h1>Showcase</h1>
-    <p class="lead">Each clip with the exact sentence it came from. Copy a prompt, try it in your agent, or grab the MP4 and post it.</p>
+  <header>
+    <h1>Films</h1>
+    <p class="lead">${Count(made('eval').length)} made from one sentence, flaws listed. ${Count(made('example').length)} we polished by hand, labelled. Copy a sentence and try it in your own agent.</p>
     ${installBox}
   </header>
-  <p class="legend"><b>From one sentence</b> (${evals}): made from scratch in the evals, given the sentence and nothing else, and kept as they came out, flaws written down.
-    <b>Worked examples</b>: the scenes that ship with the skill, worked on over many rounds while it was built.</p>
-  <div class="chips" role="group" aria-label="Show">
-    <button type="button" class="chip" data-show="all" aria-pressed="true">All</button>
-    <button type="button" class="chip" data-show="eval" aria-pressed="false">From one sentence</button>
-    <button type="button" class="chip" data-show="example" aria-pressed="false">Worked examples</button>
+  <h2 class="part">From one sentence</h2>
+  <p class="legend">A coding agent made each of these from the sentence alone, following the skill. They are kept as they came out.</p>
+  <div class="grid">${made('eval').map((s) => card(s, '')).join('')}
   </div>
-  <div class="grid">${SCENES.map((s) => card(s, '')).join('')}
+  <h2 class="part">Polished by hand</h2>
+  <p class="legend">These come with the skill and were worked on over many rounds. A fresh run of the same sentence will look different.</p>
+  <div class="grid">${made('example').map((s) => card(s, '')).join('')}
   </div>`,
 }));
 
@@ -192,7 +160,7 @@ for (const s of SCENES) {
     image: `${site}showcase/media/${s.media}.jpg`, video: s.still ? null : `${site}showcase/media/${s.media}.mp4`,
     url: `${site}showcase/${s.id}/`, up: '../',
     body: `
-  <header class="top"><a class="home" href="../">← All clips</a></header>${html}
+${html}
   <p class="legend">Make your own with your coding agent:</p>
   ${installBox}`,
   }));

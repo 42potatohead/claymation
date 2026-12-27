@@ -86,11 +86,21 @@ export const sd = {
       const bound = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 2 + Math.max(ra, rb);
       segs.push({ f: sd.capsule(a, b, ra, rb), c, bound });
     }
+    // Runs of eight neighbouring segments share one bound, so a long coil (a pond rim, a mat, a rope) skips most
+    // of itself with one distance each instead of testing every segment for every sample.
+    const runs = [];
+    for (let i = 0; i < n; i += 8) {
+      const run = segs.slice(i, i + 8), c = [0, 1, 2].map((k) => run.reduce((sum, g) => sum + g.c[k], 0) / run.length);
+      runs.push({ run, c, bound: Math.max(...run.map((g) => Math.hypot(g.c[0] - c[0], g.c[1] - c[1], g.c[2] - c[2]) + g.bound)) });
+    }
     return (x, y, z) => {
       let d = Infinity;
-      for (const s of segs) {
-        const lower = Math.hypot(x - s.c[0], y - s.c[1], z - s.c[2]) - s.bound;
-        if (lower < d) d = Math.min(d, s.f(x, y, z));
+      for (const r of runs) {
+        if (Math.hypot(x - r.c[0], y - r.c[1], z - r.c[2]) - r.bound >= d) continue;
+        for (const s of r.run) {
+          const lower = Math.hypot(x - s.c[0], y - s.c[1], z - s.c[2]) - s.bound;
+          if (lower < d) d = Math.min(d, s.f(x, y, z));
+        }
       }
       return d;
     };
@@ -191,7 +201,23 @@ export function noise3(x, y, z, seed = 0) { return vnoise(x, y, z, seed); }
 
 // lumps: a few millimetres of uneven pressure all over. size is the lump spacing, amount its depth (world units).
 // dents: thumb presses, n of them, each a shallow round hollow.
-export function handmade(f, { seed = 1, size = 0.35, amount = 0.012, dents = 0, dentSize = 0.12, bounds = null } = {}) {
+export function handmade(f, { seed = 1, size = 0.35, amount = 0.012, dents = 0, dentSize = 0.12, flats = 0, bounds = null } = {}) {
+  // flats: broad facets where a thumb flattened the clay, cut a little under the surface with a soft edge. They
+  // change the outline, which marks in the material cannot.
+  const cuts = [];
+  if (flats && bounds) {
+    const mid = [0, 1, 2].map((k) => (bounds[k] + bounds[k + 3]) / 2), span = Math.min(...[0, 1, 2].map((k) => bounds[k + 3] - bounds[k]));
+    for (let i = 0; i < flats; i++) {
+      // spread over the directions by the golden angle, jittered, then walked in to the surface
+      const y = 1 - 2 * (i + 0.5) / flats, a = i * 2.39996 + hash3(i, 5, 1, seed) * 1.2, q = Math.sqrt(1 - y * y);
+      const dir = [Math.cos(a) * q, y, Math.sin(a) * q], h0 = mid[1] + (bounds[4] - bounds[1] - span) / 2 * y;
+      let t = 0; for (let k = 0; k < 40; k++) { const d = -f(mid[0] + dir[0] * t, h0 + dir[1] * t, mid[2] + dir[2] * t); if (d < 1e-3) break; t += d; }
+      const p = [mid[0] + dir[0] * t, h0 + dir[1] * t, mid[2] + dir[2] * t], e = 0.01;
+      const g = [f(p[0] + e, p[1], p[2]) - f(p[0] - e, p[1], p[2]), f(p[0], p[1] + e, p[2]) - f(p[0], p[1] - e, p[2]), f(p[0], p[1], p[2] + e) - f(p[0], p[1], p[2] - e)];
+      const l = Math.hypot(...g) || 1;
+      cuts.push({ p, n: g.map((v) => v / l), depth: span * (0.012 + 0.016 * hash3(i, 6, 1, seed)), k: span * 0.03, reach: span * 0.3 });
+    }
+  }
   const pres = [];
   if (dents && bounds) {
     const [x0, y0, z0, x1, y1, z1] = bounds;
@@ -204,6 +230,14 @@ export function handmade(f, { seed = 1, size = 0.35, amount = 0.012, dents = 0, 
   return (x, y, z) => {
     let d = f(x, y, z);
     if (d > amount * 4 + 0.02) return d;
+    for (const c of cuts) {
+      // The plane bends away past the thumb's reach, so it can't slice off another part of a curled shape.
+      const ex = x - c.p[0], ey = y - c.p[1], ez = z - c.p[2];
+      let e = ex * c.n[0] + ey * c.n[1] + ez * c.n[2] + c.depth - 1.2 * Math.max(0, Math.hypot(ex, ey, ez) - c.reach);
+      // nor go deeper than a thumb would where the surface bulges up beside it
+      e = Math.min(e, d + c.depth * 1.5);
+      if (e > d - c.k) { const h = Math.max(c.k - Math.abs(d - e), 0) / c.k; d = Math.max(d, e) + h * h * c.k * 0.25; }
+    }
     d += amount * (vnoise(x * s, y * s, z * s, seed) * 0.75 + vnoise(x * s * 2.3, y * s * 2.3, z * s * 2.3, seed + 9) * 0.25);
     for (const p of pres) {
       const q = Math.hypot(x - p[0], y - p[1], z - p[2]) / dentSize;
@@ -310,7 +344,9 @@ export function sculpt(f0, bounds, { detail = 48, maxSamples = 3e6, ao = 1, aoRe
   if (ao > 0) g.setAttribute('color', new THREE.Float32BufferAttribute(occlusion(f, pos, nrm, { strength: ao, reach: aoReach, floor }), 3));
   g.setIndex(idx);
   g.computeBoundingSphere();
-  costs.set(g, { ms: performance.now() - started, cell, triangles: idx.length / 3 });
+  // Cut by its box anywhere but underneath, where pieces are pressed flat on purpose? Say where, for the playground.
+  const cut = ['left', 'right', 'top', 'back', 'front'].filter((_, s) => { const [a, at, way] = [[0, b0, -1], [0, b3, 1], [1, b4, 1], [2, b2, -1], [2, b5, 1]][s]; let n = 0; for (let i = a; i < pos.length; i += 3) if (nrm[i] * way > 0.98 && Math.abs(pos[i] - at) < cell * 0.05) n++; return n > 12; });
+  costs.set(g, { ms: performance.now() - started, cell, triangles: idx.length / 3, ...(cut.length && { cut, stack: new Error().stack }) });
   return g;
 }
 
@@ -346,13 +382,52 @@ float clayNoise(vec3 x){
 float clayFbm(vec3 p){ return clayNoise(p) * 0.55 + clayNoise(p * 2.03 + 7.1) * 0.28 + clayNoise(p * 4.11 + 3.7) * 0.17; }
 `;
 
+// How a thumbed surface really looks: not noise but dabs. Each press of a thumb leaves a shallow cup, the cups meet
+// in soft ridges, and the drag of the skin leaves fine lines along one way in each. A few keep part of a print.
+const GLSL_HAND = /* glsl */`
+uniform float uClayHand;
+vec3 claySlope; float clayFine;
+// Returns the height of the cups. slope is how it changes along p, worked out here rather than by looking three times;
+// fine is the drag and the prints, too small to matter to anything but the light.
+float clayDabs(vec3 p, float pixel, out vec3 slope, out float fine){
+  vec3 c = floor(p - 0.5); float sum = 0.0, best = 9.0, next = 9.0; vec3 id = vec3(0.0), q = vec3(0.0); slope = vec3(0.0); fine = 0.0;
+  for (int i = 0; i < 8; i++) {
+    vec3 g = c + vec3(mod(float(i), 2.0), mod(floor(float(i) / 2.0), 2.0), floor(float(i) / 4.0));
+    vec3 o = vec3(clayHash(g + 3.1), clayHash(g + 31.7), clayHash(g + 57.3)) * 0.6 + 0.2, d = p - g - o; float l = dot(d, d);
+    float w = max(0.0, 1.0 - l / 0.49), k = w * w * (0.25 + 1.5 * clayHash(g + 77.1));   // gone by 0.7, the nearest a dab that is not looked at can be
+    sum += w * k; slope -= d * k;
+    if (l < best) { next = best; best = l; id = g; q = d; } else next = min(next, l);
+  }
+  slope *= -1.5 * 6.0 / 0.49 / 8.0 / (sum + 0.2);
+  if (pixel * 17.0 < 0.4) {
+    float a = clayHash(id + 5.1) * 6.2831, b = clayHash(id + 9.7) * 2.0 - 1.0; vec3 along = normalize(vec3(cos(a), b * 0.7, sin(a))), over = normalize(cross(along, vec3(0.31, 0.9, 0.17)));
+    float mid = smoothstep(0.0, 0.25, next - best);
+    float drag = clayNoise(vec3(dot(q, over) * 17.0, dot(q, along) * 1.6, id.x + id.y * 3.0 + id.z * 7.0)) * (1.0 - smoothstep(0.12, 0.4, pixel * 17.0));
+    float whorl = length(vec2(dot(q, over), dot(q, along) * 0.55 + 0.35)) + 0.03 * clayNoise(p * 4.0);
+    float print = sin(whorl * 95.0) * (1.0 - smoothstep(0.12, 0.42, pixel * 95.0 / 6.2831)) * step(0.86, clayHash(id + 11.3)) * smoothstep(-0.1, 0.5, clayNoise(p * 2.3 + 8.0)) * (1.0 - smoothstep(0.08, 0.2, best)) * mid;
+    fine = mid * smoothstep(0.35, 0.8, clayHash(id + 17.9)) * drag * 0.03 + print * 0.045;
+  }
+  return -log(sum + 0.2) / 8.0 * 1.5;
+}
+float clayHandHeight(vec3 p, float pixel, out vec3 slope, out float fine){
+  const mat3 turn = mat3(0.73, 0.42, -0.54, -0.61, 0.75, -0.24, 0.31, 0.51, 0.8);   // off the axes, or a flat side shows the rows the dabs come in
+  vec3 o = turn * ((p + uClayOff) * uClayScale), s1, s2, squash = vec3(1.3, 0.85, 1.15); float f1, f2; pixel *= uClayScale;
+  o += 0.34 * vec3(clayNoise(o * 0.8), clayNoise(o * 0.8 + 9.0), clayNoise(o * 0.8 + 21.0));
+  float nick = smoothstep(0.55, 0.8, clayNoise(o * 5.3)) * smoothstep(0.1, 0.5, clayNoise(o * 0.9 + 33.0));
+  float worked = smoothstep(-0.55, 0.5, clayNoise(o * 0.55 + 71.0)), big = mix(0.25, 1.0, worked), small = 0.22 * mix(1.0, 0.3, worked), k = uClayDetail * 6.0;   // thumbed here, smoothed there
+  float h = big * clayDabs(o * squash, pixel, s1, f1) + small * clayDabs(o * 2.7 + 5.0, pixel * 2.7, s2, f2);
+  slope = ((big * squash * s1 + small * 2.7 * s2) * turn) * uClayScale * k; fine = (big * f1 + small * f2 - 0.10 * nick) * k;
+  return h * k + fine;
+}
+`;
+
 const GLSL_DETAIL = /* glsl */`
 // Fingerprints: a few loops of fine ridges, stretched and warped like a real print, fading out at their edge.
 float clayPrints(vec3 p){
   // Ridges finer than about two pixels would shimmer into moire, so they fade out with distance instead. Where
   // they have faded out completely, or a piece has no prints, skip the search below: it is the costliest part.
-  float perPixel = length(fwidth(p)) * 1.8 * 120.0 / 6.2831;
-  if (uClayPrints <= 0.0 || perPixel >= 0.16) return 0.0;
+  float perPixel = length(fwidth(p)) * 1.8 * 74.0 / 6.2831;
+  if (uClayPrints <= 0.0 || perPixel >= 0.42) return 0.0;
   vec3 c = floor(p); vec3 f = fract(p); float best = 9.0; vec3 bestCell = vec3(0.0); vec3 bestD = vec3(0.0);
   for (int k = -1; k <= 1; k++) for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
     vec3 g = vec3(float(i), float(j), float(k));
@@ -360,34 +435,85 @@ float clayPrints(vec3 p){
     vec3 d = g + o - f; float l = length(d);
     if (l < best) { best = l; bestCell = c + g; bestD = d; }
   }
-  float present = step(0.5, clayHash(bestCell + 11.3));
+  float present = step(0.62, clayHash(bestCell + 11.3));
   float a = clayHash(bestCell + 5.1) * 6.2831;
   vec3 ax = vec3(cos(a), sin(a) * 0.6, sin(a));
   vec3 q = bestD + ax * dot(bestD, ax) * 0.8;                 // stretch one way: loops, not targets
   float whorl = length(q) + 0.05 * clayNoise(p * 5.0) + 0.02 * clayNoise(p * 13.0);
-  float ridge = (0.5 + 0.5 * sin(whorl * 120.0)) * (1.0 - smoothstep(0.07, 0.16, perPixel));
+  float ridge = (0.5 + 0.5 * sin(whorl * 74.0)) * (1.0 - smoothstep(0.2, 0.42, perPixel));
   float breakup = smoothstep(-0.25, 0.45, clayNoise(p * 7.0 + 2.0));
-  return ridge * breakup * present * (1.0 - smoothstep(0.22, 0.48, best));
+  return ridge * breakup * present * (1.0 - smoothstep(0.16, 0.42, best)) * 0.6;
 }
 float clayHeight(vec3 p){
-  float smudge = clayFbm(p * uClayScale * vec3(1.0, 2.6, 1.0)) * 1.0;      // strokes run roughly along y, like fingers do
+  vec3 o = p + uClayOff;
+  // Strokes run mostly one way, like fingers do, but wander: dead straight ones read as wood grain.
+  float drift = clayNoise(o * uClayScale * 0.45 + 41.0);
+  float smudge = clayFbm(vec3(o.x + 0.22 * drift, (o.y + 0.3 * drift) * 1.9, o.z) * uClayScale);
   // Thumb presses: broad shallow cups with a soft rim, the flat spots a finger leaves when it smooths clay.
-  float press = smoothstep(0.15, 0.75, clayNoise(p * uClayScale * 0.9 + 17.0)) * -0.55;
+  float press = smoothstep(0.15, 0.75, clayNoise(o * uClayScale * 0.9 + 17.0)) * -0.55;
   // Nicks: small irregular dents (a ragged mask, so they never read as round droplets).
   // A wide smoothstep and only a little fine noise in the mask keep their edges soft: with hard, finely ragged
   // edges they read as stamped marks rather than nicks.
-  float pits = smoothstep(0.45, 0.95, clayNoise(p * uClayScale * 6.0) + 0.2 * clayNoise(p * uClayScale * 19.0)) * -0.14;
-  float prints = clayPrints(p * uClayScale * 0.9) * uClayPrints * 0.9;
+  float pits = smoothstep(0.45, 0.95, clayNoise(o * uClayScale * 6.0) + 0.2 * clayNoise(o * uClayScale * 19.0)) * -0.14;
+  float prints = clayPrints(o * uClayScale * 0.9) * uClayPrints * 0.9;
   return (smudge + press + pits + prints) * uClayDetail;
 }
 vec3 clayBump(vec3 surfPos, vec3 surfNorm, float h){
   vec3 sx = dFdx(surfPos), sy = dFdy(surfPos);
   vec3 r1 = cross(sy, surfNorm), r2 = cross(surfNorm, sx);
   float det = dot(sx, r1);
-  vec3 grad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+  if (abs(det) < 1e-10) return surfNorm;                      // a pixel off the edge of a triangle has no slope to read
+  vec2 dh = vec2(dFdx(h), dFdy(h));
+#ifdef CLAY_HAND
+  vec3 hx = dFdx(vClayPos), hy = dFdy(vClayPos);
+  dh = (vec2(dot(claySlope, hx), dot(claySlope, hy)) + vec2(dFdx(clayFine), dFdy(clayFine))) * min(1.0, 0.03 / (length(hx) + length(hy)));       // a sliver of surface seen edge on, not a cliff
+#endif
+  vec3 grad = sign(det) * (dh.x * r1 + dh.y * r2);
+#ifdef CLAY_HAND
+  grad *= smoothstep(0.12, 0.6, dot(surfNorm, normalize(-surfPos)));   // marks on a surface that turns away would flash
+  grad /= max(1.0, length(grad) / (abs(det) * 0.55 + 1e-12));
+#endif
   return normalize(abs(det) * surfNorm - grad);
 }
 `;
+
+// Light goes a little way into clay and comes out coloured, so the edge of its shadow is a warm turn, not a line.
+const WRAP = [`float dotNL = saturate( dot( geometryNormal, directLight.direction ) );
+	vec3 irradiance = dotNL * directLight.color;`, `float clayNL = dot( geometryNormal, directLight.direction );
+	vec3 clayIn = 0.05 + 0.3 * material.diffuseColor;
+	vec3 irradiance = saturate( ( clayNL + clayIn ) / ( 1.0 + clayIn ) ) * directLight.color; float dotNL = saturate( clayNL );`];
+
+// Shadows from a lamp with a size: crisp where a foot meets the table, softer the further they fall.
+const lamp = { value: new THREE.Vector2(0, 0) };        // spread per unit of depth, and the widest blur, in shadow map widths
+// three.js has changed its shadows twice since 0.162: a strength was added in 0.166, and since 0.182 the map is of
+// another kind. That one keeps three's own softness.
+const glslShadow = (chunk) => (/sampler2DShadow/.test(chunk) ? '' : /* glsl */`
+#ifdef USE_SHADOWMAP
+uniform vec2 uClayLamp;
+float clayShadow(sampler2D map, vec2 size, ${/shadowIntensity/.test(chunk) ? 'float strength, ' : ''}float bias, float radius, vec4 coord) {
+  if (uClayLamp.x <= 0.0) return getShadow(map, size, ${/shadowIntensity/.test(chunk) ? 'strength, ' : ''}bias, radius, coord);
+  vec3 c = coord.xyz / coord.w; c.z += bias;
+  if (c.x < 0.0 || c.x > 1.0 || c.y < 0.0 || c.y > 1.0 || c.z > 1.0) return 1.0;
+  float turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831, depth = 0.0, n = 0.0;
+  // how the lit surface itself slopes under the samples, or a wide search would find the table shading the table
+  vec3 px = dFdx(c), py = dFdy(c); float det = px.x * py.y - px.y * py.x;
+  vec2 tilt = abs(det) < 1e-12 ? vec2(0.0) : clamp(vec2(py.y * px.z - px.y * py.z, px.x * py.z - py.x * px.z) / det, -2.5, 2.5);
+  for (int i = 0; i < 12; i++) {
+    float a = turn + float(i) * 2.39996; vec2 o = vec2(cos(a), sin(a)) * (i < 4 ? 3.0 / size.x : sqrt((float(i) - 3.5) / 8.0) * uClayLamp.y);   // the first four look close by, for contact
+    float d = unpackRGBAToDepth(texture2D(map, c.xy + o));
+    if (d < c.z + dot(tilt, o) - length(o) * 0.12) { depth += d; n += 1.0; }
+  }
+  if (n < 0.5) return 1.0;
+  float spread = clamp((c.z - depth / n) * uClayLamp.x, 1.2 / size.x, uClayLamp.y), lit = 0.0;
+  for (int i = 0; i < 20; i++) {
+    float a = turn + float(i) * 2.39996;
+    vec2 o = vec2(cos(a), sin(a)) * sqrt((float(i) + 0.5) / 20.0) * spread;
+    lit += step(c.z + dot(tilt, o) - length(o) * 0.12, unpackRGBAToDepth(texture2D(map, c.xy + o)));
+  }
+  return lit / 20.0;
+}
+#endif
+`);
 
 const allClay = new Set();
 
@@ -398,7 +524,13 @@ const allClay = new Set();
 //   boil     how far the surface crawls between stop-motion frames (world units), 0 to switch it off
 //   shine    0 is chalky new clay, 1 is clay handled warm and smooth
 //   tint     how uneven the colour is (0..1)
-export function clay(color, { detail = 1, prints = 0.6, scale = 4, boil = 0.004, shine = 0.35, tint = 0.5, wax = 1, side = THREE.FrontSide, vertexColors = false } = {}) {
+//   grip     how much darker the hollows of the marks are than their ridges (0..1), the grime and shade that make
+//            prints read as pressed in rather than drawn on
+//   offset   moves the marks, so pieces with the same shape don't carry the same prints
+//   hand     1 for close-ups: thumbed cups that meet in soft ridges, drag lines and light through the edges, in
+//            place of the plainer marks. Costs more to draw, so leave it off for sets and anything small
+//   rest     the geometry has a `rest` attribute, its shape before it was bent: marks stay on the clay as it moves
+export function clay(color, { detail = 1, prints = 0.6, scale = 4, boil = 0.004, shine = 0.35, tint = 0.5, wax = 1, grip = 0, offset = 0, rest = false, hand = 0, side = THREE.FrontSide, vertexColors = false } = {}) {
   const base = new THREE.Color(color);
   const sheen = base.clone().lerp(new THREE.Color(0xffffff), 0.55);
   const m = new THREE.MeshPhysicalMaterial({
@@ -410,28 +542,67 @@ export function clay(color, { detail = 1, prints = 0.6, scale = 4, boil = 0.004,
   const u = {
     uClayDetail: { value: 0.007 * detail }, uClayPrints: { value: prints }, uClayScale: { value: scale },
     uClayBoil: { value: boil }, uClaySeed: { value: 0 }, uClayTint: { value: tint }, uClayWax: { value: wax },
+    uClayGrip: { value: grip }, uClayOff: { value: offset }, uClayLamp: lamp, ...(hand ? { uClayHand: { value: hand } } : {}),
   };
+  if (hand) m.defines = { ...m.defines, CLAY_HAND: '' };
+  if (rest) m.defines = { ...m.defines, CLAY_REST: '' };
   m.userData.clay = u;
   m.onBeforeCompile = (s) => {
+    allClay.add(m);
     Object.assign(s.uniforms, u);
+    const soft = glslShadow(THREE.ShaderChunk.shadowmap_pars_fragment);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
 uniform float uClayBoil; uniform float uClaySeed; varying vec3 vClayPos;
+#ifdef CLAY_REST
+attribute vec3 rest;
+#endif
 ${GLSL_NOISE}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 vClayPos = position;
+#ifdef CLAY_REST
+vClayPos = rest;
+#endif
 transformed += normal * uClayBoil * clayNoise(position * 9.0 + vec3(uClaySeed * 3.17, uClaySeed * 1.91, uClaySeed * 2.53));`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform float uClayDetail; uniform float uClayPrints; uniform float uClayScale; uniform float uClayTint; uniform float uClayWax; varying vec3 vClayPos;
+uniform float uClayDetail; uniform float uClayPrints; uniform float uClayScale; uniform float uClayTint; uniform float uClayWax; uniform float uClayGrip; uniform float uClayOff; varying vec3 vClayPos;
 ${GLSL_NOISE}
+#ifdef CLAY_HAND
+${GLSL_HAND}
+#endif
 ${GLSL_DETAIL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-diffuseColor.rgb *= 1.0 + uClayTint * (0.10 * clayFbm(vClayPos * uClayScale * 0.6 + 4.0) - 0.03 * smoothstep(0.3, 0.9, clayNoise(vClayPos * uClayScale * 3.0)));`)
+diffuseColor.rgb *= 1.0 + uClayTint * (0.10 * clayFbm(vClayPos * uClayScale * 0.6 + 4.0) - 0.03 * smoothstep(0.3, 0.9, clayNoise(vClayPos * uClayScale * 3.0)));
+float clayH;
+#ifdef CLAY_HAND
+clayH = clayHandHeight(vClayPos, length(dFdx(vClayPos)) + length(dFdy(vClayPos)), claySlope, clayFine);
+// traces of other clay left on the fingers, dragged out thin
+vec3 claySm = (vClayPos + uClayOff) * uClayScale;
+float claySmear = smoothstep(0.42, 0.75, clayNoise(vec3(claySm.x * 0.5 + clayNoise(claySm * 0.7) * 0.9, claySm.y * 1.5 + claySm.x * 0.8 + clayNoise(claySm * 0.6 + 5.0), claySm.z * 0.5) + 60.0)) * smoothstep(0.0, 0.5, clayNoise(claySm * 0.5 + 80.0));
+diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.95, 0.9, 0.82), diffuseColor.rgb, 0.45), claySmear * 0.2 * uClayHand * (0.6 + 0.4 * clayNoise(claySm * vec3(9.0, 3.0, 3.0))));
+#else
+clayH = clayHeight(vClayPos);
+#endif
+float clayTone = clayH / max(uClayDetail, 1e-5);
+diffuseColor.rgb *= 1.0 - uClayGrip * 0.42 * (1.0 - smoothstep(-0.9, 1.1, clayTone));`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor = clamp(roughnessFactor + 0.14 * clayFbm(vClayPos * uClayScale * 0.7 + 1.3), 0.08, 1.0);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-normal = clayBump(-vViewPosition, normal, clayHeight(vClayPos));`)
+normal = clayBump(-vViewPosition, normal, clayH);`)
+      .replace('#include <lights_physical_pars_fragment>', hand ? THREE.ShaderChunk.lights_physical_pars_fragment.replace(WRAP[0], WRAP[1]) : '#include <lights_physical_pars_fragment>')
+      .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${soft}`)
+      .replace('#include <lights_fragment_begin>', soft ? THREE.ShaderChunk.lights_fragment_begin.replace('getShadow( directionalShadowMap[ i ]', 'clayShadow( directionalShadowMap[ i ]') : '#include <lights_fragment_begin>')
+      // At the very edge of a shape the highlight sums run away, and one white pixel becomes a glowing bead in the lens.
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+float clayRim = smoothstep(0.0, 0.3, dot(normal, normalize(vViewPosition)));
+reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(1.5)) * clayRim;
+#ifdef USE_CLEARCOAT
+clearcoatSpecularDirect = min(clearcoatSpecularDirect, vec3(3.0)) * clayRim;
+#endif
+#ifdef USE_SHEEN
+sheenSpecularDirect = min(sheenSpecularDirect, vec3(1.0));
+#endif`)
       .replace('#include <opaque_fragment>', `
 { // Wax: light soaks a little way into clay, so its shade is a deeper, richer colour rather than grey,
   // and its edges glow faintly with that colour.
@@ -443,8 +614,9 @@ normal = clayBump(-vViewPosition, normal, clayHeight(vClayPos));`)
 }
 #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'clay2' + (vertexColors ? 'v' : '');
+  m.customProgramCacheKey = () => 'clay3' + (vertexColors ? 'v' : '') + (rest ? 'r' : '') + (hand ? 'h' : '');
   allClay.add(m);
+  m.addEventListener('dispose', () => allClay.delete(m));   // onBeforeCompile puts it back if it is used again
   return m;
 }
 
@@ -553,13 +725,13 @@ export function baked({ crust = 0xc8843f, deep = 0x8a4a1f, pale = 0xe7c58c, crum
 //           panels of a balloon, the stripes of a tent) instead of sculpting a piece per colour. Each extra piece
 //           samples the whole bounds again, so on big pieces this is several times cheaper, and the patches meet
 //           with no gap. The colour argument is then ignored. Keep separate pieces where a seam should show.
-export function piece(f, bounds, color, { seed = 1, lumps = 1, dents = 2, detail = 48, material = {}, floor = 0, ao = 1, paint = null } = {}) {
+export function piece(f, bounds, color, { seed = 1, lumps = 1, dents = 2, flats = 0, detail = 48, material = {}, floor = 0, ao = 1, paint = null } = {}) {
   const span = Math.min(bounds[3] - bounds[0], bounds[4] - bounds[1], bounds[5] - bounds[2]);
-  const shaped = lumps > 0 ? handmade(f, { seed, size: Math.max(0.12, span * 0.35), amount: 0.006 * lumps + span * 0.008 * lumps, dents, dentSize: span * 0.22, bounds }) : f;
+  const shaped = lumps > 0 ? handmade(f, { seed, size: Math.max(0.12, span * 0.35), amount: 0.006 * lumps + span * 0.008 * lumps, dents, dentSize: span * 0.22, flats, bounds }) : f;
   const reach = Math.max(0.08, span * 0.28);
   // Baked occlusion needs a material with vertexColors: true (piece() makes one when given a colour; a shared
   // material from clay(c, { vertexColors: true }) works too). Without it the piece simply has no occlusion.
-  const mat = paint ? clay(0xffffff, { ...material, vertexColors: true }) : color.isMaterial ? color : clay(color, { ...material, vertexColors: true });
+  const mat = paint ? clay(0xffffff, { offset: seed * 1.37, ...material, vertexColors: true }) : color.isMaterial ? color : clay(color, { offset: seed * 1.37, ...material, vertexColors: true });
   const geo = sculpt(shaped, bounds, { detail, ao: mat.vertexColors ? ao : 0, aoReach: reach, floor });
   if (paint) paintGeometry(geo, paint);
   const mesh = new THREE.Mesh(geo, mat);
@@ -851,7 +1023,7 @@ export const LIGHTS = {
 // Builds the backdrop and lights into scene. size is the width of the usable floor (world units).
 // Returns { key, fill, rim, backdrop, setLight(name) }.
 export function claySet(scene, setOpts = {}) {
-  const { backdrop = 0xead2bd, floor = null, size = 6, light = 'studio', sweep = true, back = null, shadowSize = null } = setOpts;
+  const { backdrop = 0xead2bd, floor = null, size = 6, light = 'studio', sweep = true, back = null, shadowSize = null, lampSize = 0 } = setOpts;
   const root = new THREE.Group(); root.name = 'claySet'; scene.add(root);
   const W = size * 2.4, D = size * 1.4, R = size * 0.5, Hh = size * 1.6;
   const geom = sweep ? sweepGeometry(W, D, R, Hh, 48, back ?? size * 0.45) : new THREE.PlaneGeometry(W, D * 2, 1, 1).rotateX(-Math.PI / 2);
@@ -881,6 +1053,9 @@ export function claySet(scene, setOpts = {}) {
   const ss = shadowSize ?? size * 0.7;
   Object.assign(key.shadow.camera, { left: -ss, right: ss, top: ss, bottom: -ss, near: 0.1, far: size * 6 });
   key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 4;
+  // lampSize: how wide the key lamp is for its distance. 0 keeps one softness everywhere; 0.1 is a softbox.
+  lamp.value.set(lampSize * 1.6, (lampSize * 1.6) / (2 * ss));     // the depth range below is 3.2 ss
+  if (lampSize > 0) Object.assign(key.shadow, { normalBias: 0.004, bias: -0.0006 });
   const fill = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
   const rim = new THREE.DirectionalLight(0xffffff, 1);
   root.add(key, key.target, fill, rim);
@@ -888,6 +1063,7 @@ export function claySet(scene, setOpts = {}) {
   out.setLight = (name) => {
     const [kc, ki, kd, fs, fg, fi, rc, ri, ex] = LIGHTS[name] || name;
     key.color.set(kc); key.intensity = ki; key.position.set(kd[0], kd[1], kd[2]).multiplyScalar(size / 4);
+    if (lampSize > 0) { const far = key.position.length(); Object.assign(key.shadow.camera, { near: Math.max(0.1, far - 1.6 * ss), far: far + 1.6 * ss }); key.shadow.camera.updateProjectionMatrix(); }
     fill.color.set(fs); fill.groundColor.set(fg); fill.intensity = fi;
     rim.color.set(rc); rim.intensity = ri; rim.position.set(-kd[0] * 0.6, kd[1] * 0.8, -Math.abs(kd[2]) - 2).multiplyScalar(size / 4);
     out.exposure = ex;

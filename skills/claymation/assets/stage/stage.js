@@ -9,6 +9,8 @@
 // note and button elements for the loading text and the pause button, pixelRatio cap (default 2), and maxPixels,
 // the most pixels a frame may have (default 2.2 million, about 1920x1150).
 //
+// keys: Space pauses and s saves a PNG. On for a full page, off for a canvas inside one, where Space should scroll.
+//
 // Speed: clay is heavy to shade (a physical material with finger marks worked out per pixel, soft shadows and a
 // lens), so a frame is never drawn at more than maxPixels, however sharp the screen; the lens and grain hide the
 // difference. If frames still run long on a slow GPU, the page lowers its resolution a step at a time until they
@@ -18,11 +20,11 @@
 import * as THREE from 'three';
 import { createStage } from '../lib/claystage.js';
 
-export async function mountStage({ scene, canvas, params = new URLSearchParams(), overrides: extra = {}, note = null, button = null, pixelRatio = 2, maxPixels = 2.2e6 } = {}) {
+export async function mountStage({ scene, canvas, params = new URLSearchParams(), overrides: extra = {}, note = null, button = null, pixelRatio = 2, maxPixels = 2.2e6, keys = !canvas, clear = false } = {}) {
   const mod = typeof scene === 'string' ? await import(new URL(scene, document.baseURI).href) : scene;
   const fullPage = !canvas;
   if (!canvas) { canvas = document.createElement('canvas'); document.body.prepend(canvas); }
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: clear, antialias: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
   const size = () => [canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight];
   let quality = 1;   // lowered by the frame timer below when the GPU cannot keep up
   const dpr = () => {
@@ -41,7 +43,9 @@ export async function mountStage({ scene, canvas, params = new URLSearchParams()
   // Sculpting is synchronous and takes a second or two: let the page paint the note first.
   await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
   const [w, h] = size();
+  if (clear) { overrides.lens = overrides.lens === false ? false : { ...overrides.lens, clear: true, vignette: 0 }; renderer.setClearColor(0, 0); }
   const stage = await createStage(mod, { renderer, width: w, height: h, overrides });
+  if (clear) { for (const o of stage.live?.bleeds ?? []) o.visible = false; stage.set.backdrop.visible = false; stage.scene.background = null; }
   if (fullPage && mod.meta?.set?.backdrop != null) document.body.style.background = '#' + new THREE.Color(mod.meta.set.backdrop).getHexString();
 
   let controls = null, dirty = false;
@@ -89,11 +93,12 @@ export async function mountStage({ scene, canvas, params = new URLSearchParams()
   if (button && params.get('ui') !== '0') { button.hidden = false; button.onclick = () => (playing ? pause() : play()); label(); }
 
   const onKey = (e) => {
-    if (e.target.closest?.('input, textarea, [contenteditable]')) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target.closest?.('input, textarea, select, button, a, dialog, [contenteditable]')) return;
     if (e.code === 'Space') { e.preventDefault(); playing ? pause() : play(); }
     if (e.key === 's') { stage.redraw(); canvas.toBlob((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `clay-${stage.clock.frame}.png`; a.click(); }); }
   };
-  addEventListener('keydown', onKey);
+  if (keys) addEventListener('keydown', onKey);
 
   const fit = () => {
     renderer.setPixelRatio(dpr());

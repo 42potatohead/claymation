@@ -197,7 +197,7 @@ test('a page can embed the stage in its own canvas and read the backdrop colour'
   stage.dispose();
 });
 
-// The landing page's own inline script, run as written: hero canvas, sky colour, play only on screen, a pause button.
+// The landing page's own inline script, run as written: hero canvas, no paper behind it, play only on screen, a pause button.
 async function landing({ reducedMotion = false } = {}) {
   const fs = await import('node:fs'), os = await import('node:os');
   const page = fakePage({ reducedMotion });
@@ -209,10 +209,10 @@ async function landing({ reducedMotion = false } = {}) {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'landing-')), 'page.mjs');
   fs.writeFileSync(file, code);
   const button = { textContent: '', attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, onclick: null };
-  const css = {}, io = [];
+  const io = [];
   document.baseURI = pathToFileURL(dir + '/').href;
   document.getElementById = (id) => ({ hero: page.canvas, toggle: button })[id];
-  document.documentElement = { style: { setProperty: (k, v) => { css[k] = v; } } };
+  page.canvas.parentElement = { classList: { add() {} } };
   globalThis.location = { search: '' };
   globalThis.IntersectionObserver = class { constructor(cb) { io.push(cb); } observe() {} };
   const done = import(pathToFileURL(file).href);
@@ -221,12 +221,13 @@ async function landing({ reducedMotion = false } = {}) {
   const stage = globalThis.__stage;
   const show = (on) => io.forEach((cb) => cb([{ isIntersecting: on }]));
   const moving = () => { const f = stage.clock.frame; page.run(400); return stage.clock.frame !== f; };
-  return { stage, button, css, show, moving };
+  return { stage, button, show, moving };
 }
 
-test('the landing page matches its sky, plays on screen only, and can be paused', async () => {
-  const { stage, button, css, show, moving } = await landing();
-  assert.match(css['--sky'], /^rgb\(\d+ \d+ \d+\)$/);
+test('the landing page lets its own sky through, plays on screen only, and can be paused', async () => {
+  const { stage, button, show, moving } = await landing();
+  assert.equal(stage.set.backdrop.visible, false, 'no paper behind the island'); assert.ok(stage.meta.lens.clear);
+  assert.ok(stage.live.bleeds.length && stage.live.bleeds.every((o) => !o.visible), 'nothing is cut by the edge of the canvas');
   assert.equal(stage.meta.lens.vignette, 0);
   assert.ok(moving(), 'plays in view');
   show(false); assert.ok(!moving(), 'rests off screen');

@@ -9,7 +9,7 @@
        /pages/landing/. Swap the scene for your own in the mountStage call at the bottom. -->
   <script type="importmap">
     { "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js",
+      "three": "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.min.js",
       "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/"
     } }
   </script>
@@ -19,7 +19,7 @@
     :root {
       --sky: #9fd3ea; --sky-deep: #7cbcd8; --ink: #2f3a40; --ink-soft: #4f5d64;
       --cream: #fbf4e8; --red: #e5533d; --red-lip: #b83a28; --grass: #8cc66a; --grass-lip: #5f9a45;
-      --round: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
+      --round: Archivo, system-ui, sans-serif;
     }
     * { box-sizing: border-box; }
     html { background: var(--sky); }
@@ -33,10 +33,9 @@
     .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: center; gap: 8px; padding: 0 clamp(20px, 5vw, 64px); min-height: min(78vh, 760px); }
     .hero h1 { font-size: clamp(40px, 5.4vw, 74px); line-height: 1.02; letter-spacing: -.025em; margin: 0 0 18px; font-weight: 900; }
     .hero p { font-size: clamp(18px, 1.5vw, 21px); color: var(--ink-soft); max-width: 30ch; margin: 0 0 30px; }
-    .scene { position: relative; height: min(70vh, 640px); min-height: 340px; }
-    /* Soft edges, so the set's backdrop melts into the page instead of ending at a hard rectangle. */
-    .scene canvas { width: 100%; height: 100%; display: block;
-      -webkit-mask-image: radial-gradient(ellipse 60% 58% at 50% 50%, #000 62%, transparent 100%); mask-image: radial-gradient(ellipse 60% 58% at 50% 50%, #000 62%, transparent 100%); }
+    .scene { position: relative; height: min(70vh, 640px); min-height: 340px; background: url(hero.webp) center / auto 100% no-repeat; }
+    .scene.live { background: none; }     /* a picture of the island until the island is there */
+    .scene canvas { width: 100%; height: 100%; display: block; }
 
     /* Anything that moves for more than a few seconds gets a way to stop it. */
     .toggle { position: absolute; right: 12%; bottom: 10%; width: 44px; height: 44px; border: 0; border-radius: 50%; cursor: pointer;
@@ -44,7 +43,7 @@
     .toggle:active { transform: translateY(3px); box-shadow: inset 0 2px 0 #fff, 0 1px 0 #d9c8ad; }
     .toggle:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 
-    .btn { display: inline-block; padding: 15px 26px; border-radius: 999px; font-weight: 800; text-decoration: none; margin: 0 10px 10px 0;
+    .btn { display: inline-block; padding: 15px 26px; border-radius: 10px; font-weight: 800; text-decoration: none; margin: 0 10px 10px 0;
            transition: transform .08s, box-shadow .08s; }
     .btn.primary { background: var(--red); color: #fff; box-shadow: inset 0 2px 0 #fff4, 0 5px 0 var(--red-lip), 0 9px 18px #0002; }
     .btn.quiet { background: var(--cream); box-shadow: inset 0 2px 0 #fff, 0 5px 0 #d9c8ad, 0 9px 18px #0001; }
@@ -52,7 +51,7 @@
     .btn:focus-visible, nav a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 
     .features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; padding: 40px clamp(20px, 5vw, 64px) 70px; }
-    .card { background: var(--cream); border-radius: 28px; padding: 26px 26px 22px; box-shadow: inset 0 3px 0 #fff, 0 7px 0 #d9c8ad, 0 14px 26px #0001; }
+    .card { background: var(--cream); border-radius: 14px; padding: 26px 26px 22px; }
     .card h3 { margin: 14px 0 6px; font-size: 21px; font-weight: 900; }
     .card p { margin: 0; color: var(--ink-soft); font-size: 17px; }
     .blob { width: 54px; height: 54px; border-radius: 46% 54% 50% 50% / 55% 48% 52% 45%; box-shadow: inset -5px -7px 0 #0002, inset 4px 5px 0 #fff5; }
@@ -89,7 +88,7 @@
     <section class="features" id="features">
       <div class="card"><div class="blob" style="background:#ffd35c"></div><h3>One look, whole day</h3><p>Sun, cloud and rain arrive as little scenes you read in a second.</p></div>
       <div class="card"><div class="blob" style="background:var(--sky-deep)"></div><h3>Gentle alerts</h3><p>A nudge an hour before the rain, never a siren for a drizzle.</p></div>
-      <div class="card"><div class="blob" style="background:var(--grass)"></div><h3>Made by hand</h3><p>Every sky is modelled in clay and animated a frame at a time.</p></div>
+      <div class="card"><div class="blob" style="background:var(--grass)"></div><h3>Made of clay, sort of</h3><p>Every sky is code, sculpted and lit in your browser.</p></div>
     </section>
   </main>
 
@@ -98,11 +97,9 @@
   <script type="module">
     import { mountStage } from '../../stage/stage.js';
     const canvas = document.getElementById('hero');
-    // No lens vignette here: the page, not the frame, is the edge of the picture.
-    const stage = await mountStage({ scene: '../../scenes/balloon-hill.js', canvas, params: new URLSearchParams(location.search),
-                                     overrides: { lens: { focus: 0.5, band: 0.3, blur: 2, vignette: 0 } } });
-    // Match the page's sky to the sky as rendered (light and tone change the backdrop's colour a little).
-    document.documentElement.style.setProperty('--sky', stage.sample(0.5, 0.06));
+    // clear: the paper behind the set is left out, so the island floats on whatever colour the page is.
+    const stage = await mountStage({ scene: '../../scenes/balloon-hill.js', canvas, clear: true, params: new URLSearchParams(location.search) });
+    canvas.parentElement.classList.add('live');
     // Play only while the hero is on screen, and only if nobody asked for stillness: people who set reduced motion
     // start on a still frame, and anyone can stop or start it with the button.
     const button = document.getElementById('toggle');

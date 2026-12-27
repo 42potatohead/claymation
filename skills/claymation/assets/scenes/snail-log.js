@@ -98,7 +98,7 @@ export function build({ THREE, kit, scene, camera, aspect }) {
     const u = 0.1 + k * 0.078, [x, y] = spine(u), len = 0.17 * (1 - 0.72 * (u - 0.1) / 0.86);
     for (const side of [-1, 1]) frondF = op.union(frondF, sd.ellipsoid(x + 0.02, y - 0.015, side * len * 0.75, 0.038, 0.016, len * 0.8));
   }
-  const frond = piece(frondF, [-0.06, -0.06, -0.2, 1.0, 0.7, 0.2], 0x689a58, { seed: 60, lumps: 0.3, dents: 0, detail: 120, material: { wax: 0.7 } });
+  const frond = piece(frondF, [-0.06, -0.06, -0.3, 1.0, 0.7, 0.3], 0x689a58, { seed: 60, lumps: 0.3, dents: 0, detail: 120, material: { wax: 0.7 } });
   const fern = (x, z, s, ry, n = 6) => {
     const g = new THREE.Group();
     for (let k = 0; k < n; k++) { const f = frond.clone(); f.rotation.set(0, (k / n) * Math.PI * 2 + 0.3 * Math.sin(k * 3), 0.12 * Math.sin(k * 5.1)); f.scale.setScalar(0.85 + 0.25 * ((k * 7) % 3) / 2); g.add(f); }

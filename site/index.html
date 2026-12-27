@@ -2,71 +2,136 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>claymation: stop-motion clay in three.js, live</title>
-  <meta name="description" content="Live demos of claymation, an agent skill that makes stop-motion clay scenes, loops, web pages and games in three.js.">
-  <!-- The index of the GitHub Pages site. The workflow in .github/workflows/pages.yml puts it next to the skill's
-       assets folder, so every link here opens the same files the skill ships. -->
-  <style>
-    :root { --bg: #f3e6d4; --ink: #33291f; --soft: #6b5a49; --cream: #fffaf2; --lip: #dcc6a6; --red: #e5533d; --red-lip: #b83a28;
-            --round: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; }
-    * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--ink); font: 500 17px/1.55 var(--round); }
-    a { color: inherit; }
-    main { max-width: 1080px; margin: 0 auto; padding: 48px 22px 64px; }
-    h1 { font-size: clamp(42px, 7vw, 72px); line-height: 1; letter-spacing: -.03em; margin: 0 0 12px; font-weight: 900; }
-    .lead { font-size: 20px; color: var(--soft); max-width: 44ch; margin: 0 0 26px; }
-    .btn { display: inline-block; padding: 13px 22px; border-radius: 999px; font-weight: 800; text-decoration: none; margin: 0 10px 12px 0; }
-    .btn.primary { background: var(--red); color: #fff; box-shadow: inset 0 2px 0 #fff4, 0 5px 0 var(--red-lip), 0 9px 18px #0002; }
-    .btn.quiet { background: var(--cream); box-shadow: inset 0 2px 0 #fff, 0 5px 0 var(--lip), 0 9px 18px #0001; }
-    .btn:active { transform: translateY(4px); }
-    .btn:focus-visible, .card a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
-    h2 { font-size: 26px; margin: 46px 0 16px; font-weight: 900; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 22px; }
-    .card { background: var(--cream); border-radius: 26px; overflow: hidden; box-shadow: inset 0 3px 0 #fff, 0 7px 0 var(--lip), 0 14px 26px #0001; }
-    .card img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #e8d6bd; }
-    .card div { padding: 16px 20px 18px; }
-    .card h3 { margin: 0 0 4px; font-size: 20px; font-weight: 900; }
-    .card p { margin: 0 0 10px; color: var(--soft); font-size: 15px; font-style: italic; }
-    .card nav { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
-    .card nav a { font-weight: 800; font-size: 15px; }
-    .card nav a.remix { margin-left: auto; color: var(--red-lip); }
-    pre { background: var(--cream); border-radius: 18px; padding: 16px 20px; overflow-x: auto; box-shadow: inset 0 3px 0 #fff, 0 5px 0 var(--lip); font-size: 15px; }
-    footer { margin-top: 40px; color: var(--soft); font-size: 15px; }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>claymation: draw something and it comes alive in clay</title>
+  <meta name="description" content="Draw something and it comes alive in clay. A stop-motion clay kit for three.js that your coding agent already knows how to use. Free and open source.">
+  <!-- The front page of the site. site/build.mjs puts it next to the skill's assets folder, so what gets drawn
+       here runs the same files the skill ships (assets/scenes/doodle.js). -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M7 28C3 20 7 5 16 4s14 14 9 24q-9 3-18 0z' fill='%23d9472f'/><circle cx='12.500' cy='13' r='4' fill='%23fff'/><circle cx='20' cy='13' r='4' fill='%23fff'/><circle cx='12' cy='13.500' r='2' fill='%23211'/><circle cx='19.500' cy='13.500' r='2' fill='%23211'/></svg>">
+  <link rel="preload" href="draw/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.min.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/"
+    } }
+  </script>
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.min.js">
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/postprocessing/EffectComposer.js">
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/postprocessing/RenderPass.js">
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/postprocessing/ShaderPass.js">
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/postprocessing/OutputPass.js">
+  <link rel="modulepreload" href="draw/draw.js">
+  <link rel="modulepreload" href="stage/stage.js">
+  <link rel="modulepreload" href="lib/claykit.js">
+  <link rel="modulepreload" href="lib/claydoodle.js">
+  <link rel="modulepreload" href="lib/clayalive.js">
+  <link rel="modulepreload" href="lib/claystage.js">
+  <link rel="modulepreload" href="lib/claypost.js">
+  <link rel="modulepreload" href="scenes/doodle.js">
+  <link rel="stylesheet" href="draw/draw.css">
 </head>
 <body>
 <main>
-  <h1>claymation</h1>
-  <p class="lead">An agent skill that turns a sentence into stop-motion clay: scenes, loops, web pages and games, all in three.js code. Everything below runs live in your browser.</p>
-  <a class="btn primary" href="games/pad-hop/">Play Pad Hop</a>
-  <a class="btn quiet" href="showcase/">Clips and their prompts</a>
-  <a class="btn quiet" href="playground/">Open the playground</a>
-  <a class="btn quiet" href="pages/landing/">See a landing page with a clay hero</a>
-  <a class="btn quiet" href="https://github.com/fournarin/claymation">Get the skill on GitHub</a>
+  <section class="table" id="table" aria-label="Drawing paper">
+    <canvas id="set" aria-label="Drawing paper. Draw a closed shape and it becomes a clay creature. Without a pointer, use the button Draw one for me."></canvas>
+    <svg class="sketch" id="sketch" viewBox="0 0 100 100" aria-hidden="true"><filter id="wax" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -7 4.6"/><feComposite in="SourceGraphic" operator="in"/></filter><path pathLength="1" d="M8 62C8.67 58.3 11.7 46.7 12 40C12.3 33.3 10.2 27.5 10 22C9.83 16.5 9.33 8.33 11 7C12.7 5.67 17.3 11.8 20 14C22.7 16.2 24.3 19 27 20C29.7 21 33.2 21.2 36 20C38.8 18.8 41.2 15.5 44 13C46.8 10.5 51.3 4.17 53 5C54.7 5.83 53.8 13.2 54 18C54.2 22.8 53.3 29.2 54 34C54.7 38.8 56 44.2 58 47C60 49.8 63.2 50.7 66 51C68.8 51.3 72.3 50.8 75 49C77.7 47.2 80.2 43.5 82 40C83.8 36.5 84.2 30 86 28C87.8 26 91.5 26.7 93 28C94.5 29.3 95.5 32 95 36C94.5 40 92.5 47.7 90 52C87.5 56.3 84.3 59.5 80 62C75.7 64.5 67 64 64 67C61 70 62.5 75.3 62 80C61.5 84.7 62.3 92.2 61 95C59.7 97.8 56.2 97 54 97C51.8 97 49 97.5 48 95C47 92.5 48.3 85.5 48 82C47.7 78.5 48 75.5 46 74C44 72.5 39 72.8 36 73C33 73.2 29.5 72.8 28 75C26.5 77.2 27.3 82.5 27 86C26.7 89.5 27.3 94.2 26 96C24.7 97.8 21.2 97.2 19 97C16.8 96.8 13.8 97.5 13 95C12.2 92.5 14.2 85.8 14 82C13.8 78.2 13 75 12 72C11 69 8.67 65.3 8 64"/></svg>
+    <canvas id="ink" aria-hidden="true"></canvas>
+    <header>
+      <a class="home" href="./">claymation</a>
+      <button type="button" id="sound">Mute</button>
+      <a class="wide" href="showcase/">Films</a>
+      <a class="wide" href="playground/">Playground</a>
+      <a href="https://github.com/fournarin/claymation">GitHub</a>
+    </header>
+    <div class="say">
+      <h1>Draw something. It comes alive <br>in clay.</h1>
+      <p class="what" id="what">No video, no AI. Your browser sculpts it from code.</p>
+    </div>
+    <script>
+      // A link to a film: say so from the first moment, and leave our cat out of it.
+      if (location.hash.split('.')[1]) {
+        const SAY = {
+          th: ['มีคนปั้นสิ่งนี้ให้คุณ', 'รอสักครู่ กำลังจัดฉากดินปั้น'], es: ['Alguien hizo esto para ti.', 'Un momento, lo estamos montando en plastilina.'], fr: ['Quelqu’un a fait ceci pour vous.', 'Un instant, la pâte à modeler se met en place.'],
+          de: ['Das hat jemand für dich gemacht.', 'Einen Moment, die Knete wird aufgebaut.'], pt: ['Alguém fez isto para você.', 'Um momento, a massinha está sendo montada.'], ja: ['あなたへの贈りものです。', '少しお待ちください。粘土で準備しています。'], zh: ['有人为你做了这个。', '请稍等，黏土正在布置中。'],
+        };
+        const lang = navigator.language.slice(0, 2); window.gift = SAY[lang] ?? ['Somebody made this for you.', 'One moment. It is being set up in clay.'];
+        document.documentElement.classList.add('gift'); const [h, p] = [document.querySelector('.say h1'), document.querySelector('#what')]; [h.textContent, p.textContent] = window.gift; if (SAY[lang]) h.lang = p.lang = lang;
+      }
+    </script>
+    <p class="hint" id="hint"></p>
+    <div class="bench">
+      <div class="lumps" id="lumps" role="radiogroup" aria-label="Clay colour"></div>
+      <div class="acts">
+        <button type="button" id="undo" disabled>Undo</button>
+        <button type="button" id="clear">Clear</button>
+        <button type="button" id="one">Draw one<span class="wide"> for me</span></button>
+        <button type="button" id="keep" disabled>Keep it</button>
+      </div>
+    </div>
+    <p class="sr" id="say" role="status"></p>
+  </section>
 
-  <h2>Scenes</h2>
-  <p>Each opens in the viewer. In Orbit you can drag to look around the set. Space pauses, and <b>s</b> saves a PNG.
-    <b>Remix the code</b> opens the scene in the playground, where you can change it and share what you make as a link.</p>
-  <div class="grid">
-    <article class="card"><img src="gallery/lily-pond.webp" alt="A clay frog hopping between lily pads on a little clay pond" loading="lazy">
-      <div><h3>Lily pond</h3><p>"A frog hopping between lily pads on a little clay pond, stop-motion, seamless loop."</p>
-      <nav><a href="stage/?scene=../scenes/lily-pond.js">Open</a><a href="stage/?scene=../scenes/lily-pond.js&amp;light=golden">Golden hour</a><a href="stage/?scene=../scenes/lily-pond.js&amp;orbit">Orbit</a><a class="remix" href="playground/#example=lily-pond">Remix the code</a></nav></div></article>
-    <article class="card"><img src="gallery/breakfast.webp" alt="A clay breakfast on a wooden table: egg on toast, strawberries, a steaming mug, jam and daisies" loading="lazy">
-      <div><h3>Breakfast</h3><p>"A clay breakfast on a wooden table: fried egg on toast, strawberries, a mug of coffee with steam, jam and daisies."</p>
-      <nav><a href="stage/?scene=../scenes/breakfast.js">Open</a><a href="stage/?scene=../scenes/breakfast.js&amp;light=golden">Golden hour</a><a href="stage/?scene=../scenes/breakfast.js&amp;orbit">Orbit</a><a class="remix" href="playground/#example=breakfast">Remix the code</a></nav></div></article>
-    <article class="card"><img src="gallery/balloon-hill.webp" alt="A clay hot-air balloon bobbing beside a floating island with a cottage and a tree" loading="lazy">
-      <div><h3>Balloon island</h3><p>"A hot-air balloon bobbing beside a little floating clay island with a cottage and a tree, birds and clouds drifting by."</p>
-      <nav><a href="stage/?scene=../scenes/balloon-hill.js">Open</a><a href="stage/?scene=../scenes/balloon-hill.js&amp;light=night">At night</a><a href="stage/?scene=../scenes/balloon-hill.js&amp;orbit">Orbit</a><a class="remix" href="playground/#example=balloon-hill">Remix the code</a></nav></div></article>
-    <article class="card"><img src="gallery/snail-log.webp" alt="A clay snail on a mossy log among ferns and fallen leaves" loading="lazy">
-      <div><h3>Snail on a log</h3><p>"A clay snail on a mossy log in a little wood pokes out its eye stalks and looks around, then tucks them back."</p>
-      <nav><a href="stage/?scene=../scenes/snail-log.js">Open</a><a href="stage/?scene=../scenes/snail-log.js&amp;light=golden">Golden hour</a><a href="stage/?scene=../scenes/snail-log.js&amp;orbit">Orbit</a><a class="remix" href="playground/#example=snail-log">Remix the code</a></nav></div></article>
-  </div>
+  <a class="under" href="#films"><span>Free and open source: clay films<span class="wide"> from your coding agent</span></span><span aria-hidden="true">↓</span></a>
 
-  <h2>Make your own</h2>
-  <pre><code>npx skills add fournarin/claymation</code></pre>
-  <p>Then ask your coding agent for something in clay, like <i>"a clay cat asleep on a windowsill while rain runs down the glass, as a 6 second loop."</i></p>
-  <footer>MIT licensed. Made with three.js 0.162. <a href="https://github.com/fournarin/claymation">github.com/fournarin/claymation</a></footer>
+  <section id="films">
+    <h2>Your coding agent can make the whole film.</h2>
+    <p class="lead">Install claymation, describe a scene, and Claude Code, Codex or Cursor writes it in three.js and renders an MP4. Every shape is made in code, with no downloaded models and no video AI.</p>
+    <ul class="films">
+      <li><a href="showcase/balloon-festival/"><video src="showcase/media/balloons.mp4" poster="showcase/media/balloons.jpg" muted loop playsinline preload="none"></video><p>A hot air balloon festival over hills, wide 16:9 loop.<small>One sentence, 5 rounds by the agent, 11 minutes</small></p></a></li>
+      <li><a href="showcase/breakfast/"><video src="showcase/media/breakfast.mp4" poster="showcase/media/breakfast.jpg" muted loop playsinline preload="none"></video><p>A clay breakfast on a wooden table: fried egg on toast, strawberries, a mug of coffee with steam, jam and daisies.<small>Worked example, built up over many rounds</small></p></a></li>
+      <li><a href="showcase/lily-pond/"><video src="showcase/media/lily-pond.mp4" poster="showcase/media/lily-pond.jpg" muted loop playsinline preload="none"></video><p>A frog hopping between lily pads on a little clay pond, stop-motion, seamless loop.<small>Worked example</small></p></a></li>
+      <li><a href="showcase/hello/"><video src="showcase/media/clay-letters.mp4" poster="showcase/media/clay-letters.jpg" muted loop playsinline preload="none"></video><p>Rolled clay letters spelling HELLO hop one after another on a craft table.<small>Worked example</small></p></a></li>
+      <li><a href="games/pad-hop/"><video src="showcase/media/pad-hop.mp4" poster="showcase/media/pad-hop.jpg" muted loop playsinline preload="none"></video><p>A frog crosses an endless pond by hopping onto drifting lily pads.<small>A game you can play</small></p></a></li>
+    </ul>
+  </section>
+
+  <section class="start" id="install">
+    <div>
+      <h2>Get the clay.</h2>
+      <p>One install, MIT licence, nothing to sign up for.</p>
+    </div>
+    <div>
+      <h3>With a coding agent</h3>
+      <div class="cmd"><code id="cmd">npx skills add fournarin/claymation</code><button type="button" data-copy="#cmd">Copy</button></div>
+      <p>Works in Claude Code, Codex, Cursor and others. Then ask for something, such as “a clay cat asleep on a windowsill in the rain, as a loop”. You need Node 22.20 or newer, and ffmpeg for video. A scene takes an agent somewhere from 3 to 21 minutes.</p>
+      <h3>In your own code</h3>
+      <div class="cmd"><code id="npm">npm install claymation three@0.162.0</code><button type="button" data-copy="#npm">Copy</button></div>
+      <p>Plain ES modules for three.js. <a href="playground/">Edit a scene in the playground</a> first if you want to see how one is written.</p>
+    </div>
+  </section>
 </main>
+<footer><a href="showcase/">Films and prompts</a><a href="playground/">Playground</a><a href="pages/landing/">A page with a clay hero</a><a href="https://www.npmjs.com/package/claymation">npm</a><a href="https://github.com/fournarin/claymation">Source on GitHub</a></footer>
+
+<dialog id="shelf" aria-labelledby="shelfName">
+  <div class="card">
+    <button type="button" class="cross" id="cross" aria-label="Close">×</button>
+    <div class="shot">
+      <div class="frame"><div id="screen"></div></div>
+      <fieldset class="places"><legend class="sr">Where they perform</legend>
+        <label><input type="radio" name="place" value="pond" checked><span>In a pond</span></label><label><input type="radio" name="place" value="hill"><span>On a hill</span></label><label><input type="radio" name="place" value="hello"><span>With words</span></label><label><input type="radio" name="place" value="paper"><span>On paper</span></label>
+      </fieldset>
+      <label id="spell" hidden><span>Your words</span><input id="word" value="HELLO" maxlength="40" autocomplete="off" spellcheck="false" enterkeyhint="done"></label><p id="lost" role="status"></p>
+      <button type="button" id="recast" hidden>Swap who is in front</button>
+    </div>
+    <div class="take">
+      <h2 id="shelfName" tabindex="-1">Your film is ready.</h2>
+      <button type="button" class="go" id="saveFilm">Save the film</button>
+      <button type="button" id="savePicture">Save a picture</button>
+      <button type="button" id="copyLink">Copy the link</button>
+      <p class="note" id="note" role="status"></p>
+      <details class="more"><summary>For developers</summary><p>Put it on a page of yours, or have your coding agent film it in any scene you describe.</p><button type="button" id="copyPage">Copy it for a web page</button><br><button type="button" id="copyCode">Copy it for my agent</button></details>
+      <p class="star">claymation is free and open source. <a href="https://github.com/fournarin/claymation">Star it on GitHub</a><br>Nothing you draw is uploaded.</p>
+      <button type="button" class="close" id="close">Back to the paper</button>
+    </div>
+  </div>
+</dialog>
+<pre id="code" hidden></pre>
+<script>
+  // The words and links work without the clay. If it can't be drawn, say so instead of leaving dead buttons.
+  function noClay(why) {
+    if (!sessionStorage.getItem('again')) { sessionStorage.setItem('again', '1'); return location.reload(); }     // once by itself: most of the time that is all it takes
+    document.documentElement.classList.add('broken'); const p = document.querySelector('.say .what'), b = document.createElement('button'); p.textContent = why; b.textContent = 'Reload'; b.className = 'again'; b.onclick = () => location.reload(); p.append(' ', b); }
+</script>
+<script type="module" src="draw/draw.js" onerror="noClay('Part of the page did not arrive.')"></script>
 </body>
 </html>

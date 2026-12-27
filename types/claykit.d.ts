@@ -47,7 +47,7 @@ export declare const op: {
 
 export declare function noise3(x: number, y: number, z: number, seed?: number): number;
 
-export interface HandmadeOptions { seed?: number; size?: number; amount?: number; dents?: number; dentSize?: number; bounds?: Bounds | null }
+export interface HandmadeOptions { seed?: number; size?: number; amount?: number; dents?: number; dentSize?: number; /** Broad facets where a thumb flattened the clay. Needs bounds. */ flats?: number; bounds?: Bounds | null }
 /** Lumps and thumb dents baked into a shape. */
 export declare function handmade(f: Shape, options?: HandmadeOptions): Shape;
 
@@ -70,6 +70,14 @@ export interface ClayOptions {
   shine?: number;
   tint?: number;
   wax?: number;
+  /** How much darker the hollows of the marks are than their ridges, 0 to 1. */
+  grip?: number;
+  /** Moves the marks, so pieces of the same shape don't carry the same prints. */
+  offset?: number;
+  /** 1 for close-ups: thumbed cups, drag lines and light through the edges, in place of the plainer marks. */
+  hand?: number;
+  /** The geometry has a `rest` attribute, its shape before it was bent, and the marks follow that. */
+  rest?: boolean;
   side?: THREE.Side;
   vertexColors?: boolean;
 }
@@ -104,7 +112,7 @@ export declare function bead(color?: ColorLike, options?: { gloss?: number }): T
 /** A white ball with a bead pupil, looking along +z. userData.pupil is the pupil mesh. */
 export declare function eye(radius?: number, options?: { white?: ColorLike; pupil?: ColorLike; pupilSize?: number }): THREE.Group;
 
-export interface PieceOptions { seed?: number; lumps?: number; dents?: number; detail?: number; material?: ClayOptions; floor?: number; ao?: number; paint?: (x: number, y: number, z: number, normal: THREE.Vector3) => ColorLike | null }
+export interface PieceOptions { seed?: number; lumps?: number; dents?: number; flats?: number; detail?: number; material?: ClayOptions; floor?: number; ao?: number; paint?: (x: number, y: number, z: number, normal: THREE.Vector3) => ColorLike | null }
 /** A shape to a ready clay mesh: sculpted with lumps, clay material, shadows on. */
 export declare function piece(f: Shape, bounds: Bounds, color: ColorLike | THREE.Material, options?: PieceOptions): THREE.Mesh;
 
@@ -124,6 +132,8 @@ export interface SetOptions {
   sweep?: boolean;
   back?: number | null;
   shadowSize?: number | null;
+  /** How wide the key lamp is for its distance: 0.1 is a softbox, whose shadows are crisp at the feet and soft further off. 0 keeps one softness. */
+  lampSize?: number;
   pool?: number;
 }
 export interface ClaySet {

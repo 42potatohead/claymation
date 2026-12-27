@@ -2,8 +2,44 @@
 
 ## Unreleased
 
+## 1.4.0
+
 ### Added
+- **Draw something and it comes alive.** The site's front page is a sheet of paper: draw a line and it swells into clay, opens its eyes and gets up. Pull limbs out of it, press it, draw it friends, then watch it play the lead in a clay pond, on a floating island or beside your own words in clay letters, and save the film.
+- `kit.doodle()` turns drawn lines into a clay creature, and `kit.alive()` gives it things to do. `assets/scenes/doodle.js`, also `claymation/doodle` in the npm package, is a whole scene from a drawing, and its `starring()` puts a drawing in the star's place in another scene. `say` sets the words of `clay-letters.js`, in up to three rows, on steps of clay.
+- A face you draw is the face it gets: the line of its mouth, its eyes where you put them, in their colours, one eye or three. Coloured dots lower down stay spots. Without one the face goes where there is room for it, clear of any door or window.
+- A creature hangs where it was drawn until your hand has rested, and nothing else on the table moves meanwhile, so a slow drawer can go on with it.
+- **A link to the film.** Copy the link and whoever opens it sees the film you made, in the place you chose and with your words. The card they open is in their own language, in eight of them.
+- Clay letters have a heart, `♥`, and in a browser every alphabet: Thai, Japanese, Cyrillic or an accented É is traced from the machine's own font and rolled from the same coils. The small marks over Thai letters are drawn larger than a font has them, so that two vowels cannot be taken for each other. `kit.canSpell()` says whether a text can be made.
+- **Copy for a web page.** The playground and the panel under a drawing give you a whole page that plays what you just made.
+- Seven creatures fit on the table and all of them are in the film, at the sizes they were drawn. What was drawn high up, like a sun, stays in the sky.
+- `mountStage({ clear: true })` leaves out the paper behind a scene, so it floats on the page's own colour. The example landing page uses it.
+- The playground stops a loop that never ends and names the line.
+- The README has a whole page with a clay hero to copy, a React component beside it, and the example page has a button for the first. The scenes are in the npm package, as `claymation/scenes/lily-pond.js` and so on.
+- The playground says so when a piece is cut flat because it outgrew its box, and names the line.
+- Creatures move the way they are built: on legs they walk, something long creeps like a caterpillar, a ball waddles, and whoever has no arms bows instead of waving. `life.play('go')` picks the one that fits.
+- `clay({ hand: 1 })`: a surface for close-ups, with thumbed cups that meet in soft ridges, drag lines, and light that soaks through the edges. `clay({ rest: true })` keeps the marks on clay that is bent.
+- `claySet({ lampSize })`: a key lamp with a size, so shadows are crisp at the feet and soft further off.
+- `flats` in `piece()` and `handmade()`: broad facets where a thumb flattened the clay. `grip` and `offset` in `clay()`: darker hollows, and marks that differ between pieces of the same shape.
+- `assets/scenes/bunny.js`, the shortest whole scene. The playground opens on it.
+- The scene viewer takes `&poster=picture.jpg` and shows it while the clay is sculpted. The showcase uses it, so a scene no longer starts as an empty page.
+- The playground lists the clay letters and a drawing that comes alive, and the showcase links each live scene to it.
 - **A fresh pair of eyes on a part you doubt.** Step 4 of SKILL.md now lets the agent show a reviewer that has seen nothing the still and one yes-or-no question about a part it is unsure of. In a test on old renders (`evals/fresh-eyes/`) it saw a known flaw when the question named it, but it is not a way to find flaws nobody suspected: with questions written from the prompt alone it caught 1 of 6. Idea from u/WillowFar6967 on r/ClaudeCode.
+
+### Changed
+- Fingerprints are finer, fewer and softer, and smudges wander, so they look pressed in and less like wood grain.
+- `sd.coil` skips the parts of a long coil that are far away. The shape is the same; the lily pond's rim sculpts in about three quarters of the time.
+- The landing page example matches the set's paper to the page, not the page to the paper. Its sky keeps the blue it was given and the edge of the canvas no longer shows.
+- The island and the snail scene open in the playground without a warning about a piece cut flat, and a test keeps it so for every scene listed there.
+- `mountStage()` listens for Space and `s` only when it fills the page, so a hero inside a page no longer stops Space from scrolling. Pass `keys: true` to keep them.
+- A disposed clay material is let go. The kit used to hold on to every one it had made.
+- The Films page leads with what agents made from one sentence, and it and the playground now look like the front page.
+- A lens with `blur: 0` skips the blur passes, and the lamp's soft shadows no longer leave a light line under feet.
+- Highlights at the very edge of a clay piece are held back. One white pixel there used to turn into a glowing bead in the lens.
+- The pages load the minified three.js.
+- The outline of dark clay in front of bright paper is smooth on low-resolution screens too.
+- Eyes blink less often, and pupils no longer poke through closed lids.
+- The kit works in pages with newer three.js, up to 0.188. Clay shadows used to stop compiling after 0.165. The command line still needs 0.162.
 
 ## 1.3.0 (2026-12-23)
 

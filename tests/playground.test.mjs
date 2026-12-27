@@ -1,11 +1,13 @@
 // The playground's share links and its wiring to the demo site. The editor itself is checked by hand in a browser;
-// these keep the parts that break quietly from breaking: links that no longer open, and Remix buttons that point
+// these keep the parts that break quietly from breaking: links that no longer open, and links that point
 // at scenes the playground doesn't know.
 // Run with: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import { pack, unpack } from '../site/playground/link.js';
 
 const repo = path.resolve(import.meta.dirname, '..');
@@ -30,18 +32,18 @@ test('a damaged link fails with an error instead of loading garbage', async () =
   await assert.rejects(unpack('x' + z.slice(1)), /not a playground link/);
 });
 
-test('every Remix button opens a scene the playground lists, and every listed scene exists', () => {
+test('every link into the playground opens a scene the playground lists, and every listed scene exists', () => {
   const listed = [...read('site/playground/playground.js').match(/const EXAMPLES = \[([^\]]*)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
   const options = [...read('site/playground/index.html').matchAll(/<option value="([a-z-]+)">/g)].map((m) => m[1]).filter((v) => listed.includes(v) || !/light|studio|morning|golden|overcast|rainy|night/.test(v));
   for (const name of listed) assert.ok(fs.existsSync(path.join(repo, `skills/claymation/assets/scenes/${name}.js`)), `${name}.js exists`);
   assert.deepEqual(options.filter((o) => listed.includes(o)), listed, 'the picker offers each listed scene, in order');
-  const remix = [...read('site/index.html').matchAll(/href="playground\/#example=([a-z-]+)"/g)].map((m) => m[1]);
-  assert.ok(remix.length >= 4, 'each demo card has a Remix link');
-  for (const name of remix) assert.ok(listed.includes(name), `Remix ${name} is a scene the playground knows`);
+  const remix = [...read('site/showcase/index.html').matchAll(/href="\.\.\/playground\/#example=([a-z-]+)"/g)].map((m) => m[1]);
+  assert.ok(remix.length >= 4, 'each scene that runs live has a link to change it');
+  for (const name of remix) assert.ok(listed.includes(name), `${name} is a scene the playground knows`);
 });
 
 test('the Pages workflow publishes the playground next to the stage it imports', () => {
-  assert.match(read('.github/workflows/pages.yml'), /cp -r site\/playground _site\/playground/);
+  assert.match(read('.github/workflows/pages.yml'), /node site\/build\.mjs _site/);
   assert.match(read('site/playground/preview.js'), /from '\.\.\/stage\/stage\.js'/);
   assert.match(read('site/playground/preview.js'), /import\('\.\.\/lib\/clayexport\.js'\)/);
   assert.ok(fs.existsSync(path.join(repo, 'skills/claymation/assets/lib/clayexport.js')), 'the GLB button has an exporter to load');
@@ -58,4 +60,15 @@ test('the light picker, the link loader and the types know every preset in kit.L
     assert.match(js, new RegExp(`\\[[^\\]]*'${name}'[^\\]]*\\]\\.includes\\(want\\.light\\)`), `a link with light=${name} loads it`);
     assert.match(typed, new RegExp(`'${name}'`), `LightName has ${name}`);
   }
+});
+
+test('no scene the playground opens has a piece cut flat by its box', async () => {
+  const three = createRequire(path.join(repo, 'skills/claymation/package.json')).resolve('three').replace(/three\.cjs$/, 'three.module.js');
+  const THREE = await import(pathToFileURL(three).href), kit = await import('../skills/claymation/assets/lib/index.js'), cut = [];
+  for (const name of read('site/playground/playground.js').match(/const EXAMPLES = \[([^\]]*)\]/)[1].match(/[a-z-]+/g)) {
+    const show = await import(`../skills/claymation/assets/scenes/${name}.js`), scene = new THREE.Scene();
+    await show.build({ THREE, kit, scene, set: kit.claySet(scene, show.meta.set), camera: new THREE.PerspectiveCamera(), aspect: 16 / 9 });
+    scene.traverse((o) => { const cost = o.geometry && kit.sculptCost(o.geometry); if (cost?.cut) cut.push(`${name} ${cost.cut.join(' and ')}, line ${cost.stack.match(/scenes\/[a-z-]+\.js:(\d+)/)?.[1]}`); });
+  }
+  assert.deepEqual(cut, []);
 });

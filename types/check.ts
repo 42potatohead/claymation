@@ -4,6 +4,9 @@ import { createStage, text, logo, piece, sd, op, claySet, Clock, hop, squash, to
 import type { SceneModule, SceneContext } from 'claymation';
 import { clayLens } from 'claymation/post';
 import { textShape } from 'claymation/text';
+import { drawing, COLORS } from 'claymation/doodle';
+import { doodle, alive, isClosed } from 'claymation';
+import { clay } from 'claymation/kit';
 
 export const scene: SceneModule = {
   meta: { seconds: 2, light: 'golden', set: { backdrop: 0xe9cdb4 }, lens: { focus: 0.5 } },
@@ -43,3 +46,11 @@ export function tallAndCost(camera: THREE.PerspectiveCamera, kit: SceneContext['
 }
 
 export const halo = (kit: SceneContext['kit']) => kit.glow(0xffaa55, { strength: 0.4, edge: 3, vertexColors: false });
+
+export function drawn() {
+  const line: [number, number][] = [[0, 0], [0.4, 1], [0.9, 0.1], [0, 0]];
+  const d = doodle([{ points: line, color: COLORS.sky }], { seed: 3 });
+  d.pull([[0.2, 0.5], [-0.6, 0.9]], true); d.pose({ squash: 0.8, look: [0.5, 0], mouth: 'oh' });
+  const life = alive(d, { seed: 3 }); life.play('hop'); life.step();
+  return [clay(0xffffff, { hand: 1, rest: true }), isClosed(line), d.height, d.undo(), drawing({ who: [{ seed: 1, ops: [{ stroke: line, color: 'plum' }] }] }).build] as const;
+}

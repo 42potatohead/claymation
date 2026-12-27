@@ -1,11 +1,10 @@
 #!/usr/bin/env node
-// The README's explainer pictures and the social card.
+// The README's explainer pictures. (The social card is a picture of the front page: scripts/toy-reel.mjs.)
 // gallery/breakdown.jpg, "from shapes to clay": the same frame of the lily pond rendered three times,
 //   1. plain shapes: no hand-made lumps or dents, no baked shadow, a smooth standard material, no lens
 //   2. pressed by hand: lumps, thumb dents and baked contact shadow, still on the smooth material
 //   3. the skill's own render: clay material, set light and macro lens
 // gallery/relight.jpg: one frame of the balloon island under three of the skill's lights.
-// gallery/social-preview.jpg: the 1280x640 card for link previews (upload it in the repository's settings).
 //   npm run figures
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -80,28 +79,7 @@ try {
     return tile;
   });
   sh('convert', [...lit, '+append', '-quality', '88', path.join(root, 'gallery', 'relight.jpg')]);
-
-  // The social card: five scenes in a grid, and the name in the sixth cell, on the colour of the set's paper.
-  const CARD = [
-    ['assets/scenes/lily-pond.js', 0.3], ['assets/scenes/breakfast.js', 1.2], ['assets/scenes/balloon-hill.js', 1.2, 'night'],
-    ['assets/games/pad-hop/scene.js', 4], null, ['assets/scenes/snail-log.js', 2.2],
-  ];
-  const cells = CARD.map((c, i) => {
-    const out = path.join(tmp, `card${i}`);
-    if (!c) {
-      sh('convert', ['-size', '427x320', 'xc:#f3e6d4', '-fill', '#33291f', '-gravity', 'center',
-        '-font', font.replace('Medium', 'Bold'), '-pointsize', '66', '-annotate', '+0-28', 'claymation',
-        '-font', font, '-fill', '#6b5a49', '-pointsize', '25', '-annotate', '+0+38', 'type a sentence,\nget stop-motion clay', `${out}.png`]);
-      return `${out}.png`;
-    }
-    const [scene, t, light] = c;
-    render(path.join(skill, scene), out, ['--still', String(t), '--size', '854x640', ...(light ? ['--light', light] : [])]);
-    return `${out}.png`;
-  });
-  const grid = path.join(tmp, 'grid.png');
-  sh('montage', [...cells, '-tile', '3x2', '-geometry', '427x320+0+0', grid]);
-  sh('convert', [grid, '-crop', '1280x640+0+0', '+repage', '-quality', '88', path.join(root, 'gallery', 'social-preview.jpg')]);
-  console.log('gallery/breakdown.jpg, gallery/relight.jpg and gallery/social-preview.jpg written');
+  console.log('gallery/breakdown.jpg and gallery/relight.jpg written');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

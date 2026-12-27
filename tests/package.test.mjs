@@ -11,9 +11,13 @@ const root = path.resolve(import.meta.dirname, '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 globalThis.self = globalThis;
 
+// Every entry, with the scenes' pattern spelled out. doodle.js has more to export and an entry of its own.
+const entries = () => Object.entries(pkg.exports).flatMap(([sub, target]) => (!sub.includes('*') ? [[sub, target]] : fs.readdirSync(path.join(root, 'skills/claymation/assets/scenes')).filter((f) => f !== 'doodle.js')
+  .map((f) => [sub.replace('*.js', f), { ...target, default: target.default.replace('*.js', f) }])));
+
 test('every export points at a file that is in the package, with types beside it', () => {
   const packed = JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd: root, encoding: 'utf8' }))[0].files.map((f) => f.path);
-  for (const [sub, target] of Object.entries(pkg.exports)) {
+  for (const [sub, target] of entries()) {
     if (sub === './package.json') continue;
     for (const file of [target.default, target.types]) {
       assert.ok(fs.existsSync(path.join(root, file)), `${sub} -> ${file} exists`);
@@ -39,7 +43,7 @@ function declared(file, seen = new Set()) {
 }
 
 test('each entry point loads by its package name, and its types declare exactly what it exports', async () => {
-  for (const [sub, target] of Object.entries(pkg.exports)) {
+  for (const [sub, target] of entries()) {
     if (sub === './package.json') continue;
     const name = sub === '.' ? 'claymation' : `claymation/${sub.slice(2)}`;
     const mod = await import(pathToFileURL(path.join(root, target.default)).href);
@@ -52,8 +56,8 @@ test('each entry point loads by its package name, and its types declare exactly 
   }
 });
 
-test('three is a peer pinned to the release the kit is written for', () => {
+test('three is a peer, from the release the command line renders with onwards', () => {
   const skillPkg = JSON.parse(fs.readFileSync(path.join(root, 'skills/claymation/package.json'), 'utf8'));
-  assert.equal(pkg.peerDependencies.three, `~${skillPkg.dependencies.three}`);
+  assert.equal(pkg.peerDependencies.three, `>=${skillPkg.dependencies.three}`);
   assert.equal(pkg.optionalDependencies.gl, skillPkg.dependencies.gl);
 });

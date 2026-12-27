@@ -1,0 +1,256 @@
+// The front page: any scribble becomes a creature, what is done to one can be taken back, a link opens as the same
+// drawing, and the site it lives on goes together with every file its pages ask for.
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+
+const repo = path.resolve(import.meta.dirname, '..'), assets = path.join(repo, 'skills/claymation/assets');
+globalThis.self = globalThis;
+const load = (f) => import(pathToFileURL(f).href);
+const three = createRequire(path.join(repo, 'skills/claymation/package.json')).resolve('three').replace(/three\.cjs$/, 'three.module.js');
+const THREE = await load(three), kit = await load(path.join(assets, 'lib/index.js')), scene = await load(path.join(assets, 'scenes/doodle.js'));
+const out = fs.mkdtempSync(path.join(os.tmpdir(), 'clay-site-'));
+after(() => fs.rmSync(out, { recursive: true, force: true }));
+execFileSync(process.execPath, [path.join(repo, 'site/build.mjs'), out]);
+fs.writeFileSync(path.join(out, 'package.json'), '{"type":"module"}');
+const { encode, decode, simplify, sceneCode } = await load(path.join(out, 'draw/recipe.js'));
+const { SKETCHES } = await load(path.join(out, 'draw/sketches.js'));
+
+const ring = (r, n = 40, turns = 1, cy = 1) => Array.from({ length: n }, (_, i) => { const a = (i / (n - 1)) * Math.PI * 2 * turns; return [Math.cos(a) * r, cy + Math.sin(a) * r]; });
+const place = (line) => line.map(([a, b]) => [(a - 50) / 60, (97 - b) / 60]);
+const solid = (d) => { d.group.updateMatrixWorld(true); let n = 0; d.group.traverse((o) => { if (!o.isMesh) return; const p = o.geometry.attributes.position; assert.ok(p.count > 20); for (let i = 0; i < p.count * 3; i++) if (!Number.isFinite(p.array[i])) assert.fail('a point is not a number'); n++; }); return n; };
+
+test('anything somebody can draw becomes a creature that stands on the table', () => {
+  let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const odd = {
+    dot: [[0, 1], [0.03, 1.02], [0.06, 1], [0.1, 1.05]], line: [[-1, 1], [1, 1]], upright: [[0, 0.2], [0, 1.9]], tiny: ring(0.07), huge: ring(1.6), spiral: ring(0.6, 90, 4),
+    'eight': Array.from({ length: 60 }, (_, i) => { const a = i / 59 * Math.PI * 2; return [Math.sin(a) * 0.8, 1 + Math.sin(a * 2) * 0.5]; }),
+    scribble: Array.from({ length: 70 }, () => [rnd() * 2 - 1, rnd() * 1.6 + 0.1]), 'back and forth': [[-0.6, 1], [0.6, 1], [-0.6, 1], [0.6, 1]], 'same spot': [[0, 1], [0, 1], [0.2, 1], [0.2, 1], [0.4, 1.2]],
+  };
+  for (const [name, points] of Object.entries(odd)) {
+    const d = kit.doodle([{ points: simplify(points), color: 0xff0000 }]);
+    assert.ok(solid(d) >= 5, name); assert.equal(d.eyes.length, 2, name);
+    const box = new THREE.Box3().setFromObject(d.pieces[0].mesh, true); assert.ok(Math.abs(box.min.y) < 0.03, `${name} stands at ${box.min.y}`);
+    d.dispose();
+  }
+  for (const { name, lines } of SKETCHES) { const d = kit.doodle(lines.map((l) => ({ points: place(l), color: 0x00ff00 }))); assert.equal(d.pieces.length, lines.length, name); solid(d); }
+});
+
+test('it bends without tearing: neighbours in the clay stay neighbours', () => {
+  const d = kit.doodle([{ points: ring(0.6) }], { seed: 3 }); d.pull([[-0.4, 0.7], [-0.9, 1], [-1.3, 1.3]], true);
+  const longest = () => { const g = d.body.mesh.geometry, p = g.attributes.position, ix = g.index.array, a = new THREE.Vector3(), b = new THREE.Vector3(); let l = 0; for (let i = 0; i < ix.length; i += 3) l = Math.max(l, a.fromBufferAttribute(p, ix[i]).distanceTo(b.fromBufferAttribute(p, ix[i + 1]))); return l; };
+  d.pose(); const rest = longest();
+  for (const p of [{ sway: 1 }, { sway: -1 }, { squash: 0.65, sway: 0.8, bend: 0.4 }, { twist: 0.4, squash: 1.25 }]) { d.pose(p); solid(d); assert.ok(longest() < rest * 4, `${JSON.stringify(p)}: ${longest()} against ${rest}`); }
+});
+
+test('undo takes back a limb, a line and a dent, one at a time, and stops at the body', () => {
+  const d = kit.doodle([{ points: ring(0.6) }]), size = () => [d.pieces.length, d.width.toFixed(3), d.marks.length].join(' '), was = [size()];
+  d.pull([[0.4, 0.6], [1.2, 0.9]], true); was.push(size());
+  d.add({ points: [[0, 1.1], [0.1, 1.6]], local: true }); was.push(size());
+  d.mark({ r: 0.15, depth: 0.05, path: [{ p: [0, 0.5, 0.4], n: [0, 0, 1] }] });
+  for (const s of was.reverse()) { assert.equal(d.undo(), true); assert.equal(size(), s); }
+  assert.equal(d.undo(), false);
+});
+
+const mark = { r: 0.14, depth: 0.05, path: [{ p: [0.2, 0.5, 0.4], n: [0.6, 0, 0.8] }, { p: [0.1, 0.4, 0.42], n: [0, 0.6, 0.8] }] };
+const who = [{ seed: 46, ops: [{ stroke: simplify(ring(0.7)), color: 'plum' }, { limb: [[0.3, 0.5], [1, 1]] }, { mark }, { stroke: [[0, 1.2], [0.2, 1.7]], color: 'bone' }] }, { seed: 9, ops: [{ stroke: [[-2, 0.2], [-1, 0.9]], color: 'sky' }] }];
+const flat = (o) => [o.stroke ?? o.limb ?? o.mark.path.flatMap((q) => [q.p, q.n])].flat(3);
+
+test('a link opens as the same drawing', () => {
+  const link = encode(who), back = decode(link);
+  assert.match(link, /^[\w-]+$/, 'only URL-safe characters'); assert.ok(link.length < 420, `${link.length} characters`);
+  assert.deepEqual(back.map((w) => [w.seed, w.ops.map((o) => o.color)]), who.map((w) => [w.seed, w.ops.map((o) => o.color)]));
+  who.forEach((w, i) => w.ops.forEach((o, k) => flat(o).forEach((v, j) => assert.ok(Math.abs(v - flat(back[i].ops[k])[j]) < 0.02))));
+  assert.equal(encode(back), link, 'and goes round again unchanged');
+  const long = simplify(Array.from({ length: 4000 }, (_, i) => [Math.sin(i) * 2, 1 + Math.cos(i * 1.7)])); assert.ok(long.length <= 255 && decode(encode([{ seed: 1, ops: [{ stroke: long, color: 'sky' }] }])), 'a very long scribble fits');
+});
+
+test('a mangled link is no drawing, not a broken one', () => {
+  const good = encode(who);
+  for (const bad of ['', 'films', 'install', '2', '1abcdefgh', '2!!', '<script>', good.slice(0, 40), `${good}AAAA`, '2AAAAAAAAAAAA', good.replace(/^2/, '3')]) { const w = decode(bad); if (w) for (const { ops } of w) assert.ok(ops[0].stroke.length > 1, bad); }
+  assert.equal(decode('films'), null); assert.equal(decode(good.slice(0, 40)), null);
+});
+
+test('its code is a scene that builds, draws itself, and ends with everybody on the table', async () => {
+  const code = sceneCode(who); assert.match(code, /from 'claymation\/doodle'/);
+  const file = path.join(out, 'mine.js'); fs.writeFileSync(file, code.replace('claymation/doodle', './scenes/doodle.js'));
+  for (const { meta, build } of [await load(file), scene]) {
+    const s = new THREE.Scene(), camera = new THREE.PerspectiveCamera(), live = build({ THREE, kit, scene: s, camera, aspect: 0.8, headless: true });
+    const shown = () => live.cast.filter((c) => c.d.group.visible).length, frames = meta.seconds * meta.fps;
+    live.update(0, 0); assert.equal(shown(), 0, 'it opens on the drawing');
+    for (let f = 1; f < frames; f++) live.update(f / meta.fps, f);
+    assert.equal(shown(), live.cast.length); for (const c of live.cast) assert.ok(c.life.at[1] === 0);
+    const y = () => live.cast.map((c) => c.d.group.position.y.toFixed(5)).join(); live.update(0, 50); const jumped = y(); live.update(0, 0); for (let f = 1; f <= 50; f++) live.update(0, f); assert.equal(y(), jumped, 'a still shows what the film shows');
+  }
+});
+
+test('a creature left alone keeps finding something to do, and stops when it is touched', () => {
+  const seen = new Set(), d = { height: 1, pose(p) { if (p.y > 0.2) seen.add('hop'); if (Math.abs(p.twist) > 0.15) seen.add('look'); if (Math.abs(p.turn) > 0.3) seen.add('peek'); if (p.bend > 0.25) seen.add('dance'); if (p.shut > 0.9) seen.add('blink'); this.last = p; } };
+  const life = kit.alive(d, { seed: 4 }); for (let i = 0; i < 1200; i++) life.step(); assert.ok(seen.size >= 5, [...seen].join());
+  life.freeze({ squash: 0.9 }); for (let i = 0; i < 200; i++) { life.step(); assert.equal(d.last.squash, 0.9); }
+});
+
+test('a disposed clay is let go, and boils again if it comes back', () => {
+  const m = kit.clay(0xff0000), seed = () => m.userData.clay.uClaySeed.value;
+  kit.boil(5); assert.equal(seed(), 5);
+  m.dispose(); kit.boil(9); assert.equal(seed(), 5);
+  m.onBeforeCompile({ uniforms: {}, vertexShader: '', fragmentShader: '' }); kit.boil(9); assert.equal(seed(), 9);
+});
+
+test('the site goes together, and its pages find every file they name', () => {
+  const missing = [], files = fs.readdirSync(out, { recursive: true }).filter((f) => /\.(html|js)$/.test(f) && !f.includes('vendor') && f !== 'mine.js');
+  for (const f of files) {
+    const text = fs.readFileSync(path.join(out, f), 'utf8');
+    const names = f.endsWith('.html') ? [...text.matchAll(/(?:href|src|poster)="(?![a-z]+:)([^"#$]+)[^"]*"/g)] : [...text.matchAll(/(?:from |import\()'(\.[^']+)'/g)];
+    for (const [, name] of names) { const to = path.join(out, path.dirname(f), name.replace(/[?&].*/, '')); if (!fs.existsSync(to)) missing.push(`${f}: ${name}`); }
+  }
+  assert.deepEqual(missing, []);
+});
+
+test('a drawing can take the place of the star in each scene the page offers', async () => {
+  const { starring } = await import('../skills/claymation/assets/scenes/doodle.js');
+  const who = [{ seed: 3, ops: [{ stroke: ring(0.5), color: 'tomato' }] }, { seed: 9, ops: [{ stroke: ring(0.5), color: 'sky' }] }];
+  for (const name of ['lily-pond', 'balloon-hill', 'clay-letters']) {
+    const show = await import(`../skills/claymation/assets/scenes/${name}.js`), group = new THREE.Group(), scene = new THREE.Scene(); scene.add(group); group.add(new THREE.Mesh());
+    const src = fs.readFileSync(new URL(`../skills/claymation/assets/scenes/${name}.js`, import.meta.url), 'utf8'); assert.ok(/star: \{ group: \w+/.test(src) && /view: \{ target:/.test(src), `${name} says who its star is and where to look from`);
+    let hosted = 0; const host = { meta: show.meta, build: () => ({ star: { group, height: 1, width: 1, view: { target: [0, 0.5, 0], width: 4, height: 3 }, others: [[1, 0.2, 0, 0.6]] }, update(t) { hosted++; group.position.y = Math.max(0, Math.sin(t * 4)); } }) };
+    const film = starring(host, { who }), live = film.build({ THREE, kit, scene, set: { backdrop: { material: {} } }, camera: new THREE.PerspectiveCamera(), aspect: 1 });
+    assert.equal(live.cast.length, 2); assert.equal(group.children.length, 1, 'the one who played it before has gone');
+    for (let f = 0; f < 30; f++) live.update(f / 12, f);
+    const a = live.cast[0].d.current().squash; live.update(5 / 12, 5); live.update(29 / 12, 29); assert.equal(live.cast[0].d.current().squash, a, 'any frame can be shot again');
+    assert.ok(hosted >= 30);
+  }
+});
+
+test('a stick figure stays in one piece whatever it does, even drawn with gaps', () => {
+  const line = (...p) => p.slice(1).flatMap((q, i) => Array.from({ length: 9 }, (_, k) => [p[i][0] + (q[0] - p[i][0]) * k / 8, p[i][1] + (q[1] - p[i][1]) * k / 8]));
+  const d = kit.doodle([{ points: ring(0.2, 40, 1, 1.35) }, { points: line([0, 1.08], [0, 0.5]) }, { points: line([-0.4, 0.9], [0.4, 0.92]) }, { points: line([-0.25, 0], [0, 0.42], [0.25, 0]) }], { seed: 4 });
+  const [head, spine, arms, legs] = d.pieces, apart = (a, b) => {
+    const p = a.mesh.geometry.attributes.position, q = b.mesh.geometry.attributes.position; let best = Infinity;
+    for (let i = 0; i < p.count; i += 2) for (let j = 0; j < q.count; j += 2) best = Math.min(best, Math.hypot(p.getX(i) - q.getX(j), p.getY(i) - q.getY(j), p.getZ(i) - q.getZ(j)));
+    return best;
+  };
+  for (const pose of [{}, { sway: 1, bend: 0.3 }, { sway: -0.6, squash: 0.7 }, { sway: 0.9, squash: 1.2, bend: -0.3, twist: 0.3 }]) {
+    d.pose(pose); for (const [a, b] of [[head, spine], [spine, arms], [spine, legs]]) assert.ok(apart(a, b) < 0.03, `a joint opened in ${JSON.stringify(pose)}`);
+  }
+});
+
+test('a door goes on the wall it was drawn on, and its knob on the door', () => {
+  const box = (x0, y0, x1, y1) => [[x0, y0], [x0, y1], [x1, y1], [x1, y0], [x0, y0]].flatMap((p, i, a) => (i ? Array.from({ length: 10 }, (_, k) => [0, 1].map((c) => a[i - 1][c] + (p[c] - a[i - 1][c]) * (k + 1) / 10)) : [p]));
+  const roof = [[-0.7, 0.9], [0, 1.4], [0.7, 0.9], [-0.7, 0.9]].flatMap((p, i, a) => (i ? Array.from({ length: 10 }, (_, k) => [0, 1].map((c) => a[i - 1][c] + (p[c] - a[i - 1][c]) * (k + 1) / 10)) : [p]));
+  const d = kit.doodle([{ points: roof }, { points: box(-0.6, 0, 0.6, 0.9) }, { points: box(-0.15, 0.1, 0.15, 0.6) }, { points: ring(0.04, 20, 1, 0.35) }], { seed: 6 });
+  const [, wall, door, knob] = d.pieces, front = (p) => { p.mesh.geometry.computeBoundingBox(); return p.mesh.geometry.boundingBox.max.z; };
+  assert.equal(door.on, wall); assert.equal(knob.on, door); assert.ok(front(door) > wall.surface(0, -0.55) && front(knob) > 0.05);
+});
+
+test('a head on a neck gets the face, and both eyes are on it', () => {
+  const dino = [[-1, 0.05], [-0.6, 0.3], [-0.3, 0.75], [0.1, 0.85], [0.3, 1.3], [0.35, 1.6], [0.6, 1.75], [0.95, 1.6], [0.95, 1.45], [0.62, 1.35], [0.58, 1], [0.6, 0.5], [0.5, 0.02], [0.32, 0.02], [0.3, 0.35], [-0.05, 0.35], [-0.08, 0.02], [-0.27, 0.02], [-0.3, 0.35], [-1, 0.05]];
+  const d = kit.doodle([{ points: dino }], { seed: 21 });
+  for (const e of d.eyes) { assert.ok(e.p[1] - d.foot > d.height * 0.7, 'the eyes are up on the head'); assert.ok(d.body.surface(e.p[0], e.p[1]) > 0); }
+});
+
+test('the letters can say something else, in one row or two', async () => {
+  const letters = await import('../skills/claymation/assets/scenes/clay-letters.js');
+  for (const [say, n] of [[undefined, 5], ['Mia', 3], ['happy birthday', 13], ['thank you dear grandma', 19]]) {
+    const scene = new THREE.Scene(), live = letters.build({ THREE, kit, scene, set: { backdrop: {} }, camera: new THREE.PerspectiveCamera(), aspect: 1, say }); let found = 0; scene.traverse((o) => { if (o.userData.char) found++; });
+    assert.equal(found, n, say); live.update(0.4);
+  }
+});
+
+test('two dots are the eyes, a line under them is the mouth, and a dot alone is one eye', () => {
+  const at = (x, y, r) => ring(r, 20, 1, y).map(([a, b]) => [a + x, b]), smile = Array.from({ length: 12 }, (_, i) => [-0.25 + i / 22, 0.75 - 0.08 * Math.sin(i / 11 * Math.PI)]);
+  const d = kit.doodle([{ points: ring(0.6) }, { points: at(-0.2, 1.1, 0.05), color: 0 }, { points: at(0.2, 1.1, 0.05), color: 0 }, { points: smile, color: 0 }], { seed: 3 });
+  assert.deepEqual(d.eyes.map((e) => [+e.p[0].toFixed(1), +(e.p[1] + 0.4).toFixed(1)]), [[-0.2, 1.1], [0.2, 1.1]].map(([x, y]) => [x, +(y).toFixed(1)]));
+  assert.deepEqual(d.pieces.slice(1).map((p) => p.mesh.visible), [false, false, true], 'the crayon dots do not sit on top of them, and the line stays');
+  d.undo(); d.undo(); assert.equal(d.eyes.length, 1, 'one dot high up is one eye');
+});
+
+test('the kit knows the shadow code of newer three.js', () => {
+  const chunk = THREE.ShaderChunk.shadowmap_pars_fragment, shader = () => { const m = kit.clay(0xff0000), s = { uniforms: {}, vertexShader: '#include <common>', fragmentShader: '#include <shadowmap_pars_fragment>' }; m.onBeforeCompile(s); return s.fragmentShader; };
+  assert.match(shader(), /clayShadow\(sampler2D map, vec2 size, float bias/);
+  try {
+    THREE.ShaderChunk.shadowmap_pars_fragment = 'float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias )'; assert.match(shader(), /vec2 size, float strength, float bias/);
+    THREE.ShaderChunk.shadowmap_pars_fragment = 'float getShadow( sampler2DShadow shadowMap, float shadowIntensity )'; assert.doesNotMatch(shader(), /clayShadow/);
+  } finally { THREE.ShaderChunk.shadowmap_pars_fragment = chunk; }
+});
+
+test('a shape drawn half over another is stuck on in front of it', () => {
+  const d = kit.doodle([{ points: ring(0.6) }], { seed: 3 }), top = (p) => { p.mesh.geometry.computeBoundingBox(); return p.mesh.geometry.boundingBox.max.z; };
+  const other = d.add({ points: ring(0.35, 30, 1, 0.7).map(([x, y]) => [x + 0.5, y]), color: 0x4b9a4a });
+  assert.ok(top(other) > top(d.pieces[0]) * 0.95, `front of the new one ${top(other)}, of the old one ${top(d.pieces[0])}`);
+});
+
+test('a piece says when its box cuts it, but not when only its base is flat', () => {
+  const cost = (box) => kit.sculptCost(kit.sculpt(kit.sd.sphere(0, 0, 0, 0.5), box, { detail: 30 }));
+  assert.deepEqual(cost([-0.6, 0, -0.6, 0.6, 0.3, 0.6]).cut, ['top']); assert.equal(cost([-0.6, 0, -0.6, 0.6, 0.6, 0.6]).cut, undefined);
+});
+
+test('a head drawn just short of its body is brought to it and wears the face, and what was drawn is left as it was', () => {
+  const head = ring(0.18, 30, 1, 0).map(([x, y]) => [x + 0.55, y + 1.02]), before = JSON.stringify(head);
+  const d = kit.doodle([{ points: ring(0.5) }], { seed: 5 }); d.add({ points: head });
+  assert.equal(JSON.stringify(head), before); assert.ok(d.eyes.every((e) => e.p[1] > 0.8), 'eyes on the head');
+});
+
+test('a circle that stops short is a circle, and a U is a line', () => {
+  assert.ok(kit.isClosed(ring(0.5, 40).slice(0, 33))); assert.ok(!kit.isClosed([[0, 1], [0, 0.5], [0, 0], [0.35, 0], [0.7, 0], [0.7, 0.5], [0.7, 1]]));
+});
+
+test('everybody drawn is in the film, and waving an arm along the body tears nothing', async () => {
+  const { starring } = await import('../skills/claymation/assets/scenes/doodle.js');
+  for (const name of ['lily-pond', 'balloon-hill', 'clay-letters']) assert.equal((fs.readFileSync(new URL(`../skills/claymation/assets/scenes/${name}.js`, import.meta.url), 'utf8').match(/others: (\[\[.*?\]\])/)[1].match(/\[-?\d/g) ?? []).length, 6, `${name} has room for seven`);
+  assert.equal(typeof starring, 'function');
+  const d = kit.doodle([{ points: ring(0.5) }], { seed: 5 }); d.pull([[0.4, 0], [0.56, -0.05], [0.58, -0.3], [0.56, -0.5]], true);
+  assert.ok(!d.body.swing || d.body.swing.every((v) => v === 0), 'an arm lying along the body stays put');
+});
+
+test('the face that was drawn is the face it gets', () => {
+  const at = (x, y, r, color) => ({ points: ring(r, 20, 1, 0).map(([a, b]) => [a + x, b + y]), color, local: true }), arch = Array.from({ length: 9 }, (_, i) => [-0.2 + i * 0.05, -0.3 + 0.12 * Math.sin(i / 8 * Math.PI)]);
+  const sad = kit.doodle([{ points: ring(0.5, 40, 1, 0) }], { seed: 5 }), c = [0, 0.5]; for (const x of [-0.17, 0.17]) sad.add(at(x + c[0], 0.12 + c[1], 0.05, 0x2e2b30));
+  const mouth = sad.add({ points: arch.map(([x, y]) => [x, y + 0.5]), color: 0xdb3f28, local: true }); sad.pose({ mouth: 'smile' });
+  assert.ok(mouth.mesh.visible && !sad.mouths.smile, 'the line itself is the mouth'); sad.pose({ mouth: 'oh' }); assert.ok(mouth.mesh.visible && !sad.mouths.oh, 'and it is never swapped for one of ours');
+  const one = kit.doodle([{ points: ring(0.5, 40, 1, 0) }], { seed: 5 }); one.add(at(0, 0.6, 0.14, 0xe2cda4)); one.add(at(0, 0.6, 0.05, 0x2e2b30)); assert.equal(one.eyes.length, 1);
+});
+
+test('letters outside the font are only traced where there are fonts, and an emoji never is', () => {
+  assert.ok(kit.canSpell('HI ♥ 5') && !kit.canSpell('สวัสดี') && !kit.canSpell('😀'));
+});
+
+test('a copied page holds the scene, its imports on top and nothing exported', async () => {
+  const { sceneToPage } = await load(path.join(out, 'webpage.js')), page = sceneToPage("import * as pond from './lily-pond.js';\nexport const meta = { seconds: 2 };\nexport function build({ kit }) { return { update() {} }; }\n");
+  assert.match(page, /import \* as pond from 'claymation\/scenes\/lily-pond\.js';/); assert.doesNotMatch(page, /export /); assert.match(page, /scene: \{ meta, build \}/);
+  assert.match(page, new RegExp(`claymation@${JSON.parse(fs.readFileSync(path.join(repo, 'package.json'), 'utf8')).version}/`), 'the version that ships with it');
+});
+
+test('legs walk, something long creeps, a ball waddles, and a wave needs arms', () => {
+  const does = (d, act) => { const life = kit.alive(d, { seed: 2, calm: true }), seen = []; life.play(act); while (life.busy) { life.step(); seen.push(d.current()); } return seen; };
+  const legs = kit.doodle([{ points: ring(0.5, 40, 1, 0) }], { seed: 5 }); for (const x of [-0.2, 0.2]) legs.pull([[x, 0.1], [x, -0.3]], true);
+  assert.equal(legs.legs.length, 2); assert.ok(does(legs, 'go').some((p) => p.step === 1), 'walks'); assert.ok(does(legs, 'wave').some((p) => p.bend > 0.25), 'bows');
+  const feet = () => { const a = legs.body.mesh.geometry.attributes.position.array, xs = []; for (let i = 0; i < a.length; i += 3) if (a[i + 1] < 0.08) xs.push(a[i]); return Math.max(...xs) - Math.min(...xs); };
+  legs.pose({ step: 1 }); const apart = feet(); legs.pose({ step: -1 }); assert.ok(apart > feet() + 0.1, 'and the feet do move');
+  assert.ok(does(kit.doodle([{ points: [[-0.9, 0.1], [-0.3, 0.15], [0.3, 0.1], [0.9, 0.15]] }]), 'go').some((p) => p.ripple > 0.1), 'creeps');
+  assert.ok(does(kit.doodle([{ points: ring(0.5) }]), 'go').every((p) => !p.step && !p.ripple), 'waddles');
+});
+
+test('a face sits in the middle of a heart and of a flower, and a sun stays in the sky', async () => {
+  const { aloft } = await import('../skills/claymation/assets/scenes/doodle.js');
+  const heart = Array.from({ length: 40 }, (_, i) => { const t = i / 39 * 6.283; return [0.04 * 16 * Math.sin(t) ** 3, 0.7 + 0.04 * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))]; });
+  const mid = (d) => d.eyes.reduce((s, e) => s + e.p[0], 0) / d.eyes.length;
+  assert.ok(Math.abs(mid(kit.doodle([{ points: heart }], { seed: 3 }))) < 0.08);
+  const flower = kit.doodle([{ points: ring(0.2) }], { seed: 5 }); for (let i = 0; i < 6; i++) flower.add({ points: ring(0.15).map(([x, y]) => [x + 0.34 * Math.cos(i * 1.047), y + 0.34 * Math.sin(i * 1.047)]) });
+  assert.ok(Math.abs(mid(flower)) < 0.08, 'not on a petal');
+  const at = (y) => { const p = ring(0.2).map(([a, b]) => [a, b + y]); return aloft([{ stroke: p }], kit.doodle([{ points: p }])); };
+  assert.ok(at(1.6) > 1 && at(0.1) === 0);
+});
+
+test('spots stay spots: coloured dots on a body are no eyes, a pair high up is', () => {
+  const dino = Array.from({ length: 40 }, (_, i) => [0.8 * Math.cos(i * 0.1611), 0.7 + 0.6 * Math.sin(i * 0.1611)]), at = (x, y, color) => ({ points: ring(0.06).map(([a, b]) => [a + x, b + y - 1]), color });
+  const eyes = (...dots) => kit.doodle([{ points: dino, color: 0x4b9a4a }, ...dots], { seed: 4 }).eyes.map((e) => +e.p[1].toFixed(2));
+  const low = Math.min(...eyes(at(-0.3, 0.45, 0xf0ae27), at(0.1, 0.45, 0xf0ae27))), drawn = eyes(at(-0.2, 0.95, 0x3b84cc), at(0.2, 0.95, 0x3b84cc));
+  assert.ok(low > 0.55, 'two yellow spots on the belly'); assert.equal(drawn.length, 2);
+  assert.equal(eyes(at(0.3, 1.05, 0x2e2b30), at(-0.3, 0.5, 0xf0ae27), at(0.1, 0.5, 0xf0ae27)).length, 1, 'one black eye, and two spots');
+});

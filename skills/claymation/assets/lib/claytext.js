@@ -6,9 +6,10 @@
 //   textShape() and logoShape() give the distance functions instead of meshes, to blend into other pieces.
 //
 // Letters come from a small built-in stroke font (A to Z, 0 to 9 and common punctuation, lower case is drawn as
-// upper case). Each stroke is a centreline, so the same font gives a rolled coil or a flat slab. For anything
-// the font does not have, such as Thai, a brand mark or a hand-lettered word, convert it to an SVG path in any
-// vector editor and use logo().
+// upper case). Each stroke is a centreline, so the same font gives a rolled coil or a flat slab. Any other letter,
+// such as Thai, an accented capital or Japanese, is traced in the browser from whatever font the machine shows it
+// in, so its details differ from one machine to the next. A brand mark or a hand-lettered word goes through an SVG
+// path and logo().
 //
 // Everything stands upright in the xy plane, facing +z, with its base on y = 0, so it sits on the set floor.
 // Lay a word flat on the floor by turning it: group.rotation.x = -Math.PI / 2.
@@ -59,6 +60,7 @@ const GLYPHS = {
   X: [0.64, [[[0, 1], [0.64, 0]], [[0, 0], [0.64, 1]]]],
   Y: [0.66, [[[0, 1], [0.33, 0.48], [0.66, 1]], [[0.33, 0.48], [0.33, 0]]]],
   Z: [0.6, [[[0, 1], [0.6, 1], [0, 0], [0.62, 0]]]],
+  '♥': [0.8, [cat([0.4, 0.02], [0.08, 0.44], arc(0.21, 0.62, 0.2, 0.22, 205, 30), [0.4, 0.62], arc(0.59, 0.62, 0.2, 0.22, 150, -25), [0.72, 0.44], [0.4, 0.02])]],
   0: [0.62, [arc(0.31, 0.5, 0.31, 0.5, 90, 450)]],
   1: [0.3, [[[0, 0.76], [0.28, 1], [0.28, 0]]]],
   2: [0.6, [cat(arc(0.3, 0.7, 0.29, 0.3, 160, -25), [0, 0], [0.62, 0])]],
@@ -86,7 +88,83 @@ const GLYPHS = {
   ')': [0.18, [arc(-0.32, 0.5, 0.5, 0.62, 35, -35)]],
 };
 
-// The characters the font can draw, for checks and docs.
+// ---------------------------------------------------------------------------------------------------------------
+// Letters the font does not have: drawn small with the machine's own font, thinned to a line one pixel wide, and
+// followed from end to end. What comes out are strokes like the ones above, so they are rolled the same way.
+
+const JOINED = /[\p{Script=Arabic}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Gurmukhi}\p{Script=Gujarati}\p{Script=Mongolian}\p{Script=Syriac}]/u, TALL = /[\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+const FACE = '"Noto Sans Thai Looped", "Thonburi", "Leelawadee UI", "Noto Sans Thai", "Noto Sans", system-ui, sans-serif', PX = 72;
+const traced = new Map();
+let paper = null;
+const canvasOf = () => { if (paper === null) { try { paper = typeof OffscreenCanvas === 'undefined' ? false : new OffscreenCanvas(8, 8).getContext('2d', { willReadFrequently: true }) || false; } catch { paper = false; } } return paper; };
+
+// A picture of the letter as ones and zeros, with its baseline and size.
+function picture(ch) {
+  const g = canvasOf(), font = `${/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(ch) ? 300 : 400} ${PX * 1.4}px ${FACE}`; g.font = font;
+  const wide = g.measureText(ch).width, w = Math.ceil(wide + PX), h = PX * 4, base = PX * 2.6; if (!(wide > 0) || w > 4000) return null;
+  g.canvas.width = w; g.canvas.height = h; g.font = font; g.fillStyle = '#000'; g.fillText(ch, PX / 2, base);
+  const a = g.getImageData(0, 0, w, h).data, on = new Uint8Array(w * h); let any = false; for (let i = 0; i < on.length; i++) if (a[i * 4 + 3] > 120) { on[i] = 1; any = true; }
+  return any ? { on, w, h, base } : null;
+}
+// Zhang and Suen's thinning: peel the edge, one side at a time, until only the middle is left.
+function thin({ on, w, h }) {
+  for (let more = true; more;) {
+    more = false;
+    for (const side of [0, 1]) {
+      const off = [];
+      for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+        const i = x + w * y; if (!on[i]) continue;
+        const p = [on[i - w], on[i - w + 1], on[i + 1], on[i + w + 1], on[i + w], on[i + w - 1], on[i - 1], on[i - w - 1]], n = p.reduce((s, v) => s + v, 0); if (n < 2 || n > 6) continue;
+        let turns = 0; for (let k = 0; k < 8; k++) if (!p[k] && p[(k + 1) % 8]) turns++;
+        if (turns === 1 && (side ? !(p[0] && p[2] && p[6]) && !(p[0] && p[4] && p[6]) : !(p[0] && p[2] && p[4]) && !(p[2] && p[4] && p[6]))) off.push(i);
+      }
+      for (const i of off) on[i] = 0; more ||= off.length > 0;
+    }
+  }
+}
+// Follow the lines from every end and crossing, then the rings that are left. Whiskers the thinning left are cut off.
+function follow({ on, w }) {
+  const next = (i) => { const straight = [i - w, i + 1, i + w, i - 1].filter((k) => on[k]); return [...straight, ...[[i - w - 1, i - w, i - 1], [i - w + 1, i - w, i + 1], [i + w + 1, i + w, i + 1], [i + w - 1, i + w, i - 1]].filter(([k, a, b]) => on[k] && !on[a] && !on[b]).map(([k]) => k)]; };
+  const all = []; for (let i = 0; i < on.length; i++) if (on[i]) all.push(i);
+  const links = new Map(all.map((i) => [i, next(i)])), knot = (i) => links.get(i).length !== 2, used = new Set(), key = (a, b) => (a < b ? `${a},${b}` : `${b},${a}`), out = [];
+  const walk = (a, b) => { const run = [a, b]; used.add(key(a, b)); while (!knot(b)) { const c = links.get(b).find((k) => !used.has(key(b, k))); if (c === undefined) break; used.add(key(b, c)); run.push(c); b = c; } return run; };
+  for (const i of all) if (knot(i)) { if (!links.get(i).length) out.push([i]); for (const k of links.get(i)) if (!used.has(key(i, k))) out.push(walk(i, k)); }
+  for (const i of all) for (const k of links.get(i)) if (!used.has(key(i, k))) out.push(walk(i, k));
+  return out.filter((r) => r.length < 2 || r.length > PX * 0.12 || !(knot(r[0]) && knot(r.at(-1)) && (links.get(r[0]).length === 1) !== (links.get(r.at(-1)).length === 1)));
+}
+// The marks over a Thai letter are too small to trace: one short stroke is all that tells two vowels apart, and a fat
+// coil drowns it. So they are drawn here by hand, larger than a font has them, from their right-hand foot.
+const roof = cat([-0.5, 0], arc(-0.27, 0.02, 0.23, 0.19, 180, 20), [0, 0], [-0.5, 0]), ring = (x, y, r = 0.075) => arc(x, y, r, r, -90, 270);
+const THAI = {
+  'ิ': [roof], 'ี': [roof, [[0, 0], [0.02, 0.4]]], 'ึ': [roof, ring(0.03, 0.2)], 'ื': [roof, [[-0.16, 0.16], [-0.15, 0.42]], [[0, 0], [0.04, 0.42]]],
+  'ั': [ring(-0.38, 0.16, 0.085), cat([-0.38, 0.07], [-0.26, 0.02], [-0.08, 0.05], [0.04, 0.17], [0.08, 0.32])], '็': [ring(-0.2, 0.1), cat([-0.28, 0], [-0.4, 0.12], [-0.34, 0.28], [-0.14, 0.27], [0.04, 0.36])],
+  '่': [[[0, 0], [0, 0.26]]], '้': [ring(-0.3, 0.24, 0.07), cat([-0.23, 0.24], [-0.2, 0.12], [-0.26, 0.01], [-0.06, 0.03], [0.08, 0.28])],
+  '๊': [ring(-0.46, 0.14, 0.065), cat([-0.4, 0.16], [-0.36, 0.28], [-0.27, 0.26], [-0.24, 0.03], [-0.06, 0.05], [0.06, 0.3])], '๋': [[[-0.28, 0.14], [0.04, 0.14]], [[-0.12, 0], [-0.12, 0.28]]], '์': [ring(-0.12, 0.1), cat([-0.08, 0.17], [-0.02, 0.24], [0.08, 0.36])],
+};
+const VOWEL = /[ัิีึื็]/;
+function thai(ch) {
+  const marks = [...ch].filter((c) => THAI[c]), base = trace([...ch].filter((c) => !THAI[c]).join('')), plain = trace('บ'); if (!marks.length || !base || !plain) return base;
+  const top = Math.max(...plain[1].flat().map((q) => q[1])), right = base[0] - (/[ปฝฟฬ]/.test(ch) ? 0.2 : 0), lines = [...base[1]]; let y = top + 0.2;
+  for (const c of marks.sort((a, b) => VOWEL.test(b) - VOWEL.test(a))) { lines.push(...THAI[c].map((l) => l.map(([u, v]) => [right + u, y + v]))); y += /[ิึ]/.test(c) ? 0.4 : 0.58; }
+  const x0 = Math.min(0, ...lines.flat().map((q) => q[0])); return [Math.max(...lines.flat().map((q) => q[0])) - x0, lines.map((l) => l.map(([x, v]) => [x - x0, v])), base[2]];
+}
+function trace(ch) {
+  if (traced.has(ch)) return traced.get(ch);
+  const pic = /\p{Extended_Pictographic}|\p{Cc}/u.test(ch) || !canvasOf() ? null : picture(ch); let glyph = null;
+  if (pic) {
+    thin(pic); const k = 1 / PX / (TALL.test(ch) ? 0.92 : 1), lines = follow(pic).map((r) => r.map((i) => [i % pic.w, Math.floor(i / pic.w)]));
+    const even = (r) => { let p = r; for (let pass = 0; pass < 4; pass++) p = p.map((q, i) => (i && i < p.length - 1 ? [(p[i - 1][0] + 2 * q[0] + p[i + 1][0]) / 4, (p[i - 1][1] + 2 * q[1] + p[i + 1][1]) / 4] : q)); return p.filter((_, i) => i % 3 === 0 || i === p.length - 1); };
+    const xs = lines.flat().map((p) => p[0]), x0 = Math.min(...xs); if (xs.length) glyph = [(Math.max(...xs) - x0) * k, lines.map((r) => even(r).map(([x, y]) => [(x - x0) * k, (pic.base - y) * k])), 0.8];
+  }
+  traced.set(ch, glyph); return glyph;
+}
+const glyphOf = (ch) => GLYPHS[ch] || GLYPHS[ch.toUpperCase()] || (/[\u0E00-\u0E7F]/.test(ch) && !/ำ/.test(ch) ? thai(ch) : trace(ch.toUpperCase()));
+// What one person would call a letter, with the marks above and below it. Scripts that are written joined up keep their words whole.
+const lettersOf = (line) => line.split(/( +)/).flatMap((word) => (JOINED.test(word) ? [word] : typeof Intl !== 'undefined' && Intl.Segmenter ? [...new Intl.Segmenter().segment(word.normalize('NFC'))].map((s) => s.segment) : [...word]));
+// Whether there is a clay letter for this, here: true for anything a browser can write, except emoji.
+export const canSpell = (str) => lettersOf(String(str).replace(/\n/g, ' ')).every((ch) => /^ +$/.test(ch) || !ch || Boolean(glyphOf(ch)));
+
+// The characters the built-in font can draw, for checks and docs.
 export const GLYPH_CHARS = Object.keys(GLYPHS).join('') + ' ';
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -166,27 +244,30 @@ export function textShape(str, { size = 1, style = 'coil', weight = 0.09, depth 
   lines.forEach((line, li) => {
     const row = [];
     let x = 0;
-    for (const ch of line) {
-      if (ch === ' ') { x += (0.42 + spacing) * size; continue; }
-      const g = GLYPHS[ch] || GLYPHS[ch.toUpperCase()];
-      if (!g) throw new Error(`claytext: no clay letter for "${ch}". The font has ${GLYPH_CHARS.trim()}. For anything else, convert it to an SVG path and use logo().`);
-      const [w, strokes] = g;
-      row.push({ char: ch, w: w * size, strokes, x: x + (w * size) / 2, i: n++ });
+    for (const ch of lettersOf(line)) {
+      if (!ch.trim()) { x += ch.length * (0.34 + spacing) * size; continue; }
+      const g = glyphOf(ch);
+      if (!g) throw new Error(`claytext: no clay letter for "${ch}". The font has ${GLYPH_CHARS.trim()}. Other letters are traced from a font when the scene plays in a browser; to film them here, convert the word to an SVG path and use logo().`);
+      const [w, strokes, light = 1] = g;
+      row.push({ char: ch, w: w * size, strokes, light, x: x + (w * size) / 2, i: n++ });
       x += w * size + 2 * r + spacing * size;
     }
     const lineW = Math.max(0, x - spacing * size - 2 * r);
     width = Math.max(width, lineW);
     const shift = align === 'left' ? 0 : align === 'right' ? -lineW : -lineW / 2;
-    for (const l of row) { l.x += shift; l.y = -li * lineHeight * size; letters.push(l); }
+    // A mark below the line, as in Thai, would be under the table: the whole line stands that much higher.
+    const down = Math.max(0, ...row.filter((l) => l.light < 1).flatMap((l) => l.strokes.flat().map(([, y]) => -y))) * size;
+    for (const l of row) { l.down = down; l.x += shift; l.y = -li * lineHeight * size; letters.push(l); }
   });
 
-  const h = (depth * size) / 2;
+  const h = (depth * size) / 2, full = r;
   const out = letters.map((l) => {
+    const r = full * l.light;                // a traced letter has finer turns than the font's own
     // Hand placed: a slight tilt and a small drop or rise off the line, different for every letter.
     const tilt = (hash(l.i, seed) - 0.5) * 0.14 * wobble, rise = (hash(l.i + 0.5, seed) - 0.5) * 0.05 * wobble * size;
     const c = Math.cos(tilt), s = Math.sin(tilt);
     const pts = l.strokes.map((st) => st.map(([px, py]) => {
-      const gx = px * size - l.w / 2, gy = py * size + lift + rise;
+      const gx = px * size - l.w / 2, gy = py * size + lift + rise + l.down;
       return [gx * c - gy * s, gx * s + gy * c];
     }));
     let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
@@ -211,7 +292,7 @@ export function textShape(str, { size = 1, style = 'coil', weight = 0.09, depth 
     const bounds = [bx0 - r - pad, 0, -zr - pad, bx1 + r + pad, by1 + r + pad, zr + pad];
     return { char: l.char, f, bounds, x: l.x, y: l.y, index: l.i };
   });
-  const height = (lines.length - 1) * lineHeight * size + size + 2 * r;
+  const height = Math.max((lines.length - 1) * lineHeight * size + size + 2 * r, ...out.filter((l, i) => letters[i].light < 1).map((l) => l.y + l.bounds[4] + (lines.length - 1) * lineHeight * size));
   return { letters: out, width, height, size };
 }
 

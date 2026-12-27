@@ -8,6 +8,8 @@
 
 export * from './claykit.js';
 export * from './claytext.js';
+export * from './claydoodle.js';
+export { alive, ACTS } from './clayalive.js';
 export { clayLens } from './claypost.js';
 export { createStage, DEFAULT_META } from './claystage.js';
 export { toGLB, toOBJ, sampleMotion } from './clayexport.js';

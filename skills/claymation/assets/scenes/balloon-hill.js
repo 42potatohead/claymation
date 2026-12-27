@@ -9,6 +9,7 @@ export const meta = {
   size: [1280, 720], seconds: 4, fps: 12, light: 'morning',
   set: { backdrop: 0x9fd3ea, size: 6, back: 2.2, shadowSize: 3.4 },
   lens: { focus: 0.5, band: 0.3, blur: 2.6, vignette: 0.22 },
+  recast: { still: 2.75, sky: 0x3f9fd0, lens: { vignette: 0.08 } },          // with somebody's drawing in the lead: a brighter day
 };
 
 export function build({ THREE, kit, scene, camera, aspect }) {
@@ -31,7 +32,7 @@ export function build({ THREE, kit, scene, camera, aspect }) {
   // ---- Underneath: a lumpy cone of soil tapering to a point, with grey stones pressed into it and roots
   // poking out, all modelled hanging down from the hill's foot.
   const under = op.blend(0.3, op.intersect(sd.ellipsoid(0, 0.02, 0, HX * 0.98, 0.62, HZ * 0.98), sd.box(0, -0.6, 0, 3, 0.62, 3, 0)), sd.drop(0.2, -1.3, 0.1, 0.05, 0.45, 0.85), sd.ellipsoid(-0.7, -0.35, 0.15, 0.75, 0.45, 0.7), sd.ellipsoid(0.85, -0.3, -0.1, 0.65, 0.4, 0.6));
-  island.add(piece(under, [-2.35, -1.4, -1.75, 2.35, 0.08, 1.75], 0x845739, { seed: 12, lumps: 2.2, dents: 8, detail: 32, floor: null, material: { scale: 3, detail: 1.4 } }));
+  island.add(piece(under, [-2.35, -1.4, -1.75, 2.35, 0.3, 1.75], 0x845739, { seed: 12, lumps: 2.2, dents: 8, detail: 32, floor: null, material: { scale: 3, detail: 1.4 } }));
   const stone = [0, 1].map((k) => piece(sd.ellipsoid(0, 0, 0, 0.17 - k * 0.05, 0.11 - k * 0.03, 0.14 - k * 0.04), [-0.2, -0.14, -0.17, 0.2, 0.14, 0.17], [0xa39a8e, 0x8b847a][k], { seed: 13 + k, lumps: 1.4, dents: 1, detail: 70, floor: null }));
   [[-1.25, -0.22, 1.12, 0], [0.55, -0.42, 1.02, 1], [1.55, -0.2, 0.85, 0], [-0.35, -0.62, 0.78, 1], [0.3, -0.95, 0.42, 0], [-1.7, -0.08, 0.62, 1], [1.05, -0.6, 0.55, 1], [-0.9, -0.5, 0.75, 0]].forEach(([x, y, z, k], i) => { const m = stone[k].clone(); m.position.set(x, y, z); m.rotation.set(i, i * 2, 0); island.add(m); });
   const root = piece(sd.coil([[0, 0, 0], [0.05, -0.15, 0.03], [-0.03, -0.32, 0.06], [0.04, -0.46, 0.05], [0.0, -0.56, 0.08]], 0.028, 0.01), [-0.1, -0.62, -0.06, 0.12, 0.05, 0.14], 0x6e4a33, { seed: 15, lumps: 0, dents: 0, detail: 140, floor: null });
@@ -101,7 +102,8 @@ export function build({ THREE, kit, scene, camera, aspect }) {
     // two big ones right in front of the lens, low down: they blur into soft white and the island floats behind them
     // (they need no fine sculpt: detail 28 below)
     [-2.6, 0.95, 1.9, 1.8, 5], [2.85, 1.15, 1.7, 1.6, 6]].map(([x, y, z, w, ph], i) => {
-    const c = cloud(40 + i, w, i > 4 ? 28 : 60); c.castShadow = false; c.position.set(x, y, z); c.userData = { x, ph }; scene.add(c); return c;
+    const c = cloud(40 + i, w, i > 4 ? 28 : 60); c.castShadow = false; c.receiveShadow = i !== 1; c.position.set(x, y, z);   // the balloon's shadow would cut that one in half
+    c.userData = { x, ph }; scene.add(c); return c;
   });
 
   // Chimney smoke: puffs of pale clay that swell and rise, replaced frame by frame. Three in flight at once.
@@ -119,7 +121,12 @@ export function build({ THREE, kit, scene, camera, aspect }) {
     g.userData.w = w; g.scale.setScalar(2.2); scene.add(g); return g;
   });
 
+  const lawn = new THREE.Group(); lawn.position.set(-0.3, ground(-0.3, 0.75) - 0.02, 0.75); island.add(lawn);
+
   return {
+    bleeds: [...clouds.slice(5), ...birds],                                       // these run out of the frame: see clear in stage.js
+    star: { group: lawn, others: [[0.95, 0.75, 0.75], [0.35, 1.3, 0.5], [-0.72, 1.2, 0.55], [1.4, 1.05, 0.5], [-1.15, 0.6, 0.5], [0.0, 1.55, 0.45]].map(([x, z, h]) => [x, LIFT + ground(x, z) - 0.02, z, h]), sky: [[-0.72, LIFT + 1.8, 0, 0.6], [0.35, LIFT + 1.95, -0.4, 0.55], [-1.05, LIFT + 1.15, 0.3, 0.45]], away: [clouds[2]], height: 1.25, width: 1.25, view: { target: [0.42, 2.3, 0], dir: [0, 0.2, 1], width: 3.9, height: 3.7, fov: 28 },
+      beats: [[1, 'hop'], [14, 'amazed'], [26, 'wave', true], [38, 'go'], [70, 'dance'], [84, 'wave', true]] },   // room for somebody: see starring() in doodle.js
     resize: fit,
     // A 4 s idle: the balloon rises and sinks a hand's width and leans with it, clouds sway back and forth.
     update(t, frame) {

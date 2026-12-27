@@ -1,6 +1,8 @@
 // Types for claystage.js: one stage for the browser and the headless renderer.
 import type * as THREE from 'three';
 import type * as claykit from './claykit.js';
+import type * as claydoodle from './claydoodle.js';
+import type * as clayalive from './clayalive.js';
 import type * as claytext from './claytext.js';
 import type { ClaySet, Clock, LightName, LightPreset, SetOptions } from './claykit.js';
 import type { ClayLens, LensOptions } from './claypost.js';
@@ -18,7 +20,7 @@ export interface SceneMeta {
   still?: number;
   [key: string]: unknown;
 }
-export type Kit = typeof claykit & typeof claytext;
+export type Kit = typeof claykit & typeof claytext & typeof claydoodle & typeof clayalive;
 export interface SceneContext {
   THREE: typeof THREE;
   kit: Kit;

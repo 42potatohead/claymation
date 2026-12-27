@@ -2,6 +2,7 @@
 // fresh load of preview.html; this turns the code into a module, mounts it with the same mountStage() the stage
 // viewer uses, and reports errors with the line and column they came from in the editor's text.
 import { mountStage } from '../stage/stage.js';
+import { sculptCost } from '../lib/claykit.js';
 
 let blobUrl = '';
 let report = () => {};
@@ -30,6 +31,10 @@ for (const level of ['log', 'info', 'warn', 'error']) {
   };
 }
 function safe(v) { try { return JSON.stringify(v, (k, x) => (typeof x === 'number' && !Number.isInteger(x) ? +x.toFixed(4) : x)) ?? String(v); } catch { return String(v); } }
+
+// Called by every loop in the scene. The beat only comes round when nothing is hogging the page.
+let beat = performance.now(), rounds = 0; setInterval(() => { beat = performance.now(); }, 200);
+window.__round = () => { if (++rounds % 512 === 0 && performance.now() - beat > 9000) { beat = performance.now(); throw new Error('Stopped: a loop here has been going for 9 seconds. Does it ever end?'); } };
 
 let stage = null, broken = false;
 // An error after the scene has mounted (in update() or resize()) would otherwise repeat on every frame: report it
@@ -74,7 +79,9 @@ async function run(code, { params = '', onReport = () => {} } = {}) {
   try {
     stage = await mountStage({ scene: mod, params: new URLSearchParams(params) });
   } catch (err) { fail(err); return null; }
-  report({ type: 'ready', ms: Math.round(performance.now() - t0),
+  // Change a number and a piece can outgrow its box, which cuts it flat. It looks like a bug unless somebody says so.
+  let cut = null; stage.scene.traverse((o) => { const c = o.geometry && sculptCost(o.geometry); if (c?.cut && !cut && c.stack.includes(blobUrl)) cut = { sides: c.cut, ...locate(c) }; });
+  report({ type: 'ready', cut, ms: Math.round(performance.now() - t0),
            meta: { seconds: stage.meta.seconds, fps: stage.meta.fps, loop: stage.meta.loop, light: mod.meta?.light || 'studio' } });
   return stage;
 }
