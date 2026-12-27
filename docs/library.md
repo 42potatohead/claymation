@@ -42,6 +42,8 @@ npx claymation hello.js --glb                 # out/hello.glb, motion included
 npx claymation hello.js --obj --at 0.5        # one pose as .obj + .mtl, for a slicer or a sculpting app
 ```
 
+On npm 12, run `npm install-scripts approve gl` and then `npm rebuild gl` once before the first render. npm 12 skips the install scripts of packages you haven't approved, and without its build `gl` stops the render with "Could not locate the bindings file".
+
 Or play it live on a page (with three mapped in an import map, or through any bundler):
 
 ```js

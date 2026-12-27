@@ -76,6 +76,13 @@ npx claymation bunny.js --mp4      # or --webp, --gif, --still 0.5 --size 4k, --
 
 The command line needs three.js 0.162. In a page of your own, newer releases work too.
 
+npm 12 skips the install scripts of packages you haven't approved, so `gl` is left unbuilt and the render stops with "Could not locate the bindings file". Approve it once and build it:
+
+```bash
+npm install-scripts approve gl
+npm rebuild gl
+```
+
 ### On a web page
 
 The same files play live. This puts the balloon island into a page ([see one](https://fournarin.github.io/claymation/pages/landing/)):
