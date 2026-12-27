@@ -2,7 +2,7 @@
 
 <p align="center"><b>A clay kit for three.js and your coding agent.</b><br>Draw something and it comes alive. Describe a scene and it becomes a film.</p>
 
-<p align="center"><a href="https://fournarin.github.io/claymation/"><img src="gallery/draw.webp" width="960" alt="A red clay cat stands on paper. A finger draws a blue circle beside it, which swells into clay and opens its eyes, then gets two legs and two arms pulled out of it. The pair turn up in a clay pond, on a floating island and beside HAPPY BIRTHDAY in clay letters"></a></p>
+<p align="center"><a href="https://fournarin.github.io/claymation/"><img src="gallery/draw.webp" width="960" alt="A red clay cat stands on paper. A finger draws a blue circle beside it, which swells into clay and opens its eyes, then gets two legs and two arms pulled out of it. The pair turn up in a clay pond, on a floating island and beside HAPPY NEW YEAR in clay letters"></a></p>
 
 <p align="center"><a href="https://fournarin.github.io/claymation/"><b>Draw your own in the browser</b></a><br>Nothing to install, nothing uploaded, and it works on a phone, so hand it to a child. Put your creature in a clay pond, on a floating island or beside your own words, and keep the film.</p>
 

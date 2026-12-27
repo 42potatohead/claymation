@@ -69,7 +69,7 @@ life.play('hop');                            // look, wave, dance, sneeze, peek,
 return { update() { life.step(); } };
 ```
 
-To put a drawing in another scene, give it the star's place. The lily pond, the balloon island and the letters say who their star is. With the letters, `say: 'HAPPY BIRTHDAY'` changes the words:
+To put a drawing in another scene, give it the star's place. The lily pond, the balloon island and the letters say who their star is. With the letters, `say: 'HAPPY NEW YEAR'` changes the words:
 
 ```js
 import { starring } from 'claymation/doodle';

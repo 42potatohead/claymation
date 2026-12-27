@@ -70,7 +70,7 @@ try {
   await glide(W * 0.5, H * 0.12, 3); await act(1, 'dance'); await act(0, 'wave'); await pose(9); await act(0, 'hop'); await pose(12);
   // the same two, in sets from the page's own Keep it dialog
   const hash = await js(`location.hash`);
-  for (const [set, from, n, say] of [['lily-pond', 0, 32], ['balloon-hill', 2.2, 24], ['clay-letters', 0.1, 26, 'HAPPY BIRTHDAY']]) {
+  for (const [set, from, n, say] of [['lily-pond', 0, 32], ['balloon-hill', 2.2, 24], ['clay-letters', 0.1, 26, 'HAPPY NEW YEAR']]) {
     await js(`Promise.all([import('./draw/film.js'), import('./scenes/doodle.js'), import('./scenes/${set}.js')]).then(async ([f, d, show]) => { window.reel?.done(); document.querySelector('#reel')?.remove(); window.reel = await f.studio(d.starring(show, { who: draw.recipe().reverse(), say: ${JSON.stringify(say)}, size: [${W}, ${H}] }), { width: ${W}, height: ${H}, label: '' }); const c = reel.canvas; c.id = 'reel'; c.style = 'position:fixed;inset:0;z-index:20'; document.body.append(c); })`);
     for (let i = 0; i < n; i++) { await js(`reel.stage.shoot(${from} + ${i} / ${FPS})`); await picture(path.join(tmp, `f${String(shots++).padStart(4, '0')}.png`)); }
   }
