@@ -11,7 +11,7 @@ export interface DoodlePose {
   sway: number;
   /** 0 is a flat line on the paper, 1 is full clay. */
   swell: number; eyes: number;
-  look: [number, number]; shut: number; mouth: 'smile' | 'flat' | 'frown' | 'oh';
+  look: [number, number]; shut: number; mouth: 'smile' | 'laugh' | 'flat' | 'frown' | 'oh';
 }
 export interface Doodle {
   group: THREE.Group; hull: THREE.Group; pieces: PieceOfDoodle[]; eyes: { group: THREE.Group; r: number }[]; marks: FingerMark[];

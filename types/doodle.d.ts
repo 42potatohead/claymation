@@ -22,4 +22,4 @@ export declare function drawing(options?: { who?: { seed?: number; ops: Op[] }[]
 export declare const meta: SceneMeta;
 export declare const build: SceneModule['build'];
 /** Another scene with somebody's drawing in place of its star. The scene says who that is: its build() returns star. */
-export declare function starring(show: SceneModule, options?: { who?: { seed?: number; ops: Op[] }[]; size?: [number, number]; still?: number }): SceneModule;
+export declare function starring(show: SceneModule, options?: { who?: { seed?: number; ops: Op[] }[]; size?: [number, number]; still?: number; say?: string }): SceneModule;

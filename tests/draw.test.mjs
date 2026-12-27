@@ -117,12 +117,47 @@ test('a drawing can take the place of the star in each scene the page offers', a
   const who = [{ seed: 3, ops: [{ stroke: ring(0.5), color: 'tomato' }] }, { seed: 9, ops: [{ stroke: ring(0.5), color: 'sky' }] }];
   for (const name of ['lily-pond', 'balloon-hill', 'clay-letters']) {
     const show = await import(`../skills/claymation/assets/scenes/${name}.js`), group = new THREE.Group(), scene = new THREE.Scene(); scene.add(group); group.add(new THREE.Mesh());
-    const src = fs.readFileSync(new URL(`../skills/claymation/assets/scenes/${name}.js`, import.meta.url), 'utf8'); assert.match(src, /star: \{ group: \w+, height: .*view: \{ target:/, `${name} says who its star is and where to look from`);
+    const src = fs.readFileSync(new URL(`../skills/claymation/assets/scenes/${name}.js`, import.meta.url), 'utf8'); assert.match(src, /star: \{ group: \w+, (away: .*?)?height: .*view: \{ target:/, `${name} says who its star is and where to look from`);
     let hosted = 0; const host = { meta: show.meta, build: () => ({ star: { group, height: 1, width: 1, view: { target: [0, 0.5, 0], width: 4, height: 3 }, others: [[1, 0.2, 0, 0.6]] }, update(t) { hosted++; group.position.y = Math.max(0, Math.sin(t * 4)); } }) };
     const film = starring(host, { who }), live = film.build({ THREE, kit, scene, camera: new THREE.PerspectiveCamera(), aspect: 1 });
     assert.equal(live.cast.length, 2); assert.equal(group.children.length, 1, 'the one who played it before has gone');
     for (let f = 0; f < 30; f++) live.update(f / 12, f);
     const a = live.cast[0].d.current().squash; live.update(5 / 12, 5); live.update(29 / 12, 29); assert.equal(live.cast[0].d.current().squash, a, 'any frame can be shot again');
     assert.ok(hosted >= 30);
+  }
+});
+
+test('a stick figure stays in one piece whatever it does, even drawn with gaps', () => {
+  const line = (...p) => p.slice(1).flatMap((q, i) => Array.from({ length: 9 }, (_, k) => [p[i][0] + (q[0] - p[i][0]) * k / 8, p[i][1] + (q[1] - p[i][1]) * k / 8]));
+  const d = kit.doodle([{ points: ring(0.2, 40, 1, 1.35) }, { points: line([0, 1.08], [0, 0.5]) }, { points: line([-0.4, 0.9], [0.4, 0.92]) }, { points: line([-0.25, 0], [0, 0.42], [0.25, 0]) }], { seed: 4 });
+  const [head, spine, arms, legs] = d.pieces, apart = (a, b) => {
+    const p = a.mesh.geometry.attributes.position, q = b.mesh.geometry.attributes.position; let best = Infinity;
+    for (let i = 0; i < p.count; i += 2) for (let j = 0; j < q.count; j += 2) best = Math.min(best, Math.hypot(p.getX(i) - q.getX(j), p.getY(i) - q.getY(j), p.getZ(i) - q.getZ(j)));
+    return best;
+  };
+  for (const pose of [{}, { sway: 1, bend: 0.3 }, { sway: -0.6, squash: 0.7 }, { sway: 0.9, squash: 1.2, bend: -0.3, twist: 0.3 }]) {
+    d.pose(pose); for (const [a, b] of [[head, spine], [spine, arms], [spine, legs]]) assert.ok(apart(a, b) < 0.03, `a joint opened in ${JSON.stringify(pose)}`);
+  }
+});
+
+test('a door goes on the wall it was drawn on, and its knob on the door', () => {
+  const box = (x0, y0, x1, y1) => [[x0, y0], [x0, y1], [x1, y1], [x1, y0], [x0, y0]].flatMap((p, i, a) => (i ? Array.from({ length: 10 }, (_, k) => [0, 1].map((c) => a[i - 1][c] + (p[c] - a[i - 1][c]) * (k + 1) / 10)) : [p]));
+  const roof = [[-0.7, 0.9], [0, 1.4], [0.7, 0.9], [-0.7, 0.9]].flatMap((p, i, a) => (i ? Array.from({ length: 10 }, (_, k) => [0, 1].map((c) => a[i - 1][c] + (p[c] - a[i - 1][c]) * (k + 1) / 10)) : [p]));
+  const d = kit.doodle([{ points: roof }, { points: box(-0.6, 0, 0.6, 0.9) }, { points: box(-0.15, 0.1, 0.15, 0.6) }, { points: ring(0.04, 20, 1, 0.35) }], { seed: 6 });
+  const [, wall, door, knob] = d.pieces, front = (p) => { p.mesh.geometry.computeBoundingBox(); return p.mesh.geometry.boundingBox.max.z; };
+  assert.equal(door.on, wall); assert.equal(knob.on, door); assert.ok(front(door) > wall.surface(0, -0.55) && front(knob) > 0.05);
+});
+
+test('a head on a neck gets the face, and both eyes are on it', () => {
+  const dino = [[-1, 0.05], [-0.6, 0.3], [-0.3, 0.75], [0.1, 0.85], [0.3, 1.3], [0.35, 1.6], [0.6, 1.75], [0.95, 1.6], [0.95, 1.45], [0.62, 1.35], [0.58, 1], [0.6, 0.5], [0.5, 0.02], [0.32, 0.02], [0.3, 0.35], [-0.05, 0.35], [-0.08, 0.02], [-0.27, 0.02], [-0.3, 0.35], [-1, 0.05]];
+  const d = kit.doodle([{ points: dino }], { seed: 21 });
+  for (const e of d.eyes) { assert.ok(e.p[1] - d.foot > d.height * 0.7, 'the eyes are up on the head'); assert.ok(d.body.surface(e.p[0], e.p[1]) > 0); }
+});
+
+test('the letters can say something else, in one row or two', async () => {
+  const letters = await import('../skills/claymation/assets/scenes/clay-letters.js');
+  for (const [say, n] of [[undefined, 5], ['Mia', 3], ['happy birthday', 13], ['thank you dear grandma', 19]]) {
+    const scene = new THREE.Scene(), live = letters.build({ THREE, kit, scene, camera: new THREE.PerspectiveCamera(), aspect: 1, say }); let found = 0; scene.traverse((o) => { if (o.userData.char) found++; });
+    assert.equal(found, n, say); live.update(0.4);
   }
 });

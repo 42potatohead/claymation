@@ -17,14 +17,14 @@
     html, body { margin: 0; height: 100%; background: #bfe3d6; overflow: hidden; -webkit-user-select: none; user-select: none; }
     canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; }
     .hud { position: fixed; top: max(14px, env(safe-area-inset-top)); left: 16px; right: 16px; display: flex; justify-content: space-between;
-           font: 800 22px/1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; color: var(--ink); pointer-events: none; }
-    .hud span, .hud button { background: var(--paper); padding: 8px 14px; border-radius: 999px; box-shadow: 0 3px 0 #0002; }
-    .hud button { pointer-events: auto; border: 0; cursor: pointer; font: 800 16px/1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; color: var(--ink); }
-    .hud button:active { transform: translateY(2px); box-shadow: 0 1px 0 #0002; }
+           font: 800 22px/1 Archivo, system-ui, sans-serif; color: var(--ink); pointer-events: none; }
+    .hud span, .hud button { background: var(--paper); padding: 8px 14px; border-radius: 10px; }
+    .hud button { pointer-events: auto; border: 0; cursor: pointer; font: 800 16px/1 Archivo, system-ui, sans-serif; color: var(--ink); }
+    .hud button:active { transform: translateY(2px);  }
     .hud small { font-size: 13px; font-weight: 700; opacity: .7; margin-right: 6px; letter-spacing: .04em; }
-    #card { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; }
-    #card div { background: var(--paper); color: var(--ink); text-align: center; padding: 22px 28px 20px; border-radius: 22px; box-shadow: 0 6px 0 #0002;
-                font: 600 16px/1.45 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; max-width: min(80vw, 340px); }
+    #card { position: fixed; inset: 0 0 34svh; display: grid; place-items: center; pointer-events: none; }
+    #card div { background: var(--paper); color: var(--ink); text-align: center; padding: 22px 28px 20px; border-radius: 14px;
+                font: 600 16px/1.45 Archivo, system-ui, sans-serif; max-width: min(80vw, 340px); }
     #card h1 { margin: 0 0 6px; font-size: 30px; font-weight: 900; letter-spacing: .01em; }
     #card b { color: var(--clay); }
     #card[hidden] { display: none; }

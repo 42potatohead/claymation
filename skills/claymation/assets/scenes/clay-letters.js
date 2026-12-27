@@ -9,21 +9,34 @@ export const meta = {
 };
 
 const HEART = 'M12 21.6C6.2 16.8 2 13 2 8.4 2 5.4 4.4 3 7.3 3c2 0 3.7 1.1 4.7 2.8C13 4.1 14.7 3 16.7 3 19.6 3 22 5.4 22 8.4c0 4.6-4.2 8.4-10 13.2z';
+// Up to two rows, split at the space that leaves them most alike.
+const rowsOf = (say) => {
+  const words = say.toUpperCase().trim().split(/\s+/), all = words.join(' '); if (words.length < 2) return [all.slice(0, 16)];
+  const cuts = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(' '), words.slice(i + 1).join(' ')]);
+  return cuts.reduce((a, c) => (Math.max(...c.map((r) => r.length)) < Math.max(...a.map((r) => r.length)) ? c : a));
+};
 const COLORS = [0xd8574a, 0xeea64a, 0x7fae58, 0x5a9fd6, 0xb07cc6];
 
-export function build({ THREE, kit, scene, camera, aspect }) {
+// say: other words for the letters, two rows of them at most. One row then stands on a block of clay with its star in front.
+export function build({ THREE, kit, scene, camera, aspect, say }) {
   const { sd, op, piece } = kit;
   const fit = (a) => kit.frame(camera, a, { target: [-0.1, 0.55, 0.15], dir: [0, 0.42, 1], tallDir: [0, 0.75, 1], width: 5.4, height: 2.7 });
   fit(aspect);
 
   // The word. Each letter's origin is the middle of its foot, so it hops and squashes about where it stands.
-  const word = kit.text('HELLO', COLORS, { size: 0.82, weight: 0.095, seed: 4 });
-  word.position.set(-0.55, 0, 0);
-  scene.add(word);
+  // Two rows: the first one behind, on a block of clay.
+  const rows = rowsOf(say || 'HELLO'), letters = [], solo = Boolean(say) && rows.length === 1, room = solo ? 4.1 : say ? 3.4 : 3.7, tall = solo ? 1.12 : 0.86;
+  rows.forEach((row, i) => {
+    const wide = kit.textShape(row, { size: 0.82 }).width, size = 0.82 * Math.min(solo ? 1.3 : 1, room / wide), back = solo || i < rows.length - 1, x = solo ? 0 : -0.55;
+    const word = kit.text(row, COLORS, { size, weight: 0.095 * Math.min(1.25, 0.82 / size) ** 0.5, seed: 4 + i });
+    word.position.set(x, back ? tall : 0, back ? -0.62 : 0); scene.add(word); letters.push(...word.children);
+    if (back) { const w = wide * size / 0.82 / 2 + 0.22; scene.add(piece(sd.box(x, tall / 2, -0.62, w, tall / 2, 0.24, 0.07), [x - w - 0.1, 0, -0.95, x + w + 0.1, tall + 0.04, -0.3], 0xe6cfa6, { seed: 14, dents: 4 })); }
+  });
+  const base = letters.map((l) => l.position.y), beatApart = Math.min(0.2, 1.05 / Math.max(1, letters.length - 1));
 
   // The heart, puffy, standing at the end of the word.
   const heart = new THREE.Group(); heart.add(kit.logo(HEART, 0xe8848f, { size: 0.62, depth: 0.26, round: 0.11, seed: 5 }));
-  heart.position.set(1.95, 0, 0.12); heart.rotation.y = -0.25;
+  heart.position.set(solo ? 0.05 : 1.95, 0, solo ? 0.3 : 0.12); heart.rotation.y = solo ? 0 : -0.25;
   scene.add(heart);
 
   // In front: the sheet of clay the heart was cut from, with its heart-shaped hole, and a rolling pin.
@@ -64,12 +77,13 @@ export function build({ THREE, kit, scene, camera, aspect }) {
   const beat = (t, at) => { const q = (t - at) / 0.25; return q > 0 && q < 1 ? Math.sin(q * Math.PI) * (1 - q * 0.3) : 0; };
 
   return {
-    star: { group: heart, height: 1.15, width: 0.95, size: [1280, 720], view: { target: [-0.1, 0.5, 0.15], dir: [0, 0.42, 1], width: 5.5, height: 2.9 } },   // who can be recast: see starring() in doodle.js
+    star: { group: heart, height: solo ? 1.32 : 1.5, width: solo ? 1.8 : 1.05, view: { target: [0.02, 1.0, 0.15], dir: [0, 0.26, 1], width: 4.8, height: 2.9 },
+      beats: [[2, 'look', true], [22, 'hop'], [36, 'wave'], [48, 'dance']] },   // who can be recast: see starring() in doodle.js
     resize: fit,
     update(t) {
-      word.children.forEach((l, i) => {
-        const start = 0.25 + i * 0.2, h = hopAt(t, start);
-        l.position.y = h.y; kit.squash(l, h.s);
+      letters.forEach((l, i) => {
+        const start = 0.25 + i * beatApart, h = hopAt(t, start);
+        l.position.y = base[i] + h.y; kit.squash(l, h.s);
         // A small lean in the air, the way the hop throws it, back upright on landing.
         const q = (t - start) / 0.58;
         l.rotation.z = q > 0.18 && q < 0.72 ? Math.sin(((q - 0.18) / 0.54) * Math.PI) * 0.09 * (i % 2 ? 1 : -1) : 0;

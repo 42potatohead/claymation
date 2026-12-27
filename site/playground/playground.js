@@ -13,7 +13,7 @@ import {
 import { pack, unpack } from './link.js';
 
 const $ = (id) => document.getElementById(id);
-const EXAMPLES = ['ball', 'starter', 'lily-pond', 'breakfast', 'balloon-hill', 'snail-log', 'clay-letters', 'doodle'];
+const EXAMPLES = ['bunny', 'starter', 'lily-pond', 'breakfast', 'balloon-hill', 'snail-log', 'clay-letters', 'doodle'];
 const store = {
   get: (k, d = null) => { try { return localStorage.getItem('claymation.playground.' + k) ?? d; } catch { return d; } },
   set: (k, v) => { try { localStorage.setItem('claymation.playground.' + k, v); } catch { /* private mode */ } },
@@ -35,7 +35,7 @@ async function example(name) {
 }
 const exampleOf = (code) => EXAMPLES.find((n) => sources[n] === code) || '';
 
-// What the hash asks for: { code, example, light, orbit }. Falls back to the last draft, then to the ball.
+// What the hash asks for: { code, example, light, orbit }. Falls back to the last draft, then to the bunny.
 async function fromHash() {
   const h = new URLSearchParams(location.hash.slice(1));
   const view = { light: h.get('light') || '', orbit: h.has('orbit') };
@@ -47,7 +47,7 @@ async function fromHash() {
   }
   const draft = store.get('draft');
   if (draft) return { ...view, code: draft };
-  return { ...view, code: await example('ball') };
+  return { ...view, code: await example('bunny') };
 }
 
 async function linkFor(code) {

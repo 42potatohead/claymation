@@ -95,9 +95,9 @@
   <div class="card">
     <button type="button" class="cross" id="cross" aria-label="Close">×</button>
     <div class="shot">
-      <div id="screen"></div>
+      <div id="screen"></div><button type="button" id="recast" hidden>Give somebody else the lead</button><label id="spell" hidden>Your words <input id="word" value="HELLO" maxlength="24" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>
       <fieldset class="places"><legend class="sr">Where they perform</legend>
-        <label><input type="radio" name="place" value="pond" checked><span>In a pond</span></label><label><input type="radio" name="place" value="hill"><span>On a hill</span></label><label><input type="radio" name="place" value="hello"><span>Saying hello</span></label><label><input type="radio" name="place" value="paper"><span>On paper</span></label>
+        <label><input type="radio" name="place" value="pond" checked><span>In a pond</span></label><label><input type="radio" name="place" value="hill"><span>On a hill</span></label><label><input type="radio" name="place" value="hello"><span>With words</span></label><label><input type="radio" name="place" value="paper"><span>On paper</span></label>
       </fieldset>
     </div>
     <div class="take">
@@ -106,7 +106,7 @@
       <button type="button" id="savePicture">Save a picture</button>
       <button type="button" id="copyLink">Copy the link</button>
       <p class="note" id="note" role="status"></p>
-      <div class="more"><p>Any scene you can describe, your coding agent can film with it.</p><button type="button" id="copyCode">Copy it for my agent</button></div>
+      <div class="more"><p>For developers: your coding agent can film it in any scene you describe.</p><button type="button" id="copyCode">Copy it for my agent</button></div>
       <p class="star">claymation is free and open source. <a href="https://github.com/fournarin/claymation">Star it on GitHub</a><br>Nothing you draw is uploaded.</p>
       <button type="button" class="close" id="close">Back to the paper</button>
     </div>

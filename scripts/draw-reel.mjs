@@ -60,7 +60,7 @@ try {
   const on = async (who, points) => js(`${JSON.stringify(points)}.map((p) => draw.where(draw.beings[${who}], p))`), act = (who, name) => js(`draw.beings[${who}].life.play('${name}')`);
   await stroke(box(CAT, W * 0.67, floor, H * 0.52), 17, 22); await act(0, 'hop'); await pose(8); shots = 0;     // the clip opens with the cat already standing there
   await act(0, 'wave'); await pose(7);
-  await lump('sky'); await stroke(box(BLOB, W * 0.32, floor, H * 0.42), 11, 22);
+  await lump('sky'); await stroke(box(BLOB, W * 0.32, floor, H * 0.42), 11, 31);
   // two legs. It stands up on the first, so the second starts from where its body is by then
   await stroke(await on(1, [[-0.2, 0.12], [-0.21, -0.12], [-0.22, -0.3]]), 4, 9);
   await stroke(await on(1, [[0.2, 0.2], [0.22, -0.1], [0.23, -0.33]]), 4, 7);
@@ -70,8 +70,8 @@ try {
   await glide(W * 0.5, H * 0.12, 3); await act(1, 'dance'); await act(0, 'wave'); await pose(9); await act(0, 'hop'); await pose(12);
   // the same two, in sets from the page's own Keep it dialog
   const hash = await js(`location.hash`);
-  for (const [set, from, n] of [['lily-pond', 0, 34], ['balloon-hill', 2, 22]]) {
-    await js(`Promise.all([import('./draw/film.js'), import('./scenes/doodle.js'), import('./scenes/${set}.js')]).then(async ([f, d, show]) => { window.reel?.done(); document.querySelector('#reel')?.remove(); window.reel = await f.studio(d.starring(show, { who: draw.recipe().reverse(), size: [${W}, ${H}] }), { width: ${W}, height: ${H}, label: '' }); window.reelFilm = f; const c = reel.canvas; c.id = 'reel'; c.style = 'position:fixed;inset:0;z-index:20'; document.body.append(c); })`);
+  for (const [set, from, n, say] of [['lily-pond', 0, 32], ['balloon-hill', 2.2, 24], ['clay-letters', 0.1, 26, 'HAPPY BIRTHDAY']]) {
+    await js(`Promise.all([import('./draw/film.js'), import('./scenes/doodle.js'), import('./scenes/${set}.js')]).then(async ([f, d, show]) => { window.reel?.done(); document.querySelector('#reel')?.remove(); window.reel = await f.studio(d.starring(show, { who: draw.recipe().reverse(), say: ${JSON.stringify(say)}, size: [${W}, ${H}] }), { width: ${W}, height: ${H}, label: '' }); window.reelFilm = f; const c = reel.canvas; c.id = 'reel'; c.style = 'position:fixed;inset:0;z-index:20'; document.body.append(c); })`);
     for (let i = 0; i < n; i++) { await js(`reel.stage.shoot(${from} + ${i} / ${FPS})`); await picture(path.join(tmp, `f${String(shots++).padStart(4, '0')}.png`)); }
   }
   await js(`{ const c = document.createElement('canvas'); c.width = ${W}; c.height = ${H}; c.style = 'position:fixed;inset:0;z-index:21'; reelFilm.endCard(c.getContext('2d'), ${W}, ${H}); document.body.append(c); }`);

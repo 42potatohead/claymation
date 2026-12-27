@@ -122,7 +122,8 @@ export function build({ THREE, kit, scene, camera, aspect }) {
   const lawn = new THREE.Group(); lawn.position.set(-0.3, ground(-0.3, 0.75) - 0.02, 0.75); island.add(lawn);
 
   return {
-    star: { group: lawn, height: 1.05, width: 1.1, view: { target: [0.4, 1.75, 0], dir: [0, 0.24, 1], width: 5.0, height: 4.4, fov: 28 } },   // room for somebody: see starring() in doodle.js
+    star: { group: lawn, away: [clouds[2]], height: 1.25, width: 1.25, view: { target: [0.42, 2.3, 0], dir: [0, 0.2, 1], width: 3.9, height: 3.7, fov: 28 },
+      beats: [[4, 'look'], [27, 'amazed'], [38, 'wave'], [52, 'hop'], [66, 'dance']] },   // room for somebody: see starring() in doodle.js
     resize: fit,
     // A 4 s idle: the balloon rises and sinks a hand's width and leans with it, clouds sway back and forth.
     update(t, frame) {

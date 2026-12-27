@@ -67,7 +67,7 @@ life.play('hop');                            // look, wave, dance, sneeze, peek,
 return { update() { life.step(); } };
 ```
 
-To put a drawing in another scene, give it the star's place. The lily pond, the balloon island and the letters say who their star is:
+To put a drawing in another scene, give it the star's place. The lily pond, the balloon island and the letters say who their star is. With the letters, `say: 'HAPPY BIRTHDAY'` changes the words:
 
 ```js
 import { starring } from 'claymation/doodle';
@@ -127,7 +127,7 @@ skills/claymation/
                            claystage.js (one stage for the browser and the headless renderer),
                            claytext.js (letters and logos), claydoodle.js and clayalive.js
                            (a drawn line becomes a creature, and acts), clayexport.js (GLB and OBJ)
-  assets/scenes/           ball.js (the shortest), starter.js, doodle.js (the front page's drawings) and five worked scenes
+  assets/scenes/           bunny.js (the shortest), starter.js, doodle.js (the front page's drawings) and five worked scenes
   assets/games/pad-hop/    a complete game: pure rules, clay view, HTML input and HUD
   assets/pages/landing/    a landing page with a live clay hero that blends into the page
   assets/stage/            mountStage() for any page, and a full-window viewer

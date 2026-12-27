@@ -1,10 +1,10 @@
 <h1 align="center">claymation</h1>
 
-<p align="center"><b>Draw something. It comes alive in clay.</b></p>
+<p align="center"><b>A clay kit for three.js and your coding agent.</b><br>Draw something and it comes alive. Describe a scene and it becomes a film.</p>
 
-<p align="center"><a href="https://fournarin.github.io/claymation/"><img src="gallery/draw.webp" width="960" alt="A red clay cat stands on paper. A finger draws a blue circle beside it, which swells into clay and opens its eyes, then gets two legs and two arms pulled out of it. The pair turn up in a clay pond and on a floating island"></a></p>
+<p align="center"><a href="https://fournarin.github.io/claymation/"><img src="gallery/draw.webp" width="960" alt="A red clay cat stands on paper. A finger draws a blue circle beside it, which swells into clay and opens its eyes, then gets two legs and two arms pulled out of it. The pair turn up in a clay pond, on a floating island and beside HAPPY BIRTHDAY in clay letters"></a></p>
 
-<p align="center"><a href="https://fournarin.github.io/claymation/"><b>Draw your own in the browser</b></a><br>Nothing to install, nothing uploaded. Put your creature in a clay pond, on a floating island or beside a word, and keep the film.</p>
+<p align="center"><a href="https://fournarin.github.io/claymation/"><b>Draw your own in the browser</b></a><br>Nothing to install, nothing uploaded. Put your creature in a clay pond, on a floating island or beside your own words, and keep the film.</p>
 
 claymation is a clay kit for three.js, with a skill that teaches your coding agent to use it. Describe a scene, and the agent sculpts it, lights it, animates it twelve poses a second and renders the video. Every shape is made in code, with no downloaded models and no video AI.
 
@@ -37,20 +37,41 @@ Edit a scene in the [playground](https://fournarin.github.io/claymation/playgrou
 npm install claymation three@0.162.0
 ```
 
+<img src="gallery/bunny.webp" align="right" width="300" alt="A pink clay bunny with a brown nose hops on the spot">
+
 ```js
-// ball.js
-export const meta = { seconds: 1, light: 'golden' };
+// bunny.js
+export const meta = { seconds: 2, light: 'studio', set: { backdrop: 0xf3c871 }, lens: { vignette: 0, blur: 0 } };
 
 export function build({ kit, scene, camera, aspect }) {
-  kit.frame(camera, aspect, { target: [0, 0.5, 0], width: 3, height: 2 });
-  const ball = kit.piece(kit.sd.sphere(0, 0.3, 0, 0.3), [-0.4, 0, -0.4, 0.4, 0.7, 0.4], 0xdb3f28);
-  scene.add(ball);
-  return { update(t) { const h = kit.hop(t, 1, 0.6); ball.position.y = h.y; kit.squash(ball, h.s); } };
+  const { sd, op, piece, eye } = kit;
+  kit.frame(camera, aspect, { target: [0, 0.72, 0], dir: [0.12, 0.3, 1], width: 2.3, height: 1.9 });
+
+  // kit.sd has the shapes and kit.op joins them. A piece is a shape, the box it fits in (two corners) and a colour.
+  const ear = (side) => sd.capsule([side * 0.15, 0.75, 0], [side * 0.22, 1.22, 0], 0.1, 0.075);
+  const body = op.blend(0.08, sd.ellipsoid(0, 0.42, 0, 0.42, 0.42, 0.36), ear(-1), ear(1));
+  const bunny = piece(body, [-0.6, -0.1, -0.5, 0.6, 1.4, 0.5], 0xf58aa5, { material: { hand: 1 } });
+  scene.add(bunny);
+
+  for (const side of [-1, 1]) {
+    const e = eye(0.09); e.position.set(side * 0.13, 0.54, 0.33); e.rotation.x = -0.3; bunny.add(e);
+  }
+  const nose = piece(sd.sphere(0, 0, 0, 0.05), [-0.1, -0.1, -0.1, 0.1, 0.1, 0.1], 0xd8435f);
+  nose.position.set(0, 0.42, 0.37); bunny.add(nose);
+
+  // Called twelve times a second with the time in seconds.
+  return {
+    update(t) {
+      const h = kit.hop(t, 1, 0.35);          // one hop a second, 0.35 high
+      bunny.position.y = h.y; kit.squash(bunny, h.s);
+      bunny.rotation.z = 0.08 * Math.sin(Math.PI * t);
+    },
+  };
 }
 ```
 
 ```bash
-npx claymation ball.js --mp4      # or --webp, --gif, --still 0.5 --size 4k, --glb for Blender
+npx claymation bunny.js --mp4      # or --webp, --gif, --still 0.5 --size 4k, --glb for Blender
 ```
 
 The same file plays live on a web page. [Using the kit in your own code](docs/library.md) covers that, clay letters and logos, drawings, and exporting.

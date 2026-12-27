@@ -588,6 +588,16 @@ normal = clayBump(-vViewPosition, normal, clayH);`)
       .replace('#include <lights_physical_pars_fragment>', hand ? THREE.ShaderChunk.lights_physical_pars_fragment.replace(WRAP[0], WRAP[1]) : '#include <lights_physical_pars_fragment>')
       .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${GLSL_SHADOW}`)
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getShadow( directionalShadowMap[ i ]', 'clayShadow( directionalShadowMap[ i ]'))
+      // At the very edge of a shape the highlight sums run away, and one white pixel becomes a glowing bead in the lens.
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+float clayRim = smoothstep(0.0, 0.3, dot(normal, normalize(vViewPosition)));
+reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(1.5)) * clayRim;
+#ifdef USE_CLEARCOAT
+clearcoatSpecularDirect = min(clearcoatSpecularDirect, vec3(3.0)) * clayRim;
+#endif
+#ifdef USE_SHEEN
+sheenSpecularDirect = min(sheenSpecularDirect, vec3(1.0));
+#endif`)
       .replace('#include <opaque_fragment>', `
 { // Wax: light soaks a little way into clay, so its shade is a deeper, richer colour rather than grey,
   // and its edges glow faintly with that colour.

@@ -13,7 +13,7 @@ export const colorOf = (c) => COLORS[c] ?? c;
 
 export const SET = {
   light: [0xfff3e8, 2.9, [-3.2, 4.0, 2.4], 0xfffaf4, 0xf0cfb6, 1.2, 0xfff0e4, 0.8, 1.0],
-  set: { backdrop: PAPER, size: 11, pool: 0.2, lampSize: 0.11, shadowSize: 4.2 },
+  set: { backdrop: PAPER, size: 17, pool: 0.2, lampSize: 0.11, shadowSize: 4.2 },
   lens: { vignette: 0, grain: 0.02, blur: 0 },
 };
 const DIR = [0, 0.2, 1];
@@ -102,11 +102,12 @@ export function drawing({ who = [], draw = true, seconds = 8, tall, middle } = {
 //
 //   import * as pond from 'claymation/scenes/lily-pond.js';
 //   export const { meta, build } = starring(pond, { who: [{ seed: 3, ops: [...] }] });
-export function starring(show, { who = [], size = [1080, 1080], still = 0.25 } = {}) {
-  const seconds = show.meta.seconds ?? 4;
-  return { meta: { ...show.meta, size, still }, build(ctx) {
-    const { THREE, kit } = ctx, host = show.build(ctx), { group, height, width, view, others = [] } = host.star, fit = (a) => kit.frame(ctx.camera, a, view);
-    fit(ctx.aspect);
+export function starring(show, { who = [], size = [1080, 1080], still = 0.25, say } = {}) {
+  const loop = show.meta.seconds ?? 4, seconds = loop < 6 ? loop * 2 : loop;                       // twice round, so the star has time to act
+  return { meta: { ...show.meta, size, still, seconds }, build(ctx) {
+    const { THREE, kit } = ctx, host = show.build(say ? { ...ctx, say } : ctx), { group, height, width, view, others = [], away = [], beats, follow = 0 } = host.star; let shape = ctx.aspect;
+    const fit = (a = shape) => { shape = a; const [x, ...rest] = view.target; kit.frame(ctx.camera, a, { ...view, target: [x + group.position.x * follow, ...rest] }); };
+    fit();
     const put = ({ seed = 1, ops }, home, tall, wide) => {
       const d = kit.doodle([], { seed }); ops.forEach((o) => perform(d, o));
       const box = new THREE.Group(), k = Math.min(tall / d.height, wide / d.width); box.scale.setScalar(k); box.position.x = -(d.origin[0] + (d.left + d.right) / 2) * k; box.add(d.group); home.add(box);
@@ -114,14 +115,15 @@ export function starring(show, { who = [], size = [1080, 1080], still = 0.25 } =
      
       return { d, seed, home, life: kit.alive(d, { seed, calm: true }) };
     };
-    group.clear();
+    group.clear(); for (const o of away) o.visible = false;                    // whatever would sit on its head
     const cast = [put(who[0], group, height, width), ...who.slice(1, 1 + others.length).map((w, i) => { const g = new THREE.Group(), [x, y, z, h] = others[i]; g.position.set(x, y, z); ctx.scene.add(g); return put(w, g, h, h * 1.1); })];
     const floor = group.position.y; let at = -1, low = null;
     const plan = (f) => {
-      host.update(f / show.meta.fps, f); const y = group.position.y; low ??= y; const up = y - Math.min(low, floor || low);
+      host.update((f / 12) % loop, f); const y = group.position.y; low ??= y; const up = y - Math.min(low, floor || low);
       cast.forEach((c, i) => {
         if (!i && up > 0.03) c.life.freeze({ sway: Math.min(1, up * 1.6), mouth: 'oh', look: [0, 0.3] }); else c.life.hold = null;
-        if (f % 27 === (i ? 9 : 4) && !c.life.busy && !c.life.hold) c.life.play(i || f > 20 ? 'wave' : 'look');
+        const beat = !i && beats?.find(([at]) => at === f); if (beat) c.life.play(beat[1], { mirror: beat[2] });
+        if ((i || !beats) && f % 27 === (i ? 9 : 4) && !c.life.busy && !c.life.hold) c.life.play(i || f > 20 ? 'wave' : 'look');
         c.life.step();
       });
     };
@@ -129,6 +131,7 @@ export function starring(show, { who = [], size = [1080, 1080], still = 0.25 } =
       const f = ((frame % Math.round(seconds * 12)) + Math.round(seconds * 12)) % Math.round(seconds * 12);
       if (f <= at) { at = -1; for (const c of cast) c.life = kit.alive(c.d, { seed: c.seed, calm: true }); }
       while (at < f) plan(++at);
+      if (follow) fit();
     } };
   } };
 }

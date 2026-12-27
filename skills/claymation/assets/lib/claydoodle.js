@@ -78,11 +78,11 @@ function outlineDistance(polys, g) {
 
 // Polygons (world units) -> { u, at(x, y) }: u is the squared half-thickness, positive inside.
 function swell(polys, resolution = 120) {
-  const b = box(polys.flat()), size = max(b[2] - b[0], b[3] - b[1]), cell = size / resolution, pad = 4;
+  const b = box(polys.flat()), size = max(b[2] - b[0], b[3] - b[1]), cell = size / resolution, pad = 7;
   const g = { cell, x0: b[0] - pad * cell, y0: b[1] - pad * cell, nx: Math.ceil((b[2] - b[0]) / cell) + pad * 2 + 1, ny: Math.ceil((b[3] - b[1]) / cell) + pad * 2 + 1 };
   const { nx, ny } = g, mask = inside(polys, g), d = outlineDistance(polys, g), u = new Float32Array(nx * ny);
   // a little more clay all along the line, so an ear or a corner ends in a rolled tip and not in a blade
-  for (let q = 0; q < d.length; q++) { const s = (mask[q] ? -d[q] : d[q]) - cell * 2; mask[q] = s < 0 ? 1 : 0; d[q] = abs(s); }
+  for (let q = 0; q < d.length; q++) { const s = (mask[q] ? -d[q] : d[q]) - cell * 4; mask[q] = s < 0 ? 1 : 0; d[q] = abs(s); }
   let slope = size * 0.35;                                  // how steeply u falls outside: as steep as just inside
   const outside = () => { for (let q = 0; q < u.length; q++) if (!mask[q]) u[q] = -slope * min(d[q], cell * 5); };
   outside();
@@ -91,7 +91,7 @@ function swell(polys, resolution = 120) {
   relax(90);
   let sum = 0, n = 0; for (let q = 0; q < u.length; q++) if (mask[q] && d[q] < cell * 1.5 && d[q] > cell * 0.4) { sum += u[q] / d[q]; n++; }
   if (n) { slope = sum / n; outside(); relax(40); }
-  return { ...g, u, slope, bounds: [b[0] - cell * 2, b[1] - cell * 2, b[2] + cell * 2, b[3] + cell * 2], peak: u.reduce((a, v) => max(a, v), 0) };
+  return { ...g, u, slope, bounds: [b[0] - cell * 4, b[1] - cell * 4, b[2] + cell * 4, b[3] + cell * 4], peak: u.reduce((a, v) => max(a, v), 0) };
 }
 
 // u and its slope at a point, smooth enough (a quadratic spline over nine cells) that the clay shows no facets.
@@ -201,16 +201,33 @@ function poseEye(e, look, shut, mouth) {
   const a = clamp(look[0], -1, 1) * 0.62, b = clamp(look[1], -1, 1) * 0.55, r = e.r;
   e.pupil.position.set(sin(a) * cos(b) * r * 0.74, sin(b) * r * 0.74, cos(a) * cos(b) * r * 0.62);
   e.pupil.rotation.set(-b, a, 0, 'YXZ'); e.pupil.scale.set(1, 1, 0.5);
-  e.lid.rotation.x = -0.55 + shut * 1.95; e.lid.visible = shut > 0.02;
+  e.lid.rotation.x = -0.55 + shut * 1.95; e.lid.visible = shut > 0.02; e.pupil.visible = shut < 0.9;
   if (e.hair) { const up = mouth === 'oh' ? 0.3 : mouth === 'frown' ? -0.12 : 0; e.hair.position.set(0, r * (1.12 + up - 0.16 * shut), r * 0.42); e.hair.rotation.z = e.side * (mouth === 'frown' ? 0.42 : mouth === 'oh' ? 0.12 : -0.06); }
 }
 
 const MOUTHS = {
+  // a mouth wide open: along the top, back round the bottom, and once through the middle to fill it
+  laugh: (u) => { const t = (u + 1) * 1.5; return t < 1 ? [t * 1.5 - 0.75, 0.1] : t < 2 ? [0.75 * cos((t - 1) * PI), 0.1 - 0.52 * sin((t - 1) * PI)] : [(t - 2) * 0.9 - 0.5, -0.12]; },
   smile: (u) => [u, 0.34 * u * u - 0.12], little: (u) => [u * 0.5, 0.24 * u * u - 0.05], smirk: (u) => [u * 0.8 + 0.12, 0.2 * u * u + 0.2 * u - 0.1], wavy: (u) => [u * 0.8, 0.09 * sin(u * 6)], grin: (u) => [u * 1.12, 0.5 * u * u - 0.22], flat: (u) => [u * 0.7, 0.05 * u], frown: (u) => [u * 0.8, -0.3 * u * u + 0.1], oh: (u) => [0.3 * cos((u + 1) * PI), 0.36 * sin((u + 1) * PI) - 0.1],
 };
 
-// Where a face goes: high up, but where the clay is thick enough to hold two eyes.
+// A head on a neck: a lump high up, joined to the rest by something clearly thinner than itself.
+function headOf(s) {
+  const { u, nx, ny } = s, [, y0, , y1] = s.bounds;
+  for (let j = ny - 4; s.y0 + j * s.cell > y0 + (y1 - y0) * 0.55; j -= 2) for (let i = 3; i < nx - 3; i += 2) {
+    const q = i + nx * j, h = u[q]; if (h < s.peak * 0.05 || h >= s.peak * 0.8) continue;
+    let top = true; for (let b = -3; b <= 3 && top; b++) for (let a = -3; a <= 3; a++) if (u[q + a + nx * b] > h) { top = false; break; }
+    if (!top) continue;
+    const seen = new Set([q]), todo = [q]; let apart = true;                // spread over clay at least half as deep: is anything deeper within reach?
+    while (todo.length && apart) { const p = todo.pop(); for (const n of [p - 1, p + 1, p - nx, p + nx]) if (u[n] > h * 0.55 && !seen.has(n)) { if (u[n] > h * 1.02) { apart = false; break; } seen.add(n); todo.push(n); } }
+    if (apart) return { x: s.x0 + i * s.cell, y: s.y0 + j * s.cell + sqrt(h) * 0.12, r: sqrt(h) };
+  }
+  return null;
+}
+
+// Where a face goes: on the head if there is one, else high up where the clay is thick enough to hold two eyes.
 function facePlace(s) {
+  const head = headOf(s); if (head) return head;
   let best = null; const [, y0, , y1] = s.bounds, rBody = sqrt(s.peak);
   for (let j = 2; j < s.ny - 2; j += 2) for (let i = 2; i < s.nx - 2; i += 2) {
     const u = s.u[i + s.nx * j]; if (u <= 0) continue;
@@ -236,6 +253,7 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const p of d.pieces) { const b = p.mesh.geometry.boundingBox; x0 = min(x0, b.min.x); x1 = max(x1, b.max.x); y0 = min(y0, b.min.y); y1 = max(y1, b.max.y); }
     d.foot = y0; d.height = y1 - y0; d.width = x1 - x0; d.left = x0; d.right = x1;
+    for (const p of d.pieces) p.trunk = d.pieces.some((q) => q.over === p);   // a spine that carries arms and legs stays put, or they would come off
     for (const p of d.pieces) p.leg = p.attach && p.reach && p.low < y0 + d.height * 0.06;
   };
 
@@ -293,40 +311,62 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
     install(piece, makePiece(f, b, piece.color, { seed: d.seed + d.pieces.indexOf(piece), scale: clamp(4.6 / size, 2.6, 4.4), detail: clamp(66 / size, 30, 110) }));
   };
 
+  // What a line is drawn on: the last lump put on that has nearly all of it, so a knob goes on the door and the door on
+  // whichever part of the house it was drawn on.
+  const host = (pts, most) => d.pieces.findLast((p) => p.surface && pts.filter(([x, y]) => p.surface(x, y) > 0).length >= pts.length * most);
+
   const cushionPiece = (pts, color) => {
-    const s = swell([pts]), at = sampleSwell(s), b = s.bounds, on = body?.surface && pts.filter(([x, y]) => body.surface(x, y) > 0).length > pts.length * 0.85;
-    const depth = on ? 0.42 : 0.82, z = depth * sqrt(s.peak), pad = s.cell * 3, f0 = cushion(at, depth), lift = on ? body.surface : null;
+    const s = swell([pts]), at = sampleSwell(s), b = s.bounds, on = host(pts, 0.85), lift = on?.surface;
+    const depth = on ? 0.42 : 0.82, z = depth * sqrt(s.peak), pad = s.cell * 3, f0 = cushion(at, depth);
     let f = f0, zTop = z;
-    if (on) { f = (x, y, zz) => f0(x, y, zz - lift(x, y) * 0.97) * 0.8; zTop = z + body.surface.peak; }
+    if (on) { f = (x, y, zz) => f0(x, y, zz - lift(x, y) * 0.97) * 0.8; zTop = z + lift.peak; }
     const flat = body ? 0 : (b[3] - b[1]) * 0.022;          // the first piece is pressed onto the table, so it stands
-    return { kind: 'cushion', f, bounds: [b[0] - pad, b[1] + (flat || -pad), on ? 0 : -z - pad, b[2] + pad, b[3] + pad, zTop + pad], color, on, swell: s, depth, surface: on ? null : Object.assign(front(at, depth), { peak: z }) };
+    return { kind: 'cushion', f, bounds: [b[0] - pad, b[1] + (flat || -pad), on ? 0 : -z - pad, b[2] + pad, b[3] + pad, zTop + pad], color, on, swell: s, depth, surface: Object.assign(on ? (x, y) => (at(x, y)[0] > 0 ? lift(x, y) * 0.97 + front(at, depth)(x, y) : 0) : front(at, depth), { peak: zTop }) };
   };
 
   const coilPiece = (pts, color) => {
     const b = box(pts), r = body ? line : line * 1.35;
-    const held = pts.map(([x, y]) => (body?.surface ? body.surface(x, y) : 0)), on = body?.surface && held.every((h) => h > 0);
+    const on = host(pts, 1), held = pts.map(([x, y]) => (on ?? body)?.surface?.(x, y) ?? 0);
     let path = pts.map(([x, y], i) => [x, y, on ? held[i] + r * 0.15 : held[i] * 0.75]);
     for (let pass = 0; pass < 3 && !on; pass++) path = path.map((p, i) => [p[0], p[1], (p[2] * 2 + (path[i - 1] ?? p)[2] + (path[i + 1] ?? p)[2]) / 4]);
     const rr = on ? r * 0.62 : r, z = max(...path.map((p) => p[2]));
     return { kind: 'coil', f: sd.coil(path, rr, rr * (body && !on ? 0.82 : 1)), bounds: [b[0] - rr * 1.4, b[1] - rr * (body ? 1.4 : 0.9), min(0, ...path.map((p) => p[2])) - rr * 1.4, b[2] + rr * 1.4, b[3] + rr * 1.4, z + rr * 1.4], color, on, path, r: rr };
   };
 
-  // A line that leaves the body swings from the end that is in it.
-  const hang = (piece) => {
-    if (!body || piece === body || piece.on || !piece.path) return;
-    const depthAt = (p) => (body.surface ? body.surface(p[0], p[1]) : 0), a = piece.path[0], z = piece.path.at(-1), from = depthAt(a) >= depthAt(z) ? a : z;
-    piece.attach = from; piece.reach = max(...piece.path.map((p) => hypot(p[0] - from[0], p[1] - from[1])));
+  // Where a new line meets what is there already: [the piece, the place along the line]. Hands leave gaps, so a line
+  // that ends just short of its neighbour is drawn on until it touches.
+  const joint = (pts) => {
+    let best = null;
+    for (const piece of d.pieces) if (piece.trace) pts.forEach(([x, y], i) => {
+      const deep = piece.surface?.(x, y) ?? 0; let gap = deep > 0 ? -deep : Infinity, to = null;
+      if (!deep) for (const q of piece.trace) { const g = hypot(q[0] - x, q[1] - y); if (g < gap) { gap = g; to = q; } }
+      if (!best || gap < best.gap) best = { piece, i, gap, to };
+    });
+    if (best && best.gap > line * 0.4 && best.gap < 0.24) {
+      if (best.i < 2) { pts.unshift(best.to); best.i = 0; } else if (best.i > pts.length - 3) { pts.push(best.to); best.i = pts.length - 1; }
+    }
+    return best;
+  };
+  // It swings from there: one arm, or two if it was drawn straight through.
+  const hang = (piece, { piece: over, i } = {}) => {
+    if (piece.on || !over) return; piece.over = over; if (!piece.path) return;
+    const from = piece.attach = piece.path[i]; piece.both = min(i, piece.path.length - 1 - i) > piece.path.length * 0.2;
+    piece.reach = max(...piece.path.map((p) => hypot(p[0] - from[0], p[1] - from[1])));
   };
 
   // No two people press eyes in the same way: how far apart, how alike, whether there are brows, and the mouth it
   // wears when nothing is happening all come with the seed.
   const pick = (n, k) => abs(Math.floor(sin(seed * 12.9898 + k * 78.233) * 43758.5453)) % n;
-  const look = { apart: [1.04, 1.04, 1.32, 1.6][pick(4, 1)], uneven: [0.05, 0.05, 0.12, 0.24][pick(4, 2)] * (pick(2, 6) ? 1 : -1), brows: pick(5, 3) < 2, rest: ['smile', 'smile', 'little', 'smirk', 'grin', 'wavy'][pick(6, 4)] };
+  const look = { apart: [1.04, 1.04, 1.32, 1.6][pick(4, 1)], uneven: [0.05, 0.05, 0.12, 0.24][pick(4, 2)] * (pick(2, 6) ? 1 : -1), brows: pick(5, 3) < 2, rest: ['smile', 'laugh', 'little', 'smirk', 'grin', 'wavy', 'laugh', 'smile'][pick(8, 4)] };
 
   const face = () => {
     let x, y, r, put, { apart } = look;
     if (body.surface) {
       const f = facePlace(body.swell); r = clamp(f.r * 0.3, 0.035, 0.17); x = f.x; y = f.y;
+      // both eyes on the clay: measure it at their height, move over if they hang off one side, and shrink if they still would
+      const edge = (s, at) => { let q = 0; while (q < r * 9 && body.surface(x + s * q, at) > 0) q += r * 0.12; return q; }, rows = [y - r * 0.4, y, y + r * 0.6], [L, R] = [-1, 1].map((s) => min(...rows.map((at) => edge(s, at)))), need = r * 2.45;
+      if (L + R < need * 2) { x += (R - L) / 2; r = max(0.03, r * (L + R) / (need * 2)); } else if (L < need) x += need - L; else if (R < need) x -= need - R;
+      const [l, q] = [-1, 1].map((s) => min(...[y - r * 0.4, y, y + r * 0.6].map((at) => edge(s, at)))); apart = clamp(min(l, q) / r - 1.35, 1.04, apart);
       put = (ex, ey) => { const e = r * 0.5, h = body.surface; const n = new THREE.Vector3(h(ex - e, ey) - h(ex + e, ey), h(ex, ey - e) - h(ex, ey + e), 2 * e); n.z += n.length() * 0.8; return [[ex, ey, h(ex, ey) + r * 0.12], n.normalize()]; };
     } else {                                               // a coil looks out of its higher end, or its peak if it has one
       const a = body.path[0], b = body.path.at(-1), top = body.path.reduce((m, p) => (p[1] > m[1] ? p : m)), peak = top[1] - max(a[1], b[1]) > (body.bounds[4] - body.bounds[1]) * 0.35, end = peak ? top : a[1] >= b[1] ? a : b; r = body.r * 0.85; apart = 1.04; [x, y] = end; y += body.r * 0.5;
@@ -340,7 +380,7 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
     mouthAt = [x, my, w * 1.25, r * 0.85];
     d.say = (name) => {                                    // a mouth is made the first time it is needed, then kept
       if (d.mouths[name]) return;
-      const at = MOUTHS[name === 'smile' ? look.rest : name], path = Array.from({ length: 13 }, (_, i) => { const [u, v] = at(i / 6 - 1), px = x + u * w, py = my + v * w; return [px, py, body.surface(px, py) + r * 0.02]; });
+      const at = MOUTHS[name === 'smile' ? look.rest : name], path = Array.from({ length: 25 }, (_, i) => { const [u, v] = at(i / 12 - 1), px = x + u * w, py = my + v * w; return [px, py, body.surface(px, py) + r * 0.02]; });
       const b = box(path), k = r * 0.17, zs = path.map((p) => p[2]);
       const mesh = makePiece(sd.coil(path, k), [b[0] - k * 1.5, b[1] - k * 1.5, min(...zs) - k * 1.5, b[2] + k * 1.5, b[3] + k * 1.5, max(...zs) + k * 1.5], dark, { seed, scale: 1 / r, detail: 3 / k });
       const piece = { kind: 'mouth', name }; install(piece, mesh); d.mouths[name] = piece;
@@ -352,8 +392,8 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
     const b = box(points), size = hypot(b[2] - b[0], b[3] - b[1]);
     if (!d.origin) { d.origin = [(b[0] + b[2]) / 2, b[1]]; d.coat = color; }
     const closed = isClosed(points), pts = tidy(local ? points : points.map(([x, y]) => [x - d.origin[0], y - d.origin[1]]), max(size / 70, 0.012));
-    const piece = closed ? cushionPiece(pts, color) : coilPiece(pts, color);
-    d.pieces.push(piece); body ??= piece; build(piece); hang(piece); refit();
+    const met = body ? joint(closed ? [...pts] : pts) : null, piece = closed ? cushionPiece(pts, color) : coilPiece(pts, color); piece.trace = pts;
+    d.pieces.push(piece); body ??= piece; build(piece); if (met) hang(piece, met); refit();
     if (piece === body) { if (eyes) face(); } else d.done.push({ piece });
     d.pose();
     return piece;
@@ -383,10 +423,10 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
   // ---- bending. Everything below works on points in the creature's own space, feet at y = foot.
   let P = { ...REST };
   const bend = (piece) => {
-    const s = P.squash, w = 1 / sqrt(s), H = d.height * s || 1, k = P.bend, sw = piece?.attach && !piece.leg ? P.sway : 0, cs = cos(P.twist), sn = sin(P.twist);
+    const s = P.squash, w = 1 / sqrt(s), H = d.height * s || 1, k = P.bend, sw = piece?.attach && !piece.leg && !piece.trunk ? P.sway : 0, cs = cos(P.twist), sn = sin(P.twist);
     return (x, y, z, nx, ny, nz, out, i = -1) => {
       if (i >= 0 && piece.swing?.[i] && P.sway) { const { attach: [ax, ay] } = d.pulls[piece.from[i]], a = P.sway * piece.swing[i] * (ax < 0 ? -1 : 1), dx = x - ax, dy = y - ay, c = cos(a), q = sin(a); x = ax + dx * c - dy * q; y = ay + dx * q + dy * c; [nx, ny] = [nx * c - ny * q, nx * q + ny * c]; }
-      if (sw) { const [ax, ay] = piece.attach, dx = x - ax, dy = y - ay, a = sw * (ax < 0 ? -1 : 1) * min(1, hypot(dx, dy) / piece.reach), c = cos(a), q = sin(a); x = ax + dx * c - dy * q; y = ay + dx * q + dy * c; [nx, ny] = [nx * c - ny * q, nx * q + ny * c]; }
+      if (sw) { const [ax, ay] = piece.attach, dx = x - ax, dy = y - ay, a = sw * ((piece.both ? dx : ax) < 0 ? -1 : 1) * min(1, hypot(dx, dy) / piece.reach), c = cos(a), q = sin(a); x = ax + dx * c - dy * q; y = ay + dx * q + dy * c; [nx, ny] = [nx * c - ny * q, nx * q + ny * c]; }
       const thick = P.swell * (piece?.pop ?? 1); z *= thick; nz /= max(thick, 0.05);
       x *= w; z *= w; y = (y - d.foot) * s; nx /= w; nz /= w; ny /= s;
       const t = clamp(y / H, -0.2, 1.4);
