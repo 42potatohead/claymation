@@ -27,9 +27,9 @@ Time is wall-clock minutes from starting the prompt to writing the final files, 
 
 Ratings: 3 good, 5 ok, 2 weak. Three prompts hit the 6-round cap. On the lighthouse the waves never got good. On the penguin game the framing never got good. The balloon scene ended over the build-time and triangle budget.
 
-Files:
+Files (the stills in this folder and in `round2/` are JPEG at quality 88, so that installing the skill stays a small download; the original PNGs are in the git history up to v1.3.0):
 
-- `results/`: the final full HD still for every prompt (`--still`, `--size fullhd`, `--ss 3`) and a 640 px WebP for every loop. Prompt 4 also has `fox-autumn-4k.png` (3840x2160). Prompt 5 also has the square original, `robot-plant-square.png`. Prompt 6 also has the reel original, `lighthouse-night-reel.png`. The penguin WebP is a 12 s autopilot run, not a loop. The cake is a still, so it has no WebP.
+- `results/`: the final full HD still for every prompt (`--still`, `--size fullhd`, `--ss 3`) and a 640 px WebP for every loop. Prompt 4 also has `fox-autumn-4k.jpg` (3840x2160). Prompt 5 also has the square original, `robot-plant-square.jpg`. Prompt 6 also has the reel original, `lighthouse-night-reel.jpg`. The penguin WebP is a 12 s autopilot run, not a loop. The cake is a still, so it has no WebP.
 - `scenes/`: one scene file per prompt. `scenes/penguin-slide/` holds the game: `logic.js`, `logic.test.mjs` (7 tests, all pass), `scene.js` and `index.html`. `scenes/bakery-page/index.html` is the hero page for prompt 2. Like the skill's own page templates, both pages expect the kit's `lib/` and `stage/` folders copied next to them.
 - `demo/`: every render of prompt 1, round by round, for the demo clip (see the end).
 
@@ -74,10 +74,10 @@ These are the checklist items that failed on round 1, plus anything else that wa
 
 `demo/` holds every render of prompt 1, the cat on the windowsill, in order:
 
-- `cat-round1.png` to `cat-round5.png`: the still from each round (1920x1080).
-- `cat-round1-sheet.png` to `cat-round5-sheet.png`: the six-pose sheet from each round.
-- `cat-round3-zoom-*.png` to `cat-round5-zoom-*.png`: the zoomed crops I judged from (face, drops on the glass).
-- `cat-final.png` and `cat-final.webp`: the delivered full HD still and the 640 px loop.
+- `cat-round1.jpg` to `cat-round5.jpg`: the still from each round (1920x1080).
+- `cat-round1-sheet.jpg` to `cat-round5-sheet.jpg`: the six-pose sheet from each round.
+- `cat-round3-zoom-*.jpg` to `cat-round5-zoom-*.jpg`: the zoomed crops I judged from (face, drops on the glass).
+- `cat-final.jpg` and `cat-final.webp`: the delivered full HD still and the 640 px loop.
 
 Round by round:
 
