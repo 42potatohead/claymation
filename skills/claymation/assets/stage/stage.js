@@ -9,6 +9,8 @@
 // note and button elements for the loading text and the pause button, pixelRatio cap (default 2), and maxPixels,
 // the most pixels a frame may have (default 2.2 million, about 1920x1150).
 //
+// keys: Space pauses and s saves a PNG. On for a full page, off for a canvas inside one, where Space should scroll.
+//
 // Speed: clay is heavy to shade (a physical material with finger marks worked out per pixel, soft shadows and a
 // lens), so a frame is never drawn at more than maxPixels, however sharp the screen; the lens and grain hide the
 // difference. If frames still run long on a slow GPU, the page lowers its resolution a step at a time until they
@@ -18,7 +20,7 @@
 import * as THREE from 'three';
 import { createStage } from '../lib/claystage.js';
 
-export async function mountStage({ scene, canvas, params = new URLSearchParams(), overrides: extra = {}, note = null, button = null, pixelRatio = 2, maxPixels = 2.2e6 } = {}) {
+export async function mountStage({ scene, canvas, params = new URLSearchParams(), overrides: extra = {}, note = null, button = null, pixelRatio = 2, maxPixels = 2.2e6, keys = !canvas } = {}) {
   const mod = typeof scene === 'string' ? await import(new URL(scene, document.baseURI).href) : scene;
   const fullPage = !canvas;
   if (!canvas) { canvas = document.createElement('canvas'); document.body.prepend(canvas); }
@@ -89,11 +91,12 @@ export async function mountStage({ scene, canvas, params = new URLSearchParams()
   if (button && params.get('ui') !== '0') { button.hidden = false; button.onclick = () => (playing ? pause() : play()); label(); }
 
   const onKey = (e) => {
-    if (e.target.closest?.('input, textarea, [contenteditable]')) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target.closest?.('input, textarea, select, button, a, dialog, [contenteditable]')) return;
     if (e.code === 'Space') { e.preventDefault(); playing ? pause() : play(); }
     if (e.key === 's') { stage.redraw(); canvas.toBlob((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `clay-${stage.clock.frame}.png`; a.click(); }); }
   };
-  addEventListener('keydown', onKey);
+  if (keys) addEventListener('keydown', onKey);
 
   const fit = () => {
     renderer.setPixelRatio(dpr());

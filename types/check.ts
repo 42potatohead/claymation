@@ -4,6 +4,8 @@ import { createStage, text, logo, piece, sd, op, claySet, Clock, hop, squash, to
 import type { SceneModule, SceneContext } from 'claymation';
 import { clayLens } from 'claymation/post';
 import { textShape } from 'claymation/text';
+import { creature, COLORS } from 'claymation/creature';
+import { clay, presses } from 'claymation/kit';
 
 export const scene: SceneModule = {
   meta: { seconds: 2, light: 'golden', set: { backdrop: 0xe9cdb4 }, lens: { focus: 0.5 } },
@@ -43,3 +45,10 @@ export function tallAndCost(camera: THREE.PerspectiveCamera, kit: SceneContext['
 }
 
 export const halo = (kit: SceneContext['kit']) => kit.glow(0xffaa55, { strength: 0.4, edge: 3, vertexColors: false });
+
+export function pressed() {
+  const fingers = presses(4);
+  fingers.set(0, { x: 0, y: 0, z: 1 }, { x: 0, y: 0, z: 1 }, 0.15, 0.08);
+  const paper: number = COLORS.pea[2];
+  return [clay(paper, { press: fingers, grip: 0.4 }), creature({ body: 'loaf', colors: 'pea' }).build] as const;
+}

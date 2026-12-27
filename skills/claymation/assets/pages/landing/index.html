@@ -9,7 +9,7 @@
        /pages/landing/. Swap the scene for your own in the mountStage call at the bottom. -->
   <script type="importmap">
     { "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js",
+      "three": "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.min.js",
       "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/"
     } }
   </script>
@@ -36,7 +36,7 @@
     .scene { position: relative; height: min(70vh, 640px); min-height: 340px; }
     /* Soft edges, so the set's backdrop melts into the page instead of ending at a hard rectangle. */
     .scene canvas { width: 100%; height: 100%; display: block;
-      -webkit-mask-image: radial-gradient(ellipse 60% 58% at 50% 50%, #000 62%, transparent 100%); mask-image: radial-gradient(ellipse 60% 58% at 50% 50%, #000 62%, transparent 100%); }
+      -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 74%, transparent 100%); mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 74%, transparent 100%); }
 
     /* Anything that moves for more than a few seconds gets a way to stop it. */
     .toggle { position: absolute; right: 12%; bottom: 10%; width: 44px; height: 44px; border: 0; border-radius: 50%; cursor: pointer;
@@ -100,9 +100,16 @@
     const canvas = document.getElementById('hero');
     // No lens vignette here: the page, not the frame, is the edge of the picture.
     const stage = await mountStage({ scene: '../../scenes/balloon-hill.js', canvas, params: new URLSearchParams(location.search),
-                                     overrides: { lens: { focus: 0.5, band: 0.3, blur: 2, vignette: 0 } } });
-    // Match the page's sky to the sky as rendered (light and tone change the backdrop's colour a little).
-    document.documentElement.style.setProperty('--sky', stage.sample(0.5, 0.06));
+                                     overrides: { set: { pool: 0 }, lens: { focus: 0.5, band: 0.3, blur: 2, vignette: 0 } } });
+    // Match the set's paper to the page's sky, not the other way round: the lamps and the tone curve turn a fresh
+    // sky blue into something duller, so nudge the paper until the picture shows the colour the page asked for.
+    const sky = getComputedStyle(document.documentElement).backgroundColor.match(/[\d.]+/g).slice(0, 3).map(Number);
+    const linear = (v) => Math.pow(v / 255, 2.2), paper = stage.set.backdrop.material.color;
+    for (let i = 0; i < 4; i++) {
+      const now = stage.sample(0.5, 0.05).match(/\d+/g).map(Number);
+      ['r', 'g', 'b'].forEach((k, c) => { paper[k] = Math.min(4, paper[k] * linear(sky[c]) / Math.max(0.004, linear(now[c]))); });
+    }
+    stage.redraw();
     // Play only while the hero is on screen, and only if nobody asked for stillness: people who set reduced motion
     // start on a still frame, and anyone can stop or start it with the button.
     const button = document.getElementById('toggle');

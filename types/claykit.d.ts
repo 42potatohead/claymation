@@ -47,7 +47,7 @@ export declare const op: {
 
 export declare function noise3(x: number, y: number, z: number, seed?: number): number;
 
-export interface HandmadeOptions { seed?: number; size?: number; amount?: number; dents?: number; dentSize?: number; bounds?: Bounds | null }
+export interface HandmadeOptions { seed?: number; size?: number; amount?: number; dents?: number; dentSize?: number; /** Broad facets where a thumb flattened the clay. Needs bounds. */ flats?: number; bounds?: Bounds | null }
 /** Lumps and thumb dents baked into a shape. */
 export declare function handmade(f: Shape, options?: HandmadeOptions): Shape;
 
@@ -70,10 +70,28 @@ export interface ClayOptions {
   shine?: number;
   tint?: number;
   wax?: number;
+  /** How much darker the hollows of the marks are than their ridges, 0 to 1. */
+  grip?: number;
+  /** Moves the marks, so pieces of the same shape don't carry the same prints. */
+  offset?: number;
+  /** Finger presses that can change while the scene runs: see presses(). */
+  press?: Presses | null;
+  /** For a thin patch on a pressed piece: how far it rises inside a dent, so the piece below stays below. */
+  lift?: number;
   side?: THREE.Side;
   vertexColors?: boolean;
 }
 export declare function clay(color: ColorLike, options?: ClayOptions): THREE.MeshPhysicalMaterial;
+export interface Presses {
+  max: number;
+  uniforms: Record<string, THREE.IUniform>;
+  /** Press finger i into the clay at p, along the outward normal n, in the piece's own space. */
+  set(i: number, p: { x: number; y: number; z: number }, n: { x: number; y: number; z: number }, radius: number, depth: number): void;
+  depth(i: number, depth: number): void;
+  clear(): void;
+}
+/** Finger presses for clay({ press }): dents drawn by the shader, so they can be made and smoothed on a live scene. */
+export declare function presses(max?: number): Presses;
 /** Move every clay surface on to stop-motion frame `frame`. */
 export declare function boil(frame: number): void;
 /** Visible light (a beam, a halo, a haze): additive, brightest face-on, fading at the outline. */
@@ -104,7 +122,7 @@ export declare function bead(color?: ColorLike, options?: { gloss?: number }): T
 /** A white ball with a bead pupil, looking along +z. userData.pupil is the pupil mesh. */
 export declare function eye(radius?: number, options?: { white?: ColorLike; pupil?: ColorLike; pupilSize?: number }): THREE.Group;
 
-export interface PieceOptions { seed?: number; lumps?: number; dents?: number; detail?: number; material?: ClayOptions; floor?: number; ao?: number; paint?: (x: number, y: number, z: number, normal: THREE.Vector3) => ColorLike | null }
+export interface PieceOptions { seed?: number; lumps?: number; dents?: number; flats?: number; detail?: number; material?: ClayOptions; floor?: number; ao?: number; paint?: (x: number, y: number, z: number, normal: THREE.Vector3) => ColorLike | null }
 /** A shape to a ready clay mesh: sculpted with lumps, clay material, shadows on. */
 export declare function piece(f: Shape, bounds: Bounds, color: ColorLike | THREE.Material, options?: PieceOptions): THREE.Mesh;
 

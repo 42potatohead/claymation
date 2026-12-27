@@ -13,7 +13,7 @@ import {
 import { pack, unpack } from './link.js';
 
 const $ = (id) => document.getElementById(id);
-const EXAMPLES = ['starter', 'lily-pond', 'breakfast', 'balloon-hill', 'snail-log'];
+const EXAMPLES = ['starter', 'lily-pond', 'breakfast', 'balloon-hill', 'snail-log', 'clay-letters', 'creature'];
 const store = {
   get: (k, d = null) => { try { return localStorage.getItem('claymation.playground.' + k) ?? d; } catch { return d; } },
   set: (k, v) => { try { localStorage.setItem('claymation.playground.' + k, v); } catch { /* private mode */ } },

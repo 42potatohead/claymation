@@ -12,16 +12,15 @@ An agent skill for Claude Code, Codex, Cursor and other coding agents. All three
 <a href="https://threejs.org"><img src="https://img.shields.io/badge/three.js-0.162-33291f" alt="three.js 0.162"></a>
 </p>
 
-<p align="center"><img src="gallery/reel.webp" width="960" alt="A showreel of five clay scenes from the repo, each captioned with the one-line request it answers: a frog on a lily pond, a breakfast table, a floating island at night, a playable frog game and a snail on a mossy log"></p>
+<p align="center"><a href="https://fournarin.github.io/claymation/"><img src="gallery/toy.webp" width="960" alt="A finger presses a red clay creature on a paper backdrop: the dent and the fingerprint stay. Then it turns blue, grows round ears and arms, and is swapped for two other creatures"></a></p>
+
+<p align="center"><a href="https://fournarin.github.io/claymation/"><b>Press the clay yourself</b></a>. It runs in your browser. Change its parts, then keep it as a film, a picture, a link or a scene file.</p>
 
 <p align="center">
-<a href="https://fournarin.github.io/claymation/showcase/"><b>Clips and the prompts behind them</b></a> &nbsp;·&nbsp;
+<a href="https://fournarin.github.io/claymation/showcase/">Clips and the prompts behind them</a> &nbsp;·&nbsp;
 <a href="https://fournarin.github.io/claymation/games/pad-hop/">Play Pad Hop</a> &nbsp;·&nbsp;
-<a href="https://fournarin.github.io/claymation/playground/">Sculpt in the playground</a> &nbsp;·&nbsp;
-<a href="https://fournarin.github.io/claymation/">All live demos</a> &nbsp;·&nbsp;
-<a href="#install">Install</a> &nbsp;·&nbsp;
-<a href="#gallery">Gallery</a> &nbsp;·&nbsp;
-<a href="#from-shapes-to-clay">How it looks like clay</a>
+<a href="https://fournarin.github.io/claymation/playground/">Edit a scene live</a> &nbsp;·&nbsp;
+<a href="#install">Install</a>
 </p>
 
 ---
@@ -51,6 +50,8 @@ Then ask for things like:
 - *"Render our mascot as a plasticine figure, 4K still, golden light."*
 
 ## Gallery
+
+<p align="center"><img src="gallery/reel.webp" width="960" alt="A showreel of five clay scenes from the repo, each captioned with the one-line request it answers: a frog on a lily pond, a breakfast table, a floating island at night, a playable frog game and a snail on a mossy log"></p>
 
 Each example is one scene file in [`skills/claymation/assets`](skills/claymation/assets), and its prompt is the first line of the file. The snail began as the test of a fresh install: an agent made it from the prompt alone by following the skill, in five rounds of render and fix.
 
@@ -124,7 +125,7 @@ skills/claymation/
   assets/lib/              claykit.js (shapes, sculpting, materials, set, clock), claypost.js (lens),
                            claystage.js (one stage for the browser and the headless renderer),
                            claytext.js (letters and logos), clayexport.js (GLB and OBJ)
-  assets/scenes/           starter.js and four worked scenes
+  assets/scenes/           starter.js, creature.js (the one on the front page) and five worked scenes
   assets/games/pad-hop/    a complete game: pure rules, clay view, HTML input and HUD
   assets/pages/landing/    a landing page with a live clay hero that blends into the page
   assets/stage/            mountStage() for any page, and a full-window viewer
@@ -151,7 +152,7 @@ node skills/claymation/scripts/render.mjs skills/claymation/assets/scenes/breakf
 node skills/claymation/scripts/render.mjs skills/claymation/assets/scenes/lily-pond.js --webp --size square
 ```
 
-`npm run gallery` renders the gallery again, `npm run reel` the showreel and `npm run figures` the pictures above and the social preview.
+`npm run gallery` renders the gallery again, `npm run reel` the showreel and `npm run figures` the pictures above. `npm run toy` films the front page and takes the social preview, and `npm run site` builds the whole site into `_site`.
 
 ## Use it in your own code
 
@@ -208,6 +209,29 @@ await mountStage({ scene: hello, canvas: document.querySelector('#hero') });
 
 The pieces are there on their own too, for a three.js app of your own: `piece()`, `clay()`, `claySet()` and the rest from `claymation/kit`, the lens from `claymation/post`, and `createStage()` from `claymation/stage`. Types are included (add `@types/three@0.162` for three's own).
 
+### A creature of your own
+
+The creature on the [front page](https://fournarin.github.io/claymation/) is a scene like any other. Make one there and press **Copy its code**, or write the recipe yourself:
+
+```js
+// mascot.js
+import { creature } from 'claymation/creature';
+
+export const { meta, build } = creature({ body: 'egg', eyes: 'three', top: 'stalks', legs: 'arms', colors: 'plum' });
+```
+
+```bash
+npx claymation mascot.js --mp4 --size post
+```
+
+To press clay in a page of your own, give a material some finger presses. They are drawn by the shader, so they can be made and smoothed while the scene runs:
+
+```js
+const fingers = kit.presses(8);
+const lump = kit.piece(shape, bounds, 0xd9472f, { material: { press: fingers, grip: 0.4 } });
+fingers.set(0, point, normal, 0.16, 0.08);   // in the piece's own space: where, which way out, radius, depth
+```
+
 ### Words and logos
 
 `text()` rolls letters from coils of clay, one mesh per letter, so each one can hop or wave on its own. Three styles: `coil` (rolled snakes), `slab` (cut from a pressed sheet) and `puffy`. The built-in font has A to Z, 0 to 9 and common punctuation.
@@ -235,7 +259,7 @@ const heart = kit.logo('M12 21C5 15 2 11 2 7.5A4.5 4.5 0 0 1 12 5a4.5 4.5 0 0 1 
 npm test
 ```
 
-The tests cover sculpting (every piece comes out as a closed mesh, even where its bounds cut it), letters and logos (every character in every style, SVG paths with curves, arcs and holes, the right way up), exporting (valid GLB and OBJ from real scenes, motion on twos, files that load back into three.js), the npm package (what it ships, and types that match the exports), the game rules (determinism, every level solvable, the autopilot surviving 40+ rows), the browser stage under a stand-in DOM with a real WebGL context (playing on twos, pause, held frames, reduced motion, tall screens, orbit, the game's input) and the landing page's own script (matching the sky, playing only on screen, the pause button).
+The tests cover sculpting (every piece comes out as a closed mesh, even where its bounds cut it), letters and logos (every character in every style, SVG paths with curves, arcs and holes, the right way up), exporting (valid GLB and OBJ from real scenes, motion on twos, files that load back into three.js), the npm package (what it ships, and types that match the exports), the game rules (determinism, every level solvable, the autopilot surviving 40+ rows), the browser stage under a stand-in DOM with a real WebGL context (playing on twos, pause, held frames, reduced motion, tall screens, orbit, the game's input) and the landing page's own script (matching the sky, playing only on screen, the pause button), the front page's creature (every part builds, its loop closes, its links open as the same creature) and the site (every file a page names is there).
 
 ## Contributing
 

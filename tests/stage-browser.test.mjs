@@ -209,10 +209,11 @@ async function landing({ reducedMotion = false } = {}) {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'landing-')), 'page.mjs');
   fs.writeFileSync(file, code);
   const button = { textContent: '', attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, onclick: null };
-  const css = {}, io = [];
+  const io = [], [, ...sky] = /--sky: #(..)(..)(..)/.exec(html).map((v, i) => (i ? parseInt(v, 16) : v));
   document.baseURI = pathToFileURL(dir + '/').href;
   document.getElementById = (id) => ({ hero: page.canvas, toggle: button })[id];
-  document.documentElement = { style: { setProperty: (k, v) => { css[k] = v; } } };
+  document.documentElement = {};
+  globalThis.getComputedStyle = () => ({ backgroundColor: `rgb(${sky.join(', ')})` });
   globalThis.location = { search: '' };
   globalThis.IntersectionObserver = class { constructor(cb) { io.push(cb); } observe() {} };
   const done = import(pathToFileURL(file).href);
@@ -221,12 +222,13 @@ async function landing({ reducedMotion = false } = {}) {
   const stage = globalThis.__stage;
   const show = (on) => io.forEach((cb) => cb([{ isIntersecting: on }]));
   const moving = () => { const f = stage.clock.frame; page.run(400); return stage.clock.frame !== f; };
-  return { stage, button, css, show, moving };
+  return { stage, button, sky, show, moving };
 }
 
 test('the landing page matches its sky, plays on screen only, and can be paused', async () => {
-  const { stage, button, css, show, moving } = await landing();
-  assert.match(css['--sky'], /^rgb\(\d+ \d+ \d+\)$/);
+  const { stage, button, sky, show, moving } = await landing();
+  const drawn = stage.sample(0.5, 0.05).match(/\d+/g).map(Number);
+  drawn.forEach((v, i) => assert.ok(Math.abs(v - sky[i]) <= 8, `the set's paper is the page's sky: drew ${drawn}, wanted ${sky}`));
   assert.equal(stage.meta.lens.vignette, 0);
   assert.ok(moving(), 'plays in view');
   show(false); assert.ok(!moving(), 'rests off screen');

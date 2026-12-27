@@ -2,8 +2,24 @@
 
 ## Unreleased
 
+## 1.4.0
+
 ### Added
+- **A front page you can touch.** The site opens on a clay creature. Press it and the dent stays, fingerprint included. Change its body, eyes, ears, mouth, legs, pattern and clay, then keep it as an eight second film, a picture, a link or a scene file. Links hold the whole creature, finger marks too, and the creature is never sent to a server.
+- `kit.presses()` and `clay({ press })`: finger presses drawn by the shader, so a live scene can be dented and smoothed without sculpting it again.
+- `assets/scenes/creature.js`, also `claymation/creature` in the npm package: a creature from a short recipe, with twelve sets of colours.
+- `flats` in `piece()` and `handmade()`: broad facets where a thumb flattened the clay. `grip` and `offset` in `clay()`: darker hollows, and marks that differ between pieces of the same shape.
+- The scene viewer takes `&poster=picture.jpg` and shows it while the clay is sculpted. The showcase uses it, so a scene no longer starts as an empty page.
+- The playground lists the clay letters and the creature, and the showcase links each live scene to it.
 - **A fresh pair of eyes on a part you doubt.** Step 4 of SKILL.md now lets the agent show a reviewer that has seen nothing the still and one yes-or-no question about a part it is unsure of. In a test on old renders (`evals/fresh-eyes/`) it saw a known flaw when the question named it, but it is not a way to find flaws nobody suspected: with questions written from the prompt alone it caught 1 of 6. Idea from u/WillowFar6967 on r/ClaudeCode.
+
+### Changed
+- Fingerprints are finer, fewer and softer, and smudges wander, so they look pressed in and less like wood grain.
+- `sd.coil` skips the parts of a long coil that are far away. The shape is the same; the lily pond's rim sculpts in about three quarters of the time.
+- The landing page example matches the set's paper to the page, not the page to the paper. Its sky keeps the blue it was given and the edge of the canvas no longer shows.
+- `mountStage()` listens for Space and `s` only when it fills the page, so a hero inside a page no longer stops Space from scrolling. Pass `keys: true` to keep them.
+- A disposed clay material is let go. The kit used to hold on to every one it had made.
+- The pages load the minified three.js.
 
 ## 1.3.0 (2026-12-23)
 

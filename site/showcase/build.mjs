@@ -26,7 +26,9 @@ function card(s, up) {
   const how = s.from === 'example'
     ? (s.note ? esc(s.note) + ' ' : 'It ships with the skill and was worked on over many rounds. ') + 'A fresh run of this sentence will look different.'
     : esc(s.how);
-  const live = s.live ? `<a href="${up}../${s.live}">${esc(s.liveLabel || 'Open it live')}</a>` : '';
+  // The still stands in while the browser sculpts the scene, and the playground opens the same file to change.
+  const stage = s.live?.startsWith('stage/'), scene = stage && path.basename(s.live, '.js');
+  const live = s.live ? `<a href="${up}../${s.live}${stage ? `&amp;poster=../showcase/media/${s.media}.jpg` : ''}">${esc(s.liveLabel || 'Open it live')}</a>${stage ? `<a href="${up}../playground/#example=${scene}">Change it</a>` : ''}` : '';
   return `
   <article class="card" id="${s.id}" data-from="${s.from}">
     <a class="media${s.still ? ' still' : ''}" href="${up}${s.id}/" style="aspect-ratio: ${s.aspect}" aria-label="${esc(s.title)}, its own page">${media}</a>
