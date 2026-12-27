@@ -1,25 +1,13 @@
 // Taking it home: a film, a picture, a link or the code. The file arrives after the page can be drawn on.
 import { pageCode } from './recipe.js';
 import { GIFT } from './gift.js';
+import { PLACES, SHAPE, posed, sceneOf } from './places.js';
 
 const $ = (s) => document.querySelector(s);
-const SHAPE = { width: 1080, height: 1080, label: 'Your clay creatures' };
-// Where they can perform: sets that already exist, with the drawing in the star's place, or the paper they were drawn on.
-const PLACES = {
-  pond: () => import('../scenes/lily-pond.js'), hill: () => import('../scenes/balloon-hill.js'), hello: () => import('../scenes/clay-letters.js'), paper: null,
-};
-
 const SETS = { pond: 'lily-pond', hill: 'balloon-hill', hello: 'clay-letters' };
 const SCENES = { pond: 'on a lily pad in the rain', hill: 'on a floating island with a cottage and a balloon', hello: 'on a craft table in front of big clay letters', paper: 'on a sheet of paper on a desk, next to the crayons' };
 
-// The film's own framing: everyone centred on the sheet, as large as they fit.
-export function posed(who, kit) {
-  const all = who.map(({ seed, ops }) => { const d = kit.doodle([], { seed, eyes: false }); ops.forEach((o) => (o.stroke ? d.add({ points: o.stroke, local: d.pieces.length > 0 }) : o.limb && d.pull(o.limb, true))); const [ox, oy] = d.origin, box = { left: ox + d.left, right: ox + d.right, top: Math.max(0, oy + d.foot) + d.height }; d.dispose(); return box; });
-  const left = Math.min(...all.map((b) => b.left)), right = Math.max(...all.map((b) => b.right)), top = Math.max(...all.map((b) => b.top)), mid = (left + right) / 2 + top * 0.1;
-  return { who: who.map((w) => ({ ...w, ops: w.ops.map((o, i) => (i ? o : { ...o, stroke: o.stroke.map(([x, y]) => [x - mid, y]) })) })), tall: Math.max(1, top * 1.4, (right - left + top * 0.3) * 1.2), middle: top * 0.6 };
-}
-
-export function keep({ finish, recipe, encode, sceneCode, drawing, starring, kit, given, still, setOpen }) {
+export function keep({ finish, recipe, encode, sceneCode, kit, given, still, setOpen }) {
   const shelf = $('#shelf'), note = $('#note'), screen = $('#screen'), filmButton = $('#saveFilm'), calm = matchMedia('(prefers-reduced-motion: reduce)');
   const save = (blob, file) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); };
   const sharable = (blob, file) => { const f = new File([blob], file, { type: blob.type }); return matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [f] }) ? f : null; };
@@ -38,17 +26,33 @@ export function keep({ finish, recipe, encode, sceneCode, drawing, starring, kit
   const word = () => { const f = films[place]; filmButton.textContent = f && sharable(f.blob, `x.${f.ext}`) ? tr('send', 'Send the film') : tr('film', 'Save the film'); $('#savePicture').textContent = tr('picture', 'Save a picture'); $('#copyLink').textContent = tr('link', 'Copy the link'); };
   const strike = () => { set?.done(); set = null; };
 
+  // Sculpting a whole set takes seconds, and the page would stand still for them, so a worker does it. It begins when
+  // the hand has rested, so that the film is there when somebody asks for it.
+  const jobOf = () => ({ place, who, say: place === 'hello' ? words() : undefined });
+  let worker = null, order = null;                                          // the last order: { key, pieces }, pieces a promise
+  function ahead(job) {
+    const key = JSON.stringify(job); if (order?.key === key) return order.pieces;
+    worker?.terminate(); order?.drop();
+    order = { key }; order.pieces = new Promise((done) => {
+      const v = new URL(import.meta.url).searchParams.get('v'); order.drop = () => done(null);        // no list, and the page sculpts for itself
+      worker = new Worker(new URL(`../worker-${v}/draw/sculptor.js`, import.meta.url), { type: 'module' });
+      worker.onmessage = ({ data }) => { worker.terminate(); done(data); }; worker.onerror = () => done(null); worker.postMessage(job);
+    });
+    return order.pieces;
+  }
+
   async function build() {
     const mine = ++turn; if (document.documentElement.classList.contains('gift')) screen.replaceChildren(); else if (!set) { const c = document.createElement('canvas'), from = still(), k = Math.min(from.width, from.height); c.width = c.height = 540; c.getContext('2d').drawImage(from, (from.width - k) / 2, from.height - k, k, k, 0, 0, 540, 540); screen.replaceChildren(c); } strike(); busy = false; word(); say(''); shelf.dataset.wait = document.documentElement.classList.contains('gift') ? window.gift[1] : 'Setting the scene'; await new Promise((r) => setTimeout(r, 60));
     try {
-      const { studio } = await import('./film.js'), scene = PLACES[place] ? starring(await PLACES[place](), { who, say: place === 'hello' ? words() : undefined }) : drawing({ ...posed(who, kit), seconds: 8 });
-      if (mine !== turn) return; const made = await studio(scene, SHAPE); if (mine !== turn) return made.done();
+      const job = jobOf(), [{ studio }, show, from] = await Promise.all([import('./film.js'), PLACES[place]?.(), ahead(job)]);
+      if (mine !== turn) return; const made = await studio(sceneOf(job, show, kit, { from }), SHAPE); if (mine !== turn) return made.done();
       set = made; set.canvas.addEventListener('webglcontextlost', () => { if (mine === turn && lost++ < 3) build(); });        // a graphics card short of memory can drop a picture: make it again
       screen.replaceChildren(set.canvas); set.still(); if (!calm.matches) set.play();
     } catch (e) { if (mine === turn) say(sorry(e)); } finally { if (mine === turn) delete shelf.dataset.wait; }
   }
 
   // The last one drawn has the lead until somebody says otherwise. A green one starts on the table: in the pond it would be one more leaf.
+  const startOf = (who) => (who[0].ops[0].color === 'leaf' ? 'hello' : 'pond');
   const lead = () => { $('#recast').hidden = who.length < 2 || place === 'paper'; $('#spell').hidden = place !== 'hello'; if (place !== 'hello') $('#lost').textContent = ''; };
   const stand = (p) => { place = p; document.querySelector(`[name=place][value=${p}]`).checked = true; };
   $('#recast').onclick = () => { who = [...who.slice(1), who[0]]; for (const k of Object.keys(films)) delete films[k]; $('#code').textContent = sceneCode(who); build(); };
@@ -66,9 +70,13 @@ export function keep({ finish, recipe, encode, sceneCode, drawing, starring, kit
   let key = '';
   const show = () => {
     finish(); who = recipe(); if (!who.length) return; if (key !== encode(who)) { key = encode(who); for (const k of Object.keys(films)) delete films[k]; }
-    setOpen(true); $('#code').textContent = sceneCode(who); shelf.showModal(); $('#shelfName').focus(); if (!asked) stand(who[0].ops[0].color === 'leaf' ? 'hello' : 'pond'); lead(); build();
+    setOpen(true); $('#code').textContent = sceneCode(who); shelf.showModal(); $('#shelfName').focus(); if (!asked) stand(startOf(who)); lead(); build();
   };
   $('#keep').onclick = show;
+  let resting = 0;
+  const drawnOn = () => { clearTimeout(resting); resting = setTimeout(() => {
+    if (shelf.open || document.hidden) return; who = recipe(); if (!who.length) return; if (!asked) stand(startOf(who)); ahead(jobOf());
+  }, 1500); };
   // A link to a film opens on the film, words and all.
   if (given && Object.hasOwn(PLACES, given.place)) {
     asked = true; stand(given.place); if (given.words) $('#word').value = given.words.slice(0, 40);
@@ -90,4 +98,5 @@ export function keep({ finish, recipe, encode, sceneCode, drawing, starring, kit
   $('#copyLink').onclick = async () => say(await copy(`${location.href.split('#')[0]}#${encode([...who].reverse())}.${place}${place === 'hello' ? '.' + encodeURIComponent($('#word').value.trim()).replace(/\./g, '%2E') : ''}`, tr('copied', 'Copied. Whoever opens it sees this film.')));
   $('#copyPage').onclick = async () => { const p = posed(who, kit); say(await copy(place === 'paper' ? pageCode(p.who, null, `, tall: ${p.tall.toFixed(2)}, middle: ${p.middle.toFixed(2)}`) : pageCode(who, SETS[place], place === 'hello' ? `, say: ${JSON.stringify(words())}` : ''), 'Copied. It is a whole page: save it as an .html file, or take the parts you need.')); };
   $('#copyCode').onclick = async () => say(await copy(`Use the claymation skill (npx skills add fournarin/claymation) to put this creature ${SCENES[place]}, as a 6 second loop.\n\nI drew it. Save it as creature.js; perform() in the skill's scenes/doodle.js builds it.\n\n\`\`\`js\n${sceneCode(who)}\`\`\`\n`, 'Copied. Paste it to your agent and change the scene to anything you like.'));
+  return { drawnOn };
 }

@@ -2,7 +2,15 @@
 
 ## Unreleased
 
+### Added
+- `kit.sculpted()`: run a scene's build in a worker, send over what it sculpted, and build the scene on the page without sculpting.
+
 ### Fixed
+- **Keep it** made the page stand still for up to four seconds while the film's set was sculpted. A worker does that now, and begins when the hand has rested, so the film is often there at once.
+- The crayon lagged behind the hand. Creatures are posed in a third of the time, those that hold still are not posed at all, and the table is not drawn again while a line is.
+- The site could stand there without any clay when the CDN it loads three.js from was slow. It now serves its own copy.
+- Crayon lines vanished when the window changed size or the page lowered its picture quality while somebody was drawing.
+- A drawing of many lines made the page stand still for about a second while it was sculpted. Its pieces are now made a few at a time while the crayon is still on the paper.
 - A shape drawn in several lines, a house in six or a cat shaded in with thirty, came out as clay wire. The lines of a drawing are now read together: what they close off or shade in is a body, what sticks out of it is a limb, and a face drawn inside is its face.
 - Opening the site shortly after a release could run new pages on the old files the browser still had, and the film then failed with a line of code for a message. Every release now has its own file addresses, and a fault says what to do about it.
 

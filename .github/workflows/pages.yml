@@ -36,6 +36,9 @@ jobs:
           fi
       - uses: actions/checkout@v4
         if: steps.pages.outputs.on == 'true'
+      - name: Get three.js, which the site serves itself
+        if: steps.pages.outputs.on == 'true'
+        run: npm install --prefix skills/claymation --omit=optional --ignore-scripts --no-audit --no-fund
       - name: Put the site together
         if: steps.pages.outputs.on == 'true'
         run: node site/build.mjs _site

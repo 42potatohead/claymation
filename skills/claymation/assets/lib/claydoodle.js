@@ -8,8 +8,8 @@
 // started is filled and swells up like a cushion; an open one is rolled as a coil. The first stroke is the body and
 // gets eyes. Later strokes are more clay stuck onto it: legs, ears, a tail, a stripe across the belly.
 //
-// Every mesh keeps its shape at rest and is bent on the processor for each pose. At twelve poses a second that costs
-// about a millisecond, and shadows, picking and model export all see the bent shape with no shader of their own.
+// Every mesh keeps its shape at rest and is bent on the processor for each pose. Somebody who
+// holds still is not bent again. Shadows, picking and model export all see the bent shape with no shader of their own.
 
 import * as THREE from 'three';
 import { sd, op, clay, handmade, sculpt, noise3 } from './claykit.js';
@@ -146,6 +146,8 @@ function refine(g) {
     const x = mid(a, b), y = mid(b, c), z = mid(c, a); idx.push(a, x, z, x, b, y, z, y, c, x, y, z);
   }
   const fine = new THREE.BufferGeometry(); names.forEach((k, i) => fine.setAttribute(k, new THREE.Float32BufferAttribute(out[i], 3))); fine.setIndex(idx); g.dispose();
+  const ends = new Uint32Array(mids.size * 2); for (const [key, k] of mids) { ends[(k - n) * 2] = Math.floor(key / n); ends[(k - n) * 2 + 1] = key % n; }
+  fine.split = { from: n, ends };                           // the new points and the two each lies between, for bending
   return fine;
 }
 
@@ -513,8 +515,8 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
     d.pose();
   };
 
-  d.mark = (m) => { d.marks.push(m); d.done.push({ mark: m }); for (const p of d.pieces) remark(p); return m; };
-  d.remark = () => { for (const p of d.pieces) remark(p); };
+  d.mark = (m) => { d.marks.push(m); d.done.push({ mark: m }); d.remark(); return m; };
+  d.remark = () => { bent = ''; for (const p of d.pieces) remark(p); };
 
   // ---- bending. Everything below works on points in the creature's own space, feet at y = foot.
   let P = { ...REST };
@@ -525,29 +527,54 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
       const [ax, ay] = leg.attach, dx = x - ax, dy = y - ay, side = leg.both ? (dx < 0 ? -1 : 1) : leg.turn ?? 1, a = P.step * side * 0.34 * k, c = cos(a), q = sin(a), up = max(0, P.lift * side) * 0.24 * k;
       return [ax + dx * c - dy * q, ay + (dx * q + dy * c) * (1 - up)];
     };
+    // This runs for every point of every creature, twelve times a second, so what is the same for all of them is
+    // worked out here, and nothing below makes an array or calls hypot(), which is many times slower than sqrt().
+    const { sway, twist, ripple, phase } = P, thick = P.swell * (piece?.pop ?? 1), flat = max(thick, 0.05), wide = 9 / (d.width || 1), foot = d.foot, curl = abs(k) > 1e-4;
+    const stride = go ? piece?.stride : null, swing = sway ? piece?.swing : null, both = sw ? piece.both : false, [px = 0, py = 0] = piece?.attach ?? [], far = piece?.reach ?? 1, turn = sw * (both ? 0.6 : 1);
     return (x, y, z, nx, ny, nz, out, i = -1) => {
-      if (go && i >= 0 && piece.stride?.[i]) [x, y] = tread(x, y, d.pulls[piece.from[i]], piece.stride[i]);
-      if (walk) [x, y] = tread(x, y, piece, min(1, 1.6 * hypot(x - piece.attach[0], y - piece.attach[1]) / piece.reach));
-      if (i >= 0 && piece.swing?.[i] && P.sway) { const { attach: [ax, ay] } = d.pulls[piece.from[i]], a = P.sway * piece.swing[i] * (ax < 0 ? -1 : 1), dx = x - ax, dy = y - ay, c = cos(a), q = sin(a); x = ax + dx * c - dy * q; y = ay + dx * q + dy * c; [nx, ny] = [nx * c - ny * q, nx * q + ny * c]; }
-      if (sw) { const [ax, ay] = piece.attach, dx = x - ax, dy = y - ay, a = sw * (piece.both ? 0.6 : 1) * ((piece.both ? dx : ax) < 0 ? -1 : 1) * min(1, hypot(dx, dy) / piece.reach), c = cos(a), q = sin(a); x = ax + dx * c - dy * q; y = ay + dx * q + dy * c; [nx, ny] = [nx * c - ny * q, nx * q + ny * c]; }
-      const thick = P.swell * (piece?.pop ?? 1); z *= thick; nz /= max(thick, 0.05);
-      x *= w; z *= w; y = (y - d.foot) * s; nx /= w; nz /= w; ny /= s;
-      if (P.ripple) y += P.ripple * (1 + sin((x / (d.width || 1)) * 9 + P.phase)) / 2;             // a hump that travels along something long
-      const t = clamp(y / H, -0.2, 1.4);
-      if (P.twist) { const a = P.twist * t, c = cos(a), q = sin(a); [x, z] = [x * c + z * q, z * c - x * q]; [nx, nz] = [nx * c + nz * q, nz * c - nx * q]; }
-      if (abs(k) > 1e-4) { const a = k * t, c = cos(a), q = sin(a), cx = (H / k) * (1 - c), cy = (H / k) * q; [x, y] = [cx + x * c, cy - x * q]; [nx, ny] = [nx * c + ny * q, ny * c - nx * q]; }
-      const l = hypot(nx, ny, nz) || 1; out[0] = x; out[1] = y; out[2] = z; out[3] = nx / l; out[4] = ny / l; out[5] = nz / l;
+      let v;
+      if (stride && i >= 0 && stride[i]) { const q = tread(x, y, d.pulls[piece.from[i]], stride[i]); x = q[0]; y = q[1]; }
+      if (walk) { const q = tread(x, y, piece, min(1, 1.6 * sqrt((x - px) * (x - px) + (y - py) * (y - py)) / far)); x = q[0]; y = q[1]; }
+      if (swing && i >= 0 && swing[i]) { const at = d.pulls[piece.from[i]].attach, ax = at[0], ay = at[1], a = sway * swing[i] * (ax < 0 ? -1 : 1), dx = x - ax, dy = y - ay, c = cos(a), q = sin(a); x = ax + dx * c - dy * q; y = ay + dx * q + dy * c; v = nx * c - ny * q; ny = nx * q + ny * c; nx = v; }
+      if (sw) { const dx = x - px, dy = y - py, a = turn * ((both ? dx : px) < 0 ? -1 : 1) * min(1, sqrt(dx * dx + dy * dy) / far), c = cos(a), q = sin(a); x = px + dx * c - dy * q; y = py + dx * q + dy * c; v = nx * c - ny * q; ny = nx * q + ny * c; nx = v; }
+      z *= thick; nz /= flat;
+      x *= w; z *= w; y = (y - foot) * s; nx /= w; nz /= w; ny /= s;
+      if (ripple) y += ripple * (1 + sin(x * wide + phase)) / 2;             // a hump that travels along something long
+      const t = y / H < -0.2 ? -0.2 : y / H > 1.4 ? 1.4 : y / H;
+      if (twist) { const a = twist * t, c = cos(a), q = sin(a); v = x * c + z * q; z = z * c - x * q; x = v; v = nx * c + nz * q; nz = nz * c - nx * q; nx = v; }
+      if (curl) { const a = k * t, c = cos(a), q = sin(a); y = (H / k) * q - x * q; x = (H / k) * (1 - c) + x * c; v = nx * c + ny * q; ny = ny * c - nx * q; nx = v; }
+      const l = sqrt(nx * nx + ny * ny + nz * nz) || 1; out[0] = x; out[1] = y; out[2] = z; out[3] = nx / l; out[4] = ny / l; out[5] = nz / l;
     };
   };
   const bendMesh = (piece) => {
-    const g = piece.mesh.geometry, pos = g.attributes.position, nrm = g.attributes.normal, a = piece.shape, b = piece.shapeN, f = bend(piece), o = [0, 0, 0, 0, 0, 0];
-    for (let i = 0; i < a.length; i += 3) { f(a[i], a[i + 1], a[i + 2], b[i], b[i + 1], b[i + 2], o, i / 3); pos.array[i] = o[0]; pos.array[i + 1] = o[1]; pos.array[i + 2] = o[2]; nrm.array[i] = o[3]; nrm.array[i + 1] = o[4]; nrm.array[i + 2] = o[5]; }
-    pos.needsUpdate = nrm.needsUpdate = true; g.computeBoundingSphere();
+    const g = piece.mesh.geometry, { position, normal } = g.attributes, pos = position.array, nrm = normal.array, a = piece.shape, b = piece.shapeN, f = bend(piece), o = new Float64Array(6);
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    // Three points in four only lie between two others, so those are put back between them by refine()'s own rule, a
+    // tenth of the work of bending them.
+    const split = g.split, whole = split ? split.from * 3 : a.length;
+    for (let i = 0, n = 0; i < whole; i += 3, n++) {
+      f(a[i], a[i + 1], a[i + 2], b[i], b[i + 1], b[i + 2], o, n); const x = o[0], y = o[1], z = o[2];
+      pos[i] = x; pos[i + 1] = y; pos[i + 2] = z; nrm[i] = o[3]; nrm[i + 1] = o[4]; nrm[i + 2] = o[5];
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
+    }
+    if (split) for (let e = 0, i = whole; i < a.length; e += 2, i += 3) {
+      const p = split.ends[e] * 3, q = split.ends[e + 1] * 3, ax = nrm[p], ay = nrm[p + 1], az = nrm[p + 2], bx = nrm[q], by = nrm[q + 1], bz = nrm[q + 2];
+      const hx = (pos[q] - pos[p]) / 2, hy = (pos[q + 1] - pos[p + 1]) / 2, hz = (pos[q + 2] - pos[p + 2]) / 2, da = 0.375 * (hx * ax + hy * ay + hz * az), db = -0.375 * (hx * bx + hy * by + hz * bz);
+      pos[i] = pos[p] + hx - da * ax - db * bx; pos[i + 1] = pos[p + 1] + hy - da * ay - db * by; pos[i + 2] = pos[p + 2] + hz - da * az - db * bz;
+      const nx = ax + bx, ny = ay + by, nz = az + bz, l = sqrt(nx * nx + ny * ny + nz * nz) || 1; nrm[i] = nx / l; nrm[i + 1] = ny / l; nrm[i + 2] = nz / l;
+    }
+    position.needsUpdate = normal.needsUpdate = true;
+    const ball = (g.boundingSphere ??= new THREE.Sphere()); ball.center.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); ball.radius = hypot(x1 - x0, y1 - y0, z1 - z0) / 2;
   };
   const FRONT = new THREE.Vector3(0, 0, 1);
-  d.pose = (next = P) => {
+  let bent = '';
+  d.pose = (next) => {
+    const again = !next; next ??= P;
     P = { ...REST, ...next };
-    for (const p of d.pieces) bendMesh(p);
+    // Somebody who holds still and only looks around needs no bending. pose() by itself is for clay that has changed.
+    const as = [P.squash, P.bend, P.sway, P.twist, P.step, P.lift, P.swell, P.ripple, P.ripple && P.phase, ...d.pieces.map((p) => p.pop)].join();
+    if (again || as !== bent) for (const p of d.pieces) bendMesh(p);
+    bent = as;
     const face = bend(null), o = [0, 0, 0, 0, 0, 0];
     for (const e of d.eyes) { const q = [...e.p]; const m = [0, 0, 0]; for (const k of d.marks) markShift(k, ...e.p, m); face(q[0] + m[0], q[1] + m[1], q[2] + m[2], e.n.x, e.n.y, e.n.z, o); e.group.position.set(o[0], o[1], o[2]); e.group.quaternion.setFromUnitVectors(FRONT, new THREE.Vector3(o[3], o[4], o[5])); e.group.scale.setScalar(max(0.01, P.eyes)); poseEye(e, P.look, P.shut, P.mouth); }
     if (P.eyes > 0.6) d.say?.(P.mouth);

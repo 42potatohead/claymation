@@ -257,7 +257,30 @@ export function handmade(f, { seed = 1, size = 0.35, amount = 0.012, dents = 0, 
 const costs = new WeakMap();
 export const sculptCost = (geometry) => costs.get(geometry) ?? null;
 
-export function sculpt(f0, bounds, { detail = 48, maxSamples = 3e6, ao = 1, aoReach = 0.25, floor = null } = {}) {
+// A page stands still while it sculpts, but a worker can do the sculpting for it. Run a build inside sculpted() there,
+// send the list over, and run the same build inside sculpted() on the page: its pieces come off the list in the order
+// they were made. A list that turns out to be of something else is put aside, and the page sculpts for itself.
+let list = null;
+export function sculpted(work, run) {
+  const outer = list; list = work; work.pieces ??= [];
+  try { return run(); } finally { list = outer; }
+}
+export function sculpt(f, bounds, options = {}) {
+  if (!list) return carve(f, bounds, options);
+  const key = JSON.stringify([bounds, options]), ready = list.from?.[list.pieces.length];
+  if (ready?.key === key) {
+    list.pieces.push(ready); const g = new THREE.BufferGeometry();
+    for (const [name, a] of Object.entries(ready.attributes)) g.setAttribute(name, new THREE.BufferAttribute(a.slice(), 3));
+    g.setIndex(new THREE.BufferAttribute(ready.index.slice(), 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...ready.sphere), ready.sphere[3]);
+    costs.set(g, { ...ready.cost }); return g;
+  }
+  list.from = null;
+  const g = carve(f, bounds, options), { center, radius } = g.boundingSphere;           // copies: a scene may go on to bend what it was given
+  list.pieces.push({ key, attributes: Object.fromEntries(Object.entries(g.attributes).map(([name, a]) => [name, a.array.slice()])), index: g.index.array.slice(), sphere: [...center, radius], cost: costs.get(g) });
+  return g;
+}
+
+function carve(f0, bounds, { detail = 48, maxSamples = 3e6, ao = 1, aoReach = 0.25, floor = null } = {}) {
   const started = performance.now();
   const [b0, b1, b2, b3, b4, b5] = bounds;
   const vol = (b3 - b0) * (b4 - b1) * (b5 - b2);
