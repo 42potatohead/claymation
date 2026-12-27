@@ -15,10 +15,10 @@ const SCENES = { pond: 'on a lily pad in the rain', hill: 'on a floating island 
 export function posed(who, kit) {
   const all = who.map(({ seed, ops }) => { const d = kit.doodle([], { seed, eyes: false }); ops.forEach((o) => (o.stroke ? d.add({ points: o.stroke, local: d.pieces.length > 0 }) : o.limb && d.pull(o.limb, true))); const [ox, oy] = d.origin, box = { left: ox + d.left, right: ox + d.right, top: Math.max(0, oy + d.foot) + d.height }; d.dispose(); return box; });
   const left = Math.min(...all.map((b) => b.left)), right = Math.max(...all.map((b) => b.right)), top = Math.max(...all.map((b) => b.top)), mid = (left + right) / 2 + top * 0.1;
-  return { who: who.map((w) => ({ ...w, ops: w.ops.map((o, i) => (i ? o : { ...o, stroke: o.stroke.map(([x, y]) => [x - mid, y]) })) })), tall: Math.max(1, top * 1.4, (right - left + top * 0.3) * 1.35), middle: top * 0.6 };
+  return { who: who.map((w) => ({ ...w, ops: w.ops.map((o, i) => (i ? o : { ...o, stroke: o.stroke.map(([x, y]) => [x - mid, y]) })) })), tall: Math.max(1, top * 1.4, (right - left + top * 0.3) * 1.2), middle: top * 0.6 };
 }
 
-export function keep({ recipe, encode, sceneCode, drawing, starring, kit, given, still, setOpen }) {
+export function keep({ finish, recipe, encode, sceneCode, drawing, starring, kit, given, still, setOpen }) {
   const shelf = $('#shelf'), note = $('#note'), screen = $('#screen'), filmButton = $('#saveFilm'), calm = matchMedia('(prefers-reduced-motion: reduce)');
   const save = (blob, file) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); };
   const sharable = (blob, file) => { const f = new File([blob], file, { type: blob.type }); return matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [f] }) ? f : null; };
@@ -31,11 +31,11 @@ export function keep({ recipe, encode, sceneCode, drawing, starring, kit, given,
   const copy = async (text, done) => { try { await navigator.clipboard.writeText(text); return done; } catch { return `Could not copy. Here it is: ${text}`; } };
   const films = {};                                                         // the films shot of this drawing, by place
   let who = [], place = 'pond', asked = false, set = null, turn = 0, busy = false;
-  const word = () => { const f = films[place]; filmButton.textContent = f && sharable(f.blob, `x.${f.ext}`) ? 'Share the film' : 'Save the film'; };
+  const word = () => { const f = films[place]; filmButton.textContent = f && sharable(f.blob, `x.${f.ext}`) ? 'Send the film' : 'Save the film'; };
   const strike = () => { set?.done(); set = null; };
 
   async function build() {
-    const mine = ++turn; if (document.documentElement.classList.contains('gift')) screen.replaceChildren(); else if (!set) { const c = document.createElement('canvas'), from = still(), k = Math.min(from.width, from.height); c.width = c.height = 540; c.getContext('2d').drawImage(from, (from.width - k) / 2, from.height - k, k, k, 0, 0, 540, 540); screen.replaceChildren(c); } strike(); busy = false; word(); say(''); shelf.dataset.wait = 'Setting the scene'; await new Promise((r) => setTimeout(r, 60));
+    const mine = ++turn; if (document.documentElement.classList.contains('gift')) screen.replaceChildren(); else if (!set) { const c = document.createElement('canvas'), from = still(), k = Math.min(from.width, from.height); c.width = c.height = 540; c.getContext('2d').drawImage(from, (from.width - k) / 2, from.height - k, k, k, 0, 0, 540, 540); screen.replaceChildren(c); } strike(); busy = false; word(); say(''); shelf.dataset.wait = document.documentElement.classList.contains('gift') ? window.gift[1] : 'Setting the scene'; await new Promise((r) => setTimeout(r, 60));
     try {
       const { studio } = await import('./film.js'), scene = PLACES[place] ? starring(await PLACES[place](), { who, say: place === 'hello' ? words() : undefined }) : drawing({ ...posed(who, kit), seconds: 8 });
       if (mine !== turn) return; const made = await studio(scene, SHAPE); if (mine !== turn) return made.done();
@@ -60,15 +60,15 @@ export function keep({ recipe, encode, sceneCode, drawing, starring, kit, given,
 
   let key = '';
   const show = () => {
-    who = recipe(); if (!who.length) return; if (key !== encode(who)) { key = encode(who); for (const k of Object.keys(films)) delete films[k]; }
+    finish(); who = recipe(); if (!who.length) return; if (key !== encode(who)) { key = encode(who); for (const k of Object.keys(films)) delete films[k]; }
     setOpen(true); $('#code').textContent = sceneCode(who); shelf.showModal(); $('#shelfName').focus(); if (!asked) stand(who[0].ops[0].color === 'leaf' ? 'hello' : 'pond'); lead(); build();
   };
   $('#keep').onclick = show;
   // A link to a film opens on the film, words and all.
   if (given && Object.hasOwn(PLACES, given.place)) {
-    asked = true; stand(given.place); if (given.words) $('#word').value = given.words.slice(0, 24);
+    asked = true; stand(given.place); if (given.words) $('#word').value = given.words.slice(0, 40);
     const [title, back] = [$('#shelfName'), $('#close')].map((el) => { const was = el.textContent; return (t) => { el.textContent = t ?? was; }; });
-    title('Somebody made this for you.'); back('Draw one back'); shelf.addEventListener('close', () => { title(); back(); document.documentElement.classList.remove('gift'); }, { once: true }); show();
+    title(window.gift?.[0]); back('Draw one back'); shelf.addEventListener('close', () => { title(); back(); document.documentElement.classList.remove('gift'); }, { once: true }); show();
   }
   for (const r of document.querySelectorAll('[name=place]')) r.onchange = () => { place = r.value; asked = true; lead(); build(); };
   shelf.addEventListener('close', () => { turn++; strike(); setOpen(false); });
@@ -78,7 +78,7 @@ export function keep({ recipe, encode, sceneCode, drawing, starring, kit, given,
     try {
       set.pause(); say('');
       const f = films[place] ??= await set.film((p) => { if (mine !== turn) throw new Error('stopped'); filmButton.style.setProperty('--done', `${p * 100}%`); filmButton.textContent = `Shooting ${Math.round(p * 100)}%`; });
-      say(!ready && sharable(f.blob, `x.${f.ext}`) ? 'It is ready to share.' : await handOver(f.blob, `${fileName()}.${f.ext}`), true);   // the share sheet needs a fresh tap
+      say(!ready && sharable(f.blob, `x.${f.ext}`) ? 'It is ready. One more tap sends it.' : await handOver(f.blob, `${fileName()}.${f.ext}`), true);   // the share sheet needs a fresh tap
     } catch (e) { if (mine === turn) say(e.message); } finally { filmButton.style.setProperty('--done', '0%'); filmButton.removeAttribute('aria-disabled'); if (mine === turn) { busy = false; word(); if (!calm.matches) set?.play(); } }
   };
   $('#savePicture').onclick = async () => { if (busy || !set) return; set.pause(); try { say(await handOver(await set.picture(), `${fileName()}.png`)); } catch (e) { say(e.message); } if (!calm.matches) set?.play(); };

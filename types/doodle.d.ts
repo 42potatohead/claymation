@@ -17,6 +17,9 @@ export declare function crayon(three: typeof THREE, points: Point[], color: numb
 export declare function perform(d: Doodle, op: Op): PieceOfDoodle | FingerMark | void;
 /** The heights, pose by pose, of something let go at height. */
 export declare function fall(height: number): number[];
+/** How high something drawn in the sky hangs, or 0 for whoever belongs on the ground. */
+export declare function aloft(ops: Op[], d: Doodle): number;
+export declare function bob(up: number, pose: number): number;
 /** A scene that draws these creatures in crayon and brings them to life. draw: false starts with them alive. */
 export declare function drawing(options?: { who?: { seed?: number; ops: Op[] }[]; draw?: boolean; seconds?: number; tall?: number; middle?: number }): SceneModule;
 export declare const meta: SceneMeta;

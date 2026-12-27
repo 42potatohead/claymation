@@ -13,9 +13,14 @@ const HEART = 'M12 21.6C6.2 16.8 2 13 2 8.4 2 5.4 4.4 3 7.3 3c2 0 3.7 1.1 4.7 2.
 const rowsOf = (say) => {
   const words = say.toUpperCase().trim().split(/\s+/), all = words.join(' ');
   if (words.length < 2) {                          // no spaces, as Thai and Japanese are written: a long one breaks between its words
-    const parts = (by) => [...new Intl.Segmenter(undefined, { granularity: by }).segment(all)].map((s) => s.segment), letters = parts('grapheme'); if (letters.length < 10) return [all];
-    const bits = parts('word'), at = bits.slice(1).map((_, i) => bits.slice(0, i + 1).join('')).sort((a, b) => Math.abs(a.length - all.length / 2) - Math.abs(b.length - all.length / 2))[0];
-    return at ? [at, all.slice(at.length)] : [letters.slice(0, 16).join('')];
+    const parts = (by, text = all) => [...new Intl.Segmenter(undefined, { granularity: by }).segment(text)].map((s) => s.segment), wide = (text) => parts('grapheme', text).length; if (wide(all) < 10) return [all];
+    // The browser's dictionary cuts Thai compounds in half: the word for birthday, and "new year", must stay in one piece.
+    const bits = []; for (const p of parts('word')) if (/^(วัน|คุณ|ปี|ความ|การ|น้อง|พี่)$/.test(bits.at(-1))) bits[bits.length - 1] += p; else bits.push(p);
+    let best = [all], most = Infinity; const n = Math.min(bits.length, wide(all) > 13 ? 3 : 2);
+    for (let i = 1; i < bits.length; i++) for (let k = i; k < bits.length; k++) {
+      const rows = [bits.slice(0, i), bits.slice(i, k), bits.slice(k)].map((r) => r.join('')).filter(Boolean), long = Math.max(...rows.map(wide)); if (rows.length === n && long < most) { best = rows; most = long; }
+    }
+    return best;
   }
   if (all.length < 9) return [all];
   const cuts = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(' '), words.slice(i + 1).join(' ')]);
@@ -32,7 +37,7 @@ export function build({ THREE, kit, scene, camera, aspect, say }) {
   fit(aspect);
 
   // The word. Each letter's origin is the middle of its foot, so it hops and squashes about where it stands.
-  const letters = [], STEP = 1.5, rows = say ? rowsOf(say) : ['HELLO']; let top = 0;
+  const letters = [], STEP = 1.5, rows = say ? rowsOf(say) : ['HELLO']; let top = 0, broad = 0;
   const spell = (row, x, y, z, room, most, seed) => {
     const { width: wide, height: tall } = kit.textShape(row, { size: 0.82 }), size = Math.min(most, 0.82 * room / wide), word = kit.text(row, COLORS, { size, weight: 0.095 * Math.min(1.4, 0.82 / size) ** 0.5, seed });
     word.position.set(x, y, z); scene.add(word); letters.push(...word.children); return { size: Math.max(size, tall * size / 0.82 - 0.2 * size), half: wide * size / 0.82 / 2 };
@@ -42,7 +47,7 @@ export function build({ THREE, kit, scene, camera, aspect, say }) {
   else for (let i = rows.length - 1, y = STEP; i >= 0; i--) {
     const z = -0.55 - 0.5 * (rows.length - 1 - i), { size, half } = spell(rows[i], 0, y, z, 3.9, [1.3, 1.0, 0.85][rows.length - 1], 4 + i), w = Math.max(1.25, half + 0.2);
     scene.add(piece(sd.box(0, y / 2, z, w, y / 2, 0.25, 0.07), [-w - 0.1, 0, z - 0.33, w + 0.1, y + 0.04, z + 0.33], 0xe6cfa6, { seed: 14 + i, dents: 4 }));
-    top = y + size; y = top + 0.14;
+    broad = Math.max(broad, w); top = y + size; y = top + 0.14;
   }
   const base = letters.map((l) => l.position.y), beatApart = Math.min(0.2, 1.05 / Math.max(1, letters.length - 1));
 
@@ -89,9 +94,9 @@ export function build({ THREE, kit, scene, camera, aspect, say }) {
   const beat = (t, at) => { const q = (t - at) / 0.25; return q > 0 && q < 1 ? Math.sin(q * Math.PI) * (1 - q * 0.3) : 0; };
 
   return {
-    star: { group: heart, ...(say ? { height: 1.5, width: 1.9, others: [[1.5, 0, 0.45, 1], [-1.5, 0, 0.45, 0.85], [-0.95, 0, 1.2, 0.6, pin], [0.95, 0, 1.2, 0.6, sheet]], away: [pot, cactus], view: { target: [0, top / 2 + 0.05, 0], dir: [0, 0.2, 1], width: 4.5, height: top + 1 } }
+    star: { group: heart, ...(say ? { height: 1.5, width: 1.9, others: [[1.5, 0, 0.45, 1], [-1.5, 0, 0.45, 0.85], [-0.95, 0, 1.2, 0.6, pin], [0.95, 0, 1.2, 0.6, sheet], [-1.6, 0, 1.0, 0.4], [1.6, 0, 1.0, 0.4]], sky: broad < 1.5 ? [[-broad - 0.5, top - 0.35, -0.6, 0.6], [broad + 0.5, top - 0.6, -0.6, 0.55]] : [], away: [pot, cactus], view: { target: [0, top / 2 + 0.05, 0], dir: [0, 0.2, 1], width: 4.5, height: top + 1 } }
       : { height: 1.5, width: 1.05, view: { target: [0.02, 1.0, 0.15], dir: [0, 0.26, 1], width: 4.8, height: 2.9 } }),
-      beats: [[2, 'look', true], [20, 'go'], [52, 'wave'], [62, 'hop']] },   // who can be recast: see starring() in doodle.js
+      beats: [[2, 'look', true], [18, 'go'], [46, 'wave'], [57, 'dance']] },   // who can be recast: see starring() in doodle.js
     resize: fit,
     update(t) {
       letters.forEach((l, i) => {

@@ -125,7 +125,7 @@ export function build({ THREE, kit, scene, camera, aspect }) {
 
   return {
     bleeds: [...clouds.slice(5), ...birds],                                       // these run out of the frame: see clear in stage.js
-    star: { group: lawn, others: [[0.95, 0.75, 0.75], [0.35, 1.3, 0.5], [-0.72, 1.2, 0.55], [1.4, 1.05, 0.5]].map(([x, z, h]) => [x, LIFT + ground(x, z) - 0.02, z, h]), away: [clouds[2]], height: 1.25, width: 1.25, view: { target: [0.42, 2.3, 0], dir: [0, 0.2, 1], width: 3.9, height: 3.7, fov: 28 },
+    star: { group: lawn, others: [[0.95, 0.75, 0.75], [0.35, 1.3, 0.5], [-0.72, 1.2, 0.55], [1.4, 1.05, 0.5], [-1.15, 0.6, 0.5], [0.0, 1.55, 0.45]].map(([x, z, h]) => [x, LIFT + ground(x, z) - 0.02, z, h]), sky: [[-0.72, LIFT + 1.8, 0, 0.6], [0.35, LIFT + 1.95, -0.4, 0.55], [-1.05, LIFT + 1.15, 0.3, 0.45]], away: [clouds[2]], height: 1.25, width: 1.25, view: { target: [0.42, 2.3, 0], dir: [0, 0.2, 1], width: 3.9, height: 3.7, fov: 28 },
       beats: [[1, 'hop'], [14, 'amazed'], [26, 'wave', true], [38, 'go'], [70, 'dance'], [84, 'wave', true]] },   // room for somebody: see starring() in doodle.js
     resize: fit,
     // A 4 s idle: the balloon rises and sinks a hand's width and leans with it, clouds sway back and forth.

@@ -78,7 +78,7 @@ The command line needs three.js 0.162. In a page of your own, newer releases wor
 
 ### On a web page
 
-The same files play live. This is a whole page, with the balloon island as its hero ([see it](https://fournarin.github.io/claymation/pages/landing/)):
+The same files play live. This puts the balloon island into a page ([see one](https://fournarin.github.io/claymation/pages/landing/)):
 
 ```html
 <script type="importmap">{ "imports": {
@@ -95,7 +95,26 @@ The same files play live. This is a whole page, with the balloon island as its h
 
 It downloads about 210 KB, three.js included, and sculpts the island in the browser. `clear` leaves the paper out, so the island floats on any colour of yours. The canvas keeps its size, plays while it is on screen, and holds still for people who ask for less motion.
 
-[Using the kit in your own code](docs/library.md) covers bundlers, clay letters and logos, drawings, and exporting.
+With a bundler, `npm install claymation three` and import it. In React:
+
+```jsx
+import { useEffect, useRef } from 'react';
+import { mountStage } from 'claymation/mount';
+import * as island from 'claymation/scenes/balloon-hill.js';
+
+export function Clay({ scene = island }) {
+  const box = useRef(null);
+  useEffect(() => {
+    const canvas = box.current.appendChild(document.createElement('canvas'));
+    canvas.style.cssText = 'display: block; width: 100%; height: 100%';
+    const stage = mountStage({ scene, canvas, clear: true });
+    return () => { canvas.remove(); stage.then((s) => s.dispose()); };
+  }, [scene]);
+  return <div ref={box} style={{ aspectRatio: '16 / 9' }} />;
+}
+```
+
+[Using the kit in your own code](docs/library.md) covers clay letters and logos, drawings, and exporting.
 
 ## What makes it look like clay
 

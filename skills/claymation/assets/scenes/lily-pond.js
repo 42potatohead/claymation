@@ -7,7 +7,7 @@ export const meta = {
   size: [1280, 720], seconds: 4.5, fps: 12, light: 'morning',
   set: { backdrop: 0xcfe2ea, size: 10, back: 7, shadowSize: 4.2 },
   lens: { focus: 0.42, band: 0.22, blur: 3 },
-  recast: { sky: 0x2f93d8, lens: { vignette: 0.08, blur: 2 } },          // with somebody's drawing in the lead: a brighter day
+  recast: { sky: 0x2f93d8, lens: { vignette: 0.08, blur: 2, focus: 0.52, band: 0.4 } },          // with somebody's drawing in the lead: a brighter day
 };
 
 export function build({ THREE, kit, scene, camera, aspect }) {
@@ -166,7 +166,7 @@ export function build({ THREE, kit, scene, camera, aspect }) {
   const angDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
   return {
-    star: { group: frog, away: [fly], height: 1.35, width: 1.15, follow: 0.42, view: { target: [0, 0.85, 0], dir: [0, 0.34, 1], width: 4.2, height: 3.2, fov: 30 }, others: [[0.74, 0.18, -0.7, 0.8], [-0.8, 0.18, -0.7, 0.8], [-1.6, 0.16, -1.75, 0.85], [1.5, 0.16, -1.75, 0.85]],
+    star: { group: frog, away: [fly], height: 1.35, width: 1.15, follow: 0.42, view: { target: [0, 0.85, 0], dir: [0, 0.34, 1], width: 4.2, height: 3.2, fov: 30 }, others: [[0.74, 0.18, -0.7, 0.8], [-0.8, 0.18, -0.7, 0.8], [-1.6, 0.16, -1.75, 0.85], [1.5, 0.16, -1.75, 0.85], [-1.55, 0.1, 0.75, 0.5], [1.6, 0.1, 0.75, 0.5]], sky: [[-1.35, 1.75, -1.2, 0.75], [1.4, 1.8, -1.2, 0.7], [0.1, 2.05, -1.6, 0.6]],
       dress() { [[4, 0.74, -0.7], [5, -0.8, -0.7], [1, 0, -1.55]].forEach(([i, x, z]) => { const dx = x - pads[i].position.x, dz = z - pads[i].position.z; for (const o of i === 1 ? [pads[1], lotus] : [pads[i]]) { o.position.x += dx; o.position.z += dz; } if (i > 1) pads[i].scale.setScalar(1.15); }); } },     // the friends' pads lie in the gaps between the lead's three
         // who can be recast: see starring() in doodle.js
     resize: fit,

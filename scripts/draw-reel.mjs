@@ -58,7 +58,7 @@ try {
   await js(`0`); await open(W, H); const floor = H * 0.824; await put(...at);
   await js(`{ let n = 5; Math.random = () => ((n = (n * 48271) % 2147483647) / 2147483647); document.querySelector('[data-color=tomato]').click(); }`);
   const on = async (who, points) => js(`${JSON.stringify(points)}.map((p) => draw.where(draw.beings[${who}], p))`), act = (who, name) => js(`draw.beings[${who}].life.play('${name}')`);
-  await stroke(box(CAT, W * 0.67, floor, H * 0.52), 17, 22); await act(0, 'hop'); await pose(8); shots = 0;     // the clip opens with the cat already standing there
+  await stroke(box(CAT, W * 0.67, floor, H * 0.52), 17, 22); if (await js(`draw.beings[0].d.pieces.length !== 1 || draw.beings[0].d.height < 1`)) throw new Error('the cat came out wrong: run it again on a quieter machine'); await act(0, 'hop'); await pose(8); shots = 0;     // the clip opens with the cat already standing there
   await act(0, 'wave'); await pose(7);
   await lump('sky'); await stroke(box(BLOB, W * 0.32, floor, H * 0.42), 11, 31);
   // two legs. It stands up on the first, so the second starts from where its body is by then

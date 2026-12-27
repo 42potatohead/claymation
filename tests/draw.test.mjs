@@ -202,7 +202,7 @@ test('a circle that stops short is a circle, and a U is a line', () => {
 
 test('everybody drawn is in the film, and waving an arm along the body tears nothing', async () => {
   const { starring } = await import('../skills/claymation/assets/scenes/doodle.js');
-  for (const name of ['lily-pond', 'balloon-hill', 'clay-letters']) assert.equal((fs.readFileSync(new URL(`../skills/claymation/assets/scenes/${name}.js`, import.meta.url), 'utf8').match(/others: (\[\[.*?\]\])/)[1].match(/\[-?\d/g) ?? []).length, 4, `${name} has room for five`);
+  for (const name of ['lily-pond', 'balloon-hill', 'clay-letters']) assert.equal((fs.readFileSync(new URL(`../skills/claymation/assets/scenes/${name}.js`, import.meta.url), 'utf8').match(/others: (\[\[.*?\]\])/)[1].match(/\[-?\d/g) ?? []).length, 6, `${name} has room for seven`);
   assert.equal(typeof starring, 'function');
   const d = kit.doodle([{ points: ring(0.5) }], { seed: 5 }); d.pull([[0.4, 0], [0.56, -0.05], [0.58, -0.3], [0.56, -0.5]], true);
   assert.ok(!d.body.swing || d.body.swing.every((v) => v === 0), 'an arm lying along the body stays put');
@@ -212,7 +212,7 @@ test('the face that was drawn is the face it gets', () => {
   const at = (x, y, r, color) => ({ points: ring(r, 20, 1, 0).map(([a, b]) => [a + x, b + y]), color, local: true }), arch = Array.from({ length: 9 }, (_, i) => [-0.2 + i * 0.05, -0.3 + 0.12 * Math.sin(i / 8 * Math.PI)]);
   const sad = kit.doodle([{ points: ring(0.5, 40, 1, 0) }], { seed: 5 }), c = [0, 0.5]; for (const x of [-0.17, 0.17]) sad.add(at(x + c[0], 0.12 + c[1], 0.05, 0x2e2b30));
   const mouth = sad.add({ points: arch.map(([x, y]) => [x, y + 0.5]), color: 0xdb3f28, local: true }); sad.pose({ mouth: 'smile' });
-  assert.ok(mouth.mesh.visible && !sad.mouths.smile, 'the line itself is the mouth'); sad.pose({ mouth: 'oh' }); assert.ok(!mouth.mesh.visible && sad.mouths.oh, 'and it can still gasp');
+  assert.ok(mouth.mesh.visible && !sad.mouths.smile, 'the line itself is the mouth'); sad.pose({ mouth: 'oh' }); assert.ok(mouth.mesh.visible && !sad.mouths.oh, 'and it is never swapped for one of ours');
   const one = kit.doodle([{ points: ring(0.5, 40, 1, 0) }], { seed: 5 }); one.add(at(0, 0.6, 0.14, 0xe2cda4)); one.add(at(0, 0.6, 0.05, 0x2e2b30)); assert.equal(one.eyes.length, 1);
 });
 
@@ -234,4 +234,15 @@ test('legs walk, something long creeps, a ball waddles, and a wave needs arms', 
   legs.pose({ step: 1 }); const apart = feet(); legs.pose({ step: -1 }); assert.ok(apart > feet() + 0.1, 'and the feet do move');
   assert.ok(does(kit.doodle([{ points: [[-0.9, 0.1], [-0.3, 0.15], [0.3, 0.1], [0.9, 0.15]] }]), 'go').some((p) => p.ripple > 0.1), 'creeps');
   assert.ok(does(kit.doodle([{ points: ring(0.5) }]), 'go').every((p) => !p.step && !p.ripple), 'waddles');
+});
+
+test('a face sits in the middle of a heart and of a flower, and a sun stays in the sky', async () => {
+  const { aloft } = await import('../skills/claymation/assets/scenes/doodle.js');
+  const heart = Array.from({ length: 40 }, (_, i) => { const t = i / 39 * 6.283; return [0.04 * 16 * Math.sin(t) ** 3, 0.7 + 0.04 * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))]; });
+  const mid = (d) => d.eyes.reduce((s, e) => s + e.p[0], 0) / d.eyes.length;
+  assert.ok(Math.abs(mid(kit.doodle([{ points: heart }], { seed: 3 }))) < 0.08);
+  const flower = kit.doodle([{ points: ring(0.2) }], { seed: 5 }); for (let i = 0; i < 6; i++) flower.add({ points: ring(0.15).map(([x, y]) => [x + 0.34 * Math.cos(i * 1.047), y + 0.34 * Math.sin(i * 1.047)]) });
+  assert.ok(Math.abs(mid(flower)) < 0.08, 'not on a petal');
+  const at = (y) => { const p = ring(0.2).map(([a, b]) => [a, b + y]); return aloft([{ stroke: p }], kit.doodle([{ points: p }])); };
+  assert.ok(at(1.6) > 1 && at(0.1) === 0);
 });

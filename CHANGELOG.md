@@ -9,13 +9,13 @@
 - `kit.doodle()` turns drawn lines into a clay creature, and `kit.alive()` gives it things to do. `assets/scenes/doodle.js`, also `claymation/doodle` in the npm package, is a whole scene from a drawing, and its `starring()` puts a drawing in the star's place in another scene. `say` sets the words of `clay-letters.js`, in up to three rows, on steps of clay.
 - A face you draw is the face it gets: the line of its mouth, its eyes where you put them, in their colours, one eye or three. Without one the face goes where there is room for it, clear of any door or window.
 - A creature hangs where it was drawn until your hand has rested, and nothing else on the table moves meanwhile, so a slow drawer can go on with it.
-- **A link to the film.** Copy the link and whoever opens it sees the film you made, in the place you chose and with your words.
-- Clay letters have a heart, `♥`, and in a browser every alphabet: Thai, Japanese, Cyrillic or an accented É is traced from the machine's own font and rolled from the same coils. `kit.canSpell()` says whether a text can be made.
+- **A link to the film.** Copy the link and whoever opens it sees the film you made, in the place you chose and with your words. It greets them in their own language, in eight of them.
+- Clay letters have a heart, `♥`, and in a browser every alphabet: Thai, Japanese, Cyrillic or an accented É is traced from the machine's own font and rolled from the same coils. The small marks over Thai letters are drawn larger than a font has them, so that two vowels cannot be taken for each other. `kit.canSpell()` says whether a text can be made.
 - **Copy for a web page.** The playground and the panel under a drawing give you a whole page that plays what you just made.
-- All five creatures on the table are in the film, at the sizes they were drawn, and none has to leave for a sixth.
+- Seven creatures fit on the table and all of them are in the film, at the sizes they were drawn. What was drawn high up, like a sun, stays in the sky.
 - `mountStage({ clear: true })` leaves out the paper behind a scene, so it floats on the page's own colour. The example landing page uses it.
 - The playground stops a loop that never ends and names the line.
-- The README has a whole page with a clay hero to copy, and the example page has a button for it. The scenes are in the npm package, as `claymation/scenes/lily-pond.js` and so on.
+- The README has a whole page with a clay hero to copy, a React component beside it, and the example page has a button for the first. The scenes are in the npm package, as `claymation/scenes/lily-pond.js` and so on.
 - The playground says so when a piece is cut flat because it outgrew its box, and names the line.
 - Creatures move the way they are built: on legs they walk, something long creeps like a caterpillar, a ball waddles, and whoever has no arms bows instead of waving. `life.play('go')` picks the one that fits.
 - `clay({ hand: 1 })`: a surface for close-ups, with thumbed cups that meet in soft ridges, drag lines, and light that soaks through the edges. `clay({ rest: true })` keeps the marks on clay that is bent.

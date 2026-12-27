@@ -247,15 +247,22 @@ function noseOf(s) {
   return s.x0 + i * s.cell;
 }
 
+// A heart, a star, a house: the same on both sides, near enough. Its face belongs in the middle, not on the thicker lobe.
+function isEven(s) {
+  const mid = (s.bounds[0] + s.bounds[2]) / 2; let same = 0, all = 0;
+  for (let j = 1; j < s.ny; j += 2) for (let i = 0; i < s.nx; i += 2) { if (s.u[i + s.nx * j] <= 0) continue; const k = Math.round(2 * (mid - s.x0) / s.cell - i); all++; if (k >= 0 && k < s.nx && s.u[k + s.nx * j] > 0) same++; }
+  return same > all * 0.9;
+}
+
 // Where a face goes: on the head if there is one, else high up where the clay is thick enough to hold two eyes.
 function facePlace(s, taken = () => false) {
-  const head = headOf(s); if (head && !taken(head)) return head;
-  let best = null; const [x0, y0, x1, y1] = s.bounds, rBody = sqrt(s.peak), nose = noseOf(s);
+  let best = null; const [x0, y0, x1, y1] = s.bounds, rBody = sqrt(s.peak), nose = noseOf(s), even = isEven(s), centre = even ? 4 : 0.22;
+  const head = headOf(s); if (head && !taken(head) && !(even && abs(head.x - (x0 + x1) / 2) > (x1 - x0) * 0.12)) return head;
   for (let j = 2; j < s.ny - 2; j += 2) for (let i = 2; i < s.nx - 2; i += 2) {
     const u = s.u[i + s.nx * j]; if (u <= 0) continue;
     const x = s.x0 + i * s.cell, y = s.y0 + j * s.cell, reach = Math.round(sqrt(u) * 0.5 / s.cell);
     const r = sqrt(max(0, min(u, 1.6 * s.u[clamp(i - reach, 0, s.nx - 1) + s.nx * j], 1.6 * s.u[clamp(i + reach, 0, s.nx - 1) + s.nx * j])));   // room for an eye on each side
-    const score = min(r, rBody * 0.8) / rBody + 1.35 * (y - y0) / (y1 - y0) - 0.22 * abs(x - (x0 + x1) / 2) / (x1 - x0) - (nose === null ? 0 : 1.6 * abs(x - nose) / (x1 - x0));
+    const score = min(r, rBody * 0.8) / rBody + 1.35 * (y - y0) / (y1 - y0) - centre * abs(x - (x0 + x1) / 2) / (x1 - x0) - (nose === null ? 0 : 1.6 * abs(x - nose) / (x1 - x0));
     if ((!best || score > best.score) && !taken({ x, y, r })) best = { x, y, r, score };
   }
   return best;
@@ -391,10 +398,10 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
   // What has been drawn on the clay decides about the face. Dots become its eyes, as many as were drawn, where they
   // were drawn, as big and in the same colours; the line under them stays its mouth. Anything else, a door or a button, is left in view.
   // Somebody who drew the body first has the face move to the head when that is drawn: a round thing of its own, up at one end.
-  const headPiece = () => d.pieces.find((p) => {
+  const headPiece = () => { const all = d.pieces.filter((p) => {
     if (p === body || !p.swell || p.on) return false; const [x0, y0, x1, y1] = p.swell.bounds, [a, b, c, e] = body.swell.bounds, w = x1 - x0, h = y1 - y0;
-    return (y0 + y1) / 2 > b + (e - b) * 0.62 && w < h * 1.8 && h < w * 1.8 && w * h > (c - a) * (e - b) * 0.08 && w * h < (c - a) * (e - b) * 1.2;
-  });
+    return (y0 + y1) / 2 > b + (e - b) * 0.62 && w < h * 1.8 && h < w * 1.8 && w * h > (c - a) * (e - b) * 0.12 && w * h < (c - a) * (e - b) * 1.2;
+  }); return all.length === 1 ? all[0] : undefined; };                                     // two or three alike are ears or petals
   const drawnFace = () => {
     const other = headPiece();
     for (const host of [other, body, ...d.pieces.filter((p) => p !== body && p !== other && p.swell && !p.on)]) { const f = host && faceOn(host); if (f) return f; }
@@ -462,7 +469,7 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
     if (w < r * 0.4) return;
     mouthAt = [x, my, mouth ? mouth.w * 1.1 : w * 1.25, mouth ? max(mouth.h, r * 0.85) : r * 0.85]; own = mouth?.piece;
     d.say = (name) => {                                    // a mouth is made the first time it is needed, then kept
-      if (d.mouths[name] || (own && name !== 'oh')) return;                               // the mouth that was drawn is the one it wears, except to gasp
+      if (d.mouths[name] || own) return;                                                  // the mouth that was drawn is the one it wears
       const at = MOUTHS[name === 'smile' ? look.rest : name], path = Array.from({ length: 25 }, (_, i) => { const [u, v] = at(i / 12 - 1), px = x + u * w, py = my + v * w; return [px, py, on.surface(px, py) + r * 0.02]; });
       const b = box(path), k = r * 0.17, zs = path.map((p) => p[2]);
       const mesh = makePiece(sd.coil(path, k), [b[0] - k * 1.5, b[1] - k * 1.5, min(...zs) - k * 1.5, b[2] + k * 1.5, b[3] + k * 1.5, max(...zs) + k * 1.5], dark, { seed, scale: 1 / r, detail: 3 / k });
@@ -519,7 +526,7 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
       if (go && i >= 0 && piece.stride?.[i]) [x, y] = tread(x, y, d.pulls[piece.from[i]], piece.stride[i]);
       if (walk) [x, y] = tread(x, y, piece, min(1, 1.6 * hypot(x - piece.attach[0], y - piece.attach[1]) / piece.reach));
       if (i >= 0 && piece.swing?.[i] && P.sway) { const { attach: [ax, ay] } = d.pulls[piece.from[i]], a = P.sway * piece.swing[i] * (ax < 0 ? -1 : 1), dx = x - ax, dy = y - ay, c = cos(a), q = sin(a); x = ax + dx * c - dy * q; y = ay + dx * q + dy * c; [nx, ny] = [nx * c - ny * q, nx * q + ny * c]; }
-      if (sw) { const [ax, ay] = piece.attach, dx = x - ax, dy = y - ay, a = sw * ((piece.both ? dx : ax) < 0 ? -1 : 1) * min(1, hypot(dx, dy) / piece.reach), c = cos(a), q = sin(a); x = ax + dx * c - dy * q; y = ay + dx * q + dy * c; [nx, ny] = [nx * c - ny * q, nx * q + ny * c]; }
+      if (sw) { const [ax, ay] = piece.attach, dx = x - ax, dy = y - ay, a = sw * (piece.both ? 0.6 : 1) * ((piece.both ? dx : ax) < 0 ? -1 : 1) * min(1, hypot(dx, dy) / piece.reach), c = cos(a), q = sin(a); x = ax + dx * c - dy * q; y = ay + dx * q + dy * c; [nx, ny] = [nx * c - ny * q, nx * q + ny * c]; }
       const thick = P.swell * (piece?.pop ?? 1); z *= thick; nz /= max(thick, 0.05);
       x *= w; z *= w; y = (y - d.foot) * s; nx /= w; nz /= w; ny /= s;
       if (P.ripple) y += P.ripple * (1 + sin((x / (d.width || 1)) * 9 + P.phase)) / 2;             // a hump that travels along something long
@@ -541,7 +548,6 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
     const face = bend(null), o = [0, 0, 0, 0, 0, 0];
     for (const e of d.eyes) { const q = [...e.p]; const m = [0, 0, 0]; for (const k of d.marks) markShift(k, ...e.p, m); face(q[0] + m[0], q[1] + m[1], q[2] + m[2], e.n.x, e.n.y, e.n.z, o); e.group.position.set(o[0], o[1], o[2]); e.group.quaternion.setFromUnitVectors(FRONT, new THREE.Vector3(o[3], o[4], o[5])); e.group.scale.setScalar(max(0.01, P.eyes)); poseEye(e, P.look, P.shut, P.mouth); }
     if (P.eyes > 0.6) d.say?.(P.mouth);
-    if (own) own.mesh.visible = !(P.mouth === 'oh' && P.eyes > 0.6 && d.mouths.oh);
     for (const [name, m] of Object.entries(d.mouths)) { m.mesh.visible = name === P.mouth && P.eyes > 0.6; if (m.mesh.visible) bendMesh(m); }
     group.position.set((d.origin?.[0] ?? 0) + P.x, P.y, 0); hull.rotation.set(0, P.turn, P.lean);
   };

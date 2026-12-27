@@ -49,7 +49,14 @@
     </div>
     <script>
       // A link to a film: say so from the first moment, and leave our cat out of it.
-      if (location.hash.split('.')[1]) { document.documentElement.classList.add('gift'); document.querySelector('.say h1').textContent = 'Somebody made this for you.'; document.querySelector('#what').textContent = 'One moment. It is being set up in clay.'; }
+      if (location.hash.split('.')[1]) {
+        const SAY = {
+          th: ['มีคนปั้นสิ่งนี้ให้คุณ', 'รอสักครู่ กำลังจัดฉากดินปั้น'], es: ['Alguien hizo esto para ti.', 'Un momento, lo estamos montando en plastilina.'], fr: ['Quelqu’un a fait ceci pour vous.', 'Un instant, la pâte à modeler se met en place.'],
+          de: ['Das hat jemand für dich gemacht.', 'Einen Moment, die Knete wird aufgebaut.'], pt: ['Alguém fez isto para você.', 'Um momento, a massinha está sendo montada.'], ja: ['あなたへの贈りものです。', '少しお待ちください。粘土で準備しています。'], zh: ['有人为你做了这个。', '请稍等，黏土正在布置中。'],
+        };
+        const lang = navigator.language.slice(0, 2); window.gift = SAY[lang] ?? ['Somebody made this for you.', 'One moment. It is being set up in clay.'];
+        document.documentElement.classList.add('gift'); const [h, p] = [document.querySelector('.say h1'), document.querySelector('#what')]; [h.textContent, p.textContent] = window.gift; if (SAY[lang]) h.lang = p.lang = lang;
+      }
     </script>
     <p class="hint" id="hint"></p>
     <div class="bench">
@@ -103,7 +110,7 @@
       <fieldset class="places"><legend class="sr">Where they perform</legend>
         <label><input type="radio" name="place" value="pond" checked><span>In a pond</span></label><label><input type="radio" name="place" value="hill"><span>On a hill</span></label><label><input type="radio" name="place" value="hello"><span>With words</span></label><label><input type="radio" name="place" value="paper"><span>On paper</span></label>
       </fieldset>
-      <label id="spell" hidden><span>Your words</span><input id="word" value="HELLO" maxlength="24" autocomplete="off" spellcheck="false" enterkeyhint="done"></label><p id="lost" role="status"></p>
+      <label id="spell" hidden><span>Your words</span><input id="word" value="HELLO" maxlength="40" autocomplete="off" spellcheck="false" enterkeyhint="done"></label><p id="lost" role="status"></p>
       <button type="button" id="recast" hidden>Give somebody else the lead</button>
     </div>
     <div class="take">
@@ -112,7 +119,7 @@
       <button type="button" id="savePicture">Save a picture</button>
       <button type="button" id="copyLink">Copy the link</button>
       <p class="note" id="note" role="status"></p>
-      <details class="more"><summary>For developers</summary><p>Put it on a page of yours, or have your coding agent film it in any scene you describe.</p><button type="button" id="copyPage">Copy it for a web page</button> <button type="button" id="copyCode">Copy it for my agent</button></details>
+      <details class="more"><summary>For developers</summary><p>Put it on a page of yours, or have your coding agent film it in any scene you describe.</p><button type="button" id="copyPage">Copy it for a web page</button><br><button type="button" id="copyCode">Copy it for my agent</button></details>
       <p class="star">claymation is free and open source. <a href="https://github.com/fournarin/claymation">Star it on GitHub</a><br>Nothing you draw is uploaded.</p>
       <button type="button" class="close" id="close">Back to the paper</button>
     </div>

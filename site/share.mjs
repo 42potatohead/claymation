@@ -38,13 +38,11 @@ const BADGE = `
   </style>
 `;
 
-// Over the hero example: what it is, and the code for that very hero, as a page of its own that runs from anywhere.
-const landing = fs.readFileSync(path.join(dir, 'pages/landing/index.html'), 'utf8'), version = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
-const hero = landing.replace(/\n  <header>[\s\S]*?<\/header>/, '').replace(/\n\s*<section class="features"[\s\S]*?<\/section>/, '').replace(/\n  <footer>.*<\/footer>/, '').replace(/\n  <!--[\s\S]*?-->/, '')
-  .replace(/\n    (header|\.logo|nav|\.features|\.card|\.blob|footer)[^\n]*/g, '').replace(/, nav a:focus-visible/, '')
-  .replaceAll('../../', `https://cdn.jsdelivr.net/npm/claymation@${version}/skills/claymation/assets/`).replace('url(hero.webp)', `url(${site}pages/landing/hero.webp)`);
+// Over the hero example: what it is, and the few lines that put the same island into a page of yours.
+// The README's own snippet, so that there is one of it.
+const hero = fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8').match(/```html\n([\s\S]*?)```/)[1];
 const BAR = `
-  <div class="cm-bar"><span>An example page made with <a href="${site}">claymation</a>.</span> <button type="button">Copy this hero</button> <a href="${repo}/blob/main/skills/claymation/assets/pages/landing/index.html">See the whole page's code</a></div>
+  <div class="cm-bar"><span>An example page made with <a href="${site}">claymation</a>.</span> <button type="button">Copy the island</button> <a href="${repo}/blob/main/skills/claymation/assets/pages/landing/index.html">See the whole page's code</a></div>
   <template id="cm-hero">${hero.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</template>
   <style>
     .cm-bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 22px; padding: 8px 16px; background: #2b2422; color: #fbf5ea; font: 600 15px/1.4 system-ui, sans-serif; }
@@ -54,7 +52,7 @@ const BAR = `
     document.querySelector('.cm-bar button').onclick = async (e) => {
       const b = e.target, code = document.getElementById('cm-hero').content.textContent;
       try { await navigator.clipboard.writeText(code); b.textContent = 'Copied. Paste it into a page'; } catch { prompt('The code', code); }
-      setTimeout(() => { b.textContent = 'Copy this hero'; }, 2600);
+      setTimeout(() => { b.textContent = 'Copy the island'; }, 2600);
     };
   </script>
 `;

@@ -132,6 +132,22 @@ function follow({ on, w }) {
   for (const i of all) for (const k of links.get(i)) if (!used.has(key(i, k))) out.push(walk(i, k));
   return out.filter((r) => r.length < 2 || r.length > PX * 0.12 || !(knot(r[0]) && knot(r.at(-1)) && (links.get(r[0]).length === 1) !== (links.get(r.at(-1)).length === 1)));
 }
+// The marks over a Thai letter are too small to trace: one short stroke is all that tells two vowels apart, and a fat
+// coil drowns it. So they are drawn here by hand, larger than a font has them, from their right-hand foot.
+const roof = cat([-0.5, 0], arc(-0.27, 0.02, 0.23, 0.19, 180, 20), [0, 0], [-0.5, 0]), ring = (x, y, r = 0.075) => arc(x, y, r, r, -90, 270);
+const THAI = {
+  'ิ': [roof], 'ี': [roof, [[0, 0], [0.02, 0.4]]], 'ึ': [roof, ring(0.03, 0.2)], 'ื': [roof, [[-0.16, 0.16], [-0.15, 0.42]], [[0, 0], [0.04, 0.42]]],
+  'ั': [ring(-0.38, 0.16, 0.085), cat([-0.38, 0.07], [-0.26, 0.02], [-0.08, 0.05], [0.04, 0.17], [0.08, 0.32])], '็': [ring(-0.2, 0.1), cat([-0.28, 0], [-0.4, 0.12], [-0.34, 0.28], [-0.14, 0.27], [0.04, 0.36])],
+  '่': [[[0, 0], [0, 0.26]]], '้': [ring(-0.3, 0.24, 0.07), cat([-0.23, 0.24], [-0.2, 0.12], [-0.26, 0.01], [-0.06, 0.03], [0.08, 0.28])],
+  '๊': [ring(-0.46, 0.14, 0.065), cat([-0.4, 0.16], [-0.36, 0.28], [-0.27, 0.26], [-0.24, 0.03], [-0.06, 0.05], [0.06, 0.3])], '๋': [[[-0.28, 0.14], [0.04, 0.14]], [[-0.12, 0], [-0.12, 0.28]]], '์': [ring(-0.12, 0.1), cat([-0.08, 0.17], [-0.02, 0.24], [0.08, 0.36])],
+};
+const VOWEL = /[ัิีึื็]/;
+function thai(ch) {
+  const marks = [...ch].filter((c) => THAI[c]), base = trace([...ch].filter((c) => !THAI[c]).join('')), plain = trace('บ'); if (!marks.length || !base || !plain) return base;
+  const top = Math.max(...plain[1].flat().map((q) => q[1])), right = base[0] - (/[ปฝฟฬ]/.test(ch) ? 0.2 : 0), lines = [...base[1]]; let y = top + 0.2;
+  for (const c of marks.sort((a, b) => VOWEL.test(b) - VOWEL.test(a))) { lines.push(...THAI[c].map((l) => l.map(([u, v]) => [right + u, y + v]))); y += /[ิึ]/.test(c) ? 0.4 : 0.58; }
+  const x0 = Math.min(0, ...lines.flat().map((q) => q[0])); return [Math.max(...lines.flat().map((q) => q[0])) - x0, lines.map((l) => l.map(([x, v]) => [x - x0, v])), base[2]];
+}
 function trace(ch) {
   if (traced.has(ch)) return traced.get(ch);
   const pic = /\p{Extended_Pictographic}|\p{Cc}/u.test(ch) || !canvasOf() ? null : picture(ch); let glyph = null;
@@ -142,7 +158,7 @@ function trace(ch) {
   }
   traced.set(ch, glyph); return glyph;
 }
-const glyphOf = (ch) => GLYPHS[ch] || GLYPHS[ch.toUpperCase()] || trace(ch.toUpperCase());
+const glyphOf = (ch) => GLYPHS[ch] || GLYPHS[ch.toUpperCase()] || (/[\u0E00-\u0E7F]/.test(ch) && !/ำ/.test(ch) ? thai(ch) : trace(ch.toUpperCase()));
 // What one person would call a letter, with the marks above and below it. Scripts that are written joined up keep their words whole.
 const lettersOf = (line) => line.split(/( +)/).flatMap((word) => (JOINED.test(word) ? [word] : typeof Intl !== 'undefined' && Intl.Segmenter ? [...new Intl.Segmenter().segment(word.normalize('NFC'))].map((s) => s.segment) : [...word]));
 // Whether there is a clay letter for this, here: true for anything a browser can write, except emoji.

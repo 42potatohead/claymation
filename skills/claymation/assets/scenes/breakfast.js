@@ -9,7 +9,7 @@ export const meta = {
   lens: { focus: 0.5, band: 0.2, blur: 3 },
 };
 
-export function build({ THREE, kit, scene, camera, aspect }) {
+export function build({ THREE, kit, scene, camera, aspect, set }) {
   const { sd, op, piece, clay, bead } = kit;
   const fit = (a) => kit.frame(camera, a, { target: [0.1, 0.1, -0.12], dir: [0.1, 4.3, 4.5], tallDir: [0.1, 7, 3], width: a >= 1 ? 5.9 : 4.3, height: 3.3, fov: 30, tallFov: 40 });
   fit(aspect);
@@ -29,6 +29,7 @@ export function build({ THREE, kit, scene, camera, aspect }) {
   }
   tableGeo.setAttribute('color', new THREE.BufferAttribute(tc, 3));
   const table = new THREE.Mesh(tableGeo, clay(0x9c6a44, { scale: 2.2, detail: 1.1, prints: 0.4, shine: 0.25, vertexColors: true }));
+  if (set) set.backdrop.position.y -= 0.04;       // the paper trembles a little under the table, and must not come through it
   table.position.y = 0.003; table.receiveShadow = true; scene.add(table);
 
   // Coiled placemat: one long flat snake wound in a spiral.
