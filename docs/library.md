@@ -138,7 +138,7 @@ types/                     TypeScript declarations for the npm package
 ## Good to know
 
 - **The renderer uses headless-gl 10** (a release candidate), which ships ready-made builds for Node 22, 24 and 26 on Linux, macOS and Windows. The older 8.x has none for Node 24 or newer. If it still will not load, the agent says so and gives you the browser viewer to look at instead. Everything still works in the browser.
-- **three.js is pinned to 0.162.0**, the last release that runs on headless-gl's WebGL1. The pages load the same version.
+- **Rendering from the command line needs three.js 0.162.0**, the last release that runs on headless-gl's WebGL1. In a page, newer releases work too: 0.162, 0.170, 0.181 and 0.188 were tried.
 - **Sculpting runs on the CPU**, so a detailed scene takes a few seconds to build before the first frame.
 
 ## Tests

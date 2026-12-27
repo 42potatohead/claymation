@@ -52,8 +52,8 @@ test('each entry point loads by its package name, and its types declare exactly 
   }
 });
 
-test('three is a peer pinned to the release the kit is written for', () => {
+test('three is a peer, from the release the command line renders with onwards', () => {
   const skillPkg = JSON.parse(fs.readFileSync(path.join(root, 'skills/claymation/package.json'), 'utf8'));
-  assert.equal(pkg.peerDependencies.three, `~${skillPkg.dependencies.three}`);
+  assert.equal(pkg.peerDependencies.three, `>=${skillPkg.dependencies.three}`);
   assert.equal(pkg.optionalDependencies.gl, skillPkg.dependencies.gl);
 });

@@ -396,7 +396,7 @@ float clayDabs(vec3 p, float pixel, out vec3 slope, out float fine){
     sum += w * k; slope -= d * k;
     if (l < best) { next = best; best = l; id = g; q = d; } else next = min(next, l);
   }
-  slope *= -1.5 * 6.0 / 0.49 / 8.0 / (sum + 0.06);
+  slope *= -1.5 * 6.0 / 0.49 / 8.0 / (sum + 0.2);
   if (pixel * 17.0 < 0.4) {
     float a = clayHash(id + 5.1) * 6.2831, b = clayHash(id + 9.7) * 2.0 - 1.0; vec3 along = normalize(vec3(cos(a), b * 0.7, sin(a))), over = normalize(cross(along, vec3(0.31, 0.9, 0.17)));
     float mid = smoothstep(0.0, 0.25, next - best);
@@ -405,7 +405,7 @@ float clayDabs(vec3 p, float pixel, out vec3 slope, out float fine){
     float print = sin(whorl * 95.0) * (1.0 - smoothstep(0.12, 0.42, pixel * 95.0 / 6.2831)) * step(0.86, clayHash(id + 11.3)) * smoothstep(-0.1, 0.5, clayNoise(p * 2.3 + 8.0)) * (1.0 - smoothstep(0.08, 0.2, best)) * mid;
     fine = mid * smoothstep(0.35, 0.8, clayHash(id + 17.9)) * drag * 0.03 + print * 0.045;
   }
-  return -log(sum + 0.06) / 8.0 * 1.5;
+  return -log(sum + 0.2) / 8.0 * 1.5;
 }
 float clayHandHeight(vec3 p, float pixel, out vec3 slope, out float fine){
   const mat3 turn = mat3(0.73, 0.42, -0.54, -0.61, 0.75, -0.24, 0.31, 0.51, 0.8);   // off the axes, or a flat side shows the rows the dabs come in
@@ -483,11 +483,13 @@ const WRAP = [`float dotNL = saturate( dot( geometryNormal, directLight.directio
 
 // Shadows from a lamp with a size: crisp where a foot meets the table, softer the further they fall.
 const lamp = { value: new THREE.Vector2(0, 0) };        // spread per unit of depth, and the widest blur, in shadow map widths
-const GLSL_SHADOW = /* glsl */`
+// three.js has changed its shadows twice since 0.162: a strength was added in 0.166, and since 0.182 the map is of
+// another kind. That one keeps three's own softness.
+const glslShadow = (chunk) => (/sampler2DShadow/.test(chunk) ? '' : /* glsl */`
 #ifdef USE_SHADOWMAP
 uniform vec2 uClayLamp;
-float clayShadow(sampler2D map, vec2 size, float bias, float radius, vec4 coord) {
-  if (uClayLamp.x <= 0.0) return getShadow(map, size, bias, radius, coord);
+float clayShadow(sampler2D map, vec2 size, ${/shadowIntensity/.test(chunk) ? 'float strength, ' : ''}float bias, float radius, vec4 coord) {
+  if (uClayLamp.x <= 0.0) return getShadow(map, size, ${/shadowIntensity/.test(chunk) ? 'strength, ' : ''}bias, radius, coord);
   vec3 c = coord.xyz / coord.w; c.z += bias;
   if (c.x < 0.0 || c.x > 1.0 || c.y < 0.0 || c.y > 1.0 || c.z > 1.0) return 1.0;
   float turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831, depth = 0.0, n = 0.0;
@@ -509,7 +511,7 @@ float clayShadow(sampler2D map, vec2 size, float bias, float radius, vec4 coord)
   return lit / 20.0;
 }
 #endif
-`;
+`);
 
 const allClay = new Set();
 
@@ -546,6 +548,7 @@ export function clay(color, { detail = 1, prints = 0.6, scale = 4, boil = 0.004,
   m.onBeforeCompile = (s) => {
     allClay.add(m);
     Object.assign(s.uniforms, u);
+    const soft = glslShadow(THREE.ShaderChunk.shadowmap_pars_fragment);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
 uniform float uClayBoil; uniform float uClaySeed; varying vec3 vClayPos;
@@ -586,8 +589,8 @@ roughnessFactor = clamp(roughnessFactor + 0.14 * clayFbm(vClayPos * uClayScale *
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 normal = clayBump(-vViewPosition, normal, clayH);`)
       .replace('#include <lights_physical_pars_fragment>', hand ? THREE.ShaderChunk.lights_physical_pars_fragment.replace(WRAP[0], WRAP[1]) : '#include <lights_physical_pars_fragment>')
-      .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${GLSL_SHADOW}`)
-      .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getShadow( directionalShadowMap[ i ]', 'clayShadow( directionalShadowMap[ i ]'))
+      .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${soft}`)
+      .replace('#include <lights_fragment_begin>', soft ? THREE.ShaderChunk.lights_fragment_begin.replace('getShadow( directionalShadowMap[ i ]', 'clayShadow( directionalShadowMap[ i ]') : '#include <lights_fragment_begin>')
       // At the very edge of a shape the highlight sums run away, and one white pixel becomes a glowing bead in the lens.
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
 float clayRim = smoothstep(0.0, 0.3, dot(normal, normalize(vViewPosition)));

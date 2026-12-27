@@ -37,7 +37,7 @@ Edit a scene in the [playground](https://fournarin.github.io/claymation/playgrou
 npm install claymation three@0.162.0
 ```
 
-<img src="gallery/bunny.webp" align="right" width="300" alt="A pink clay bunny with a brown nose hops on the spot">
+<img src="gallery/bunny.webp" align="right" width="300" alt="A pink clay bunny with a red nose hops on the spot">
 
 ```js
 // bunny.js
@@ -94,7 +94,7 @@ A video model is still the better choice for a crowd, a real face or a camera fl
 
 ## Limits
 
-three.js is pinned to 0.162, the last release that renders without a browser or a screen, which is how your agent makes its films. Detailed scenes take a few seconds to sculpt before the first frame. Hands and human faces are hard to do well.
+Your agent makes its films without a browser or a screen, and three.js 0.162 is the last release that can do that. In a page of your own, newer releases work too, up to 0.188 when we last looked. Detailed scenes take a few seconds to sculpt before the first frame. Hands and human faces are hard to do well.
 
 ## Contributing
 

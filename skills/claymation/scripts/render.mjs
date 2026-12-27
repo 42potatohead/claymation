@@ -39,6 +39,7 @@ const SIZES = { hd: [1280, 720], fullhd: [1920, 1080], '4k': [3840, 2160], squar
 
 globalThis.self = globalThis;
 const THREE = await import('three');
+if (parseInt(THREE.REVISION) > 162) { console.error(`This needs three.js 0.162.0 and found r${THREE.REVISION}: newer releases ask for WebGL2, which headless-gl does not have.\nRun: npm install three@0.162.0   (pages of your own can keep the newer one)`); process.exit(1); }
 const NO_GL = 'Run `npm install` in the skill folder (Node 22 or newer), or, with the npm package, `npm install gl@10.0.0-rc.1 pngjs`\n'
   + 'next to it (they are optional dependencies, so an install that skips those leaves them out). With npm 12, if gl still will not load, run\n'
   + '`npm install-scripts approve gl` and then `npm rebuild gl` there. If it still fails, view the scene in the browser\n'

@@ -44,22 +44,20 @@ async function addSound(muxer, steps, seconds, config) {
   await enc.flush(); enc.close();
 }
 
-// The last second says where it came from.
-export function endCard(pen, width, height) {
-  const k = width / 1080, line = (font, y, t) => { pen.font = font; pen.fillText(t, width / 2, height / 2 + y * k); };
-  pen.fillStyle = '#f3e7d3'; pen.fillRect(0, 0, width, height); pen.fillStyle = '#2b2422'; pen.textAlign = 'center';
-  line(`900 extra-condensed ${190 * k}px Archivo, sans-serif`, 10, 'Draw yours.'); line(`600 ${38 * k}px Archivo, sans-serif`, 90, 'fournarin.github.io/claymation');
+// Where it came from, small in a corner, and only while the loop plays for the last time.
+function credit(pen, width, height) {
+  const k = width / 1080; pen.font = `700 ${26 * k}px Archivo, sans-serif`; pen.textAlign = 'right'; pen.fillStyle = '#2b2422b0'; const t = 'fournarin.github.io/claymation', w = pen.measureText(t).width;
+  pen.beginPath(); pen.roundRect(width - w - 56 * k, height - 70 * k, w + 32 * k, 46 * k, 8 * k); pen.fill(); pen.fillStyle = '#fbf5ea'; pen.fillText(t, width - 40 * k, height - 38 * k);
 }
 
 // Short loops are shot more than once, so that nobody is handed a three second film.
 async function film(shown, stage, onProgress) {
   const canvas = document.createElement('canvas'), pen = canvas.getContext('2d'), { width, height } = shown; canvas.width = width; canvas.height = height;
   const LAPS = Math.max(1, Math.round(8 / stage.meta.seconds));
-  const poses = Math.round(stage.meta.seconds * stage.meta.fps), hold = FPS / stage.meta.fps, card = 14, total = LAPS * poses + card, seconds = total / stage.meta.fps, steps = [], up = [];
+  const poses = Math.round(stage.meta.seconds * stage.meta.fps), hold = FPS / stage.meta.fps, total = LAPS * poses, seconds = total / stage.meta.fps, steps = [], up = [];
   const world = (o) => { let y = 0; for (; o; o = o.parent) y += o.position.y * (o.parent?.scale.y ?? 1); return y; };
   const shootAt = (i) => {
-    if (i >= LAPS * poses) return endCard(pen, width, height);
-    stage.shoot((i % poses) / stage.meta.fps); pen.drawImage(shown, 0, 0);
+    stage.shoot((i % poses) / stage.meta.fps); pen.drawImage(shown, 0, 0); if (i >= total - 24) credit(pen, width, height);
     (stage.live.cast ?? []).forEach((c, k) => { const y = c.d.group.visible ? world(c.d.group) : 0, was = up[k] ?? [y, y]; if (y < was[1] - 0.06 && y <= was[0] + 0.03) { steps.push([i / stage.meta.fps, Math.min(1, 0.45 + (was[1] - y))]); up[k] = [y, y]; } else up[k] = [Math.min(was[0], y), Math.max(was[1], y)]; });
   };
   await document.fonts?.load('900 100px Archivo').catch(() => {});

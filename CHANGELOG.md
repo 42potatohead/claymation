@@ -6,7 +6,8 @@
 
 ### Added
 - **Draw something and it comes alive.** The site's front page is a sheet of paper: draw a line and it swells into clay, opens its eyes and gets up. Pull limbs out of it, press it, draw it friends, then watch it play the lead in a clay pond, on a floating island or beside your own words in clay letters, and save the film.
-- `kit.doodle()` turns drawn lines into a clay creature, and `kit.alive()` gives it things to do. `assets/scenes/doodle.js`, also `claymation/doodle` in the npm package, is a whole scene from a drawing, and its `starring()` puts a drawing in the star's place in another scene. `say` sets the words of `clay-letters.js`, in one row or two.
+- `kit.doodle()` turns drawn lines into a clay creature, and `kit.alive()` gives it things to do. `assets/scenes/doodle.js`, also `claymation/doodle` in the npm package, is a whole scene from a drawing, and its `starring()` puts a drawing in the star's place in another scene. `say` sets the words of `clay-letters.js`, in up to three rows, on steps of clay.
+- Two dots side by side on a drawing are its eyes and a line under them is its mouth. Without them the face goes where there is room for it, clear of any door or window.
 - `clay({ hand: 1 })`: a surface for close-ups, with thumbed cups that meet in soft ridges, drag lines, and light that soaks through the edges. `clay({ rest: true })` keeps the marks on clay that is bent.
 - `claySet({ lampSize })`: a key lamp with a size, so shadows are crisp at the feet and soft further off.
 - `flats` in `piece()` and `handmade()`: broad facets where a thumb flattened the clay. `grip` and `offset` in `clay()`: darker hollows, and marks that differ between pieces of the same shape.
@@ -25,6 +26,7 @@
 - A lens with `blur: 0` skips the blur passes, and the lamp's soft shadows no longer leave a light line under feet.
 - Highlights at the very edge of a clay piece are held back. One white pixel there used to turn into a glowing bead in the lens.
 - The pages load the minified three.js.
+- The kit works in pages with newer three.js, up to 0.188. Clay shadows used to stop compiling after 0.165. The command line still needs 0.162.
 
 ## 1.3.0 (2026-12-23)
 

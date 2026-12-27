@@ -9,8 +9,8 @@ const PLACES = {
 // The film's own framing: everyone centred on the sheet, as large as they fit.
 export function posed(who, kit) {
   const all = who.map(({ seed, ops }) => { const d = kit.doodle([], { seed, eyes: false }); ops.forEach((o) => (o.stroke ? d.add({ points: o.stroke, local: d.pieces.length > 0 }) : o.limb && d.pull(o.limb, true))); const [ox, oy] = d.origin, box = { left: ox + d.left, right: ox + d.right, top: Math.max(0, oy + d.foot) + d.height }; d.dispose(); return box; });
-  const left = Math.min(...all.map((b) => b.left)), right = Math.max(...all.map((b) => b.right)), top = Math.max(...all.map((b) => b.top)), mid = (left + right) / 2;
-  return { who: who.map((w) => ({ ...w, ops: w.ops.map((o, i) => (i ? o : { ...o, stroke: o.stroke.map(([x, y]) => [x - mid, y]) })) })), tall: Math.max(1, top * 1.34, (right - left) * 1.5), middle: top * 0.5 };
+  const left = Math.min(...all.map((b) => b.left)), right = Math.max(...all.map((b) => b.right)), top = Math.max(...all.map((b) => b.top)), mid = (left + right) / 2 + top * 0.1;
+  return { who: who.map((w) => ({ ...w, ops: w.ops.map((o, i) => (i ? o : { ...o, stroke: o.stroke.map(([x, y]) => [x - mid, y]) })) })), tall: Math.max(1, top * 1.4, (right - left + top * 0.3) * 1.35), middle: top * 0.6 };
 }
 
 export function keep({ recipe, encode, sceneCode, drawing, starring, kit, still, setOpen }) {
@@ -43,7 +43,7 @@ export function keep({ recipe, encode, sceneCode, drawing, starring, kit, still,
   const stand = (p) => { place = p; document.querySelector(`[name=place][value=${p}]`).checked = true; };
   $('#recast').onclick = () => { who = [...who.slice(1), who[0]]; for (const k of Object.keys(films)) delete films[k]; $('#code').textContent = sceneCode(who); build(); };
 
-  // Any word they type, in the letters there are, on two rows of nine at most.
+  // Any word they type, in the letters there are, on three rows at most.
   const words = () => ($('#word').value.toUpperCase().replace(/[^A-Z0-9 !?.,'&+-]/g, '').trim() || 'HELLO');
   let typing = 0; $('#word').oninput = () => { clearTimeout(typing); typing = setTimeout(() => { delete films.hello; build(); }, 700); };
   $('#word').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } };
@@ -61,7 +61,7 @@ export function keep({ recipe, encode, sceneCode, drawing, starring, kit, still,
     try {
       set.pause(); say('');
       const f = films[place] ??= await set.film((p) => { if (mine !== turn) throw new Error('stopped'); filmButton.style.setProperty('--done', `${p * 100}%`); filmButton.textContent = `Shooting ${Math.round(p * 100)}%`; });
-      say(!ready && sharable(f.blob, `x.${f.ext}`) ? 'The film is ready.' : await handOver(f.blob, `my-clay-${place}.${f.ext}`), true);   // the share sheet needs a fresh tap
+      say(!ready && sharable(f.blob, `x.${f.ext}`) ? 'The film is ready.' : await handOver(f.blob, `my-clay-${place === 'hello' ? words().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'words' : place}.${f.ext}`), true);   // the share sheet needs a fresh tap
     } catch (e) { if (mine === turn) say(e.message); } finally { filmButton.style.setProperty('--done', '0%'); filmButton.removeAttribute('aria-disabled'); if (mine === turn) { busy = false; word(); if (!calm.matches) set?.play(); } }
   };
   $('#savePicture').onclick = async () => { if (busy || !set) return; set.pause(); try { say(await handOver(await set.picture(), `my-clay-${place}.png`)); } catch (e) { say(e.message); } if (!calm.matches) set?.play(); };

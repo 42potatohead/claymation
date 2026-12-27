@@ -117,7 +117,7 @@ test('a drawing can take the place of the star in each scene the page offers', a
   const who = [{ seed: 3, ops: [{ stroke: ring(0.5), color: 'tomato' }] }, { seed: 9, ops: [{ stroke: ring(0.5), color: 'sky' }] }];
   for (const name of ['lily-pond', 'balloon-hill', 'clay-letters']) {
     const show = await import(`../skills/claymation/assets/scenes/${name}.js`), group = new THREE.Group(), scene = new THREE.Scene(); scene.add(group); group.add(new THREE.Mesh());
-    const src = fs.readFileSync(new URL(`../skills/claymation/assets/scenes/${name}.js`, import.meta.url), 'utf8'); assert.match(src, /star: \{ group: \w+, (away: .*?)?height: .*view: \{ target:/, `${name} says who its star is and where to look from`);
+    const src = fs.readFileSync(new URL(`../skills/claymation/assets/scenes/${name}.js`, import.meta.url), 'utf8'); assert.ok(/star: \{ group: \w+/.test(src) && /view: \{ target:/.test(src), `${name} says who its star is and where to look from`);
     let hosted = 0; const host = { meta: show.meta, build: () => ({ star: { group, height: 1, width: 1, view: { target: [0, 0.5, 0], width: 4, height: 3 }, others: [[1, 0.2, 0, 0.6]] }, update(t) { hosted++; group.position.y = Math.max(0, Math.sin(t * 4)); } }) };
     const film = starring(host, { who }), live = film.build({ THREE, kit, scene, camera: new THREE.PerspectiveCamera(), aspect: 1 });
     assert.equal(live.cast.length, 2); assert.equal(group.children.length, 1, 'the one who played it before has gone');
@@ -160,4 +160,21 @@ test('the letters can say something else, in one row or two', async () => {
     const scene = new THREE.Scene(), live = letters.build({ THREE, kit, scene, camera: new THREE.PerspectiveCamera(), aspect: 1, say }); let found = 0; scene.traverse((o) => { if (o.userData.char) found++; });
     assert.equal(found, n, say); live.update(0.4);
   }
+});
+
+test('two dots are the eyes, and a line under them is the mouth', () => {
+  const at = (x, y, r) => ring(r, 20, 1, y).map(([a, b]) => [a + x, b]), smile = Array.from({ length: 12 }, (_, i) => [-0.25 + i / 22, 0.75 - 0.08 * Math.sin(i / 11 * Math.PI)]);
+  const d = kit.doodle([{ points: ring(0.6) }, { points: at(-0.2, 1.1, 0.05), color: 0 }, { points: at(0.2, 1.1, 0.05), color: 0 }, { points: smile, color: 0 }], { seed: 3 });
+  assert.deepEqual(d.eyes.map((e) => [+e.p[0].toFixed(1), +(e.p[1] + 0.4).toFixed(1)]), [[-0.2, 1.1], [0.2, 1.1]].map(([x, y]) => [x, +(y).toFixed(1)]));
+  assert.ok(d.pieces.slice(1).every((p) => !p.mesh.visible), 'the crayon dots do not sit on top of them');
+  d.undo(); d.undo(); assert.equal(d.eyes.length, 2); assert.ok(d.pieces[1].mesh.visible, 'one dot is only a dot');
+});
+
+test('the kit knows the shadow code of newer three.js', () => {
+  const chunk = THREE.ShaderChunk.shadowmap_pars_fragment, shader = () => { const m = kit.clay(0xff0000), s = { uniforms: {}, vertexShader: '#include <common>', fragmentShader: '#include <shadowmap_pars_fragment>' }; m.onBeforeCompile(s); return s.fragmentShader; };
+  assert.match(shader(), /clayShadow\(sampler2D map, vec2 size, float bias/);
+  try {
+    THREE.ShaderChunk.shadowmap_pars_fragment = 'float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias )'; assert.match(shader(), /vec2 size, float strength, float bias/);
+    THREE.ShaderChunk.shadowmap_pars_fragment = 'float getShadow( sampler2DShadow shadowMap, float shadowIntensity )'; assert.doesNotMatch(shader(), /clayShadow/);
+  } finally { THREE.ShaderChunk.shadowmap_pars_fragment = chunk; }
 });

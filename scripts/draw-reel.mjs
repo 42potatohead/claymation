@@ -71,10 +71,10 @@ try {
   // the same two, in sets from the page's own Keep it dialog
   const hash = await js(`location.hash`);
   for (const [set, from, n, say] of [['lily-pond', 0, 32], ['balloon-hill', 2.2, 24], ['clay-letters', 0.1, 26, 'HAPPY BIRTHDAY']]) {
-    await js(`Promise.all([import('./draw/film.js'), import('./scenes/doodle.js'), import('./scenes/${set}.js')]).then(async ([f, d, show]) => { window.reel?.done(); document.querySelector('#reel')?.remove(); window.reel = await f.studio(d.starring(show, { who: draw.recipe().reverse(), say: ${JSON.stringify(say)}, size: [${W}, ${H}] }), { width: ${W}, height: ${H}, label: '' }); window.reelFilm = f; const c = reel.canvas; c.id = 'reel'; c.style = 'position:fixed;inset:0;z-index:20'; document.body.append(c); })`);
+    await js(`Promise.all([import('./draw/film.js'), import('./scenes/doodle.js'), import('./scenes/${set}.js')]).then(async ([f, d, show]) => { window.reel?.done(); document.querySelector('#reel')?.remove(); window.reel = await f.studio(d.starring(show, { who: draw.recipe().reverse(), say: ${JSON.stringify(say)}, size: [${W}, ${H}] }), { width: ${W}, height: ${H}, label: '' }); const c = reel.canvas; c.id = 'reel'; c.style = 'position:fixed;inset:0;z-index:20'; document.body.append(c); })`);
     for (let i = 0; i < n; i++) { await js(`reel.stage.shoot(${from} + ${i} / ${FPS})`); await picture(path.join(tmp, `f${String(shots++).padStart(4, '0')}.png`)); }
   }
-  await js(`{ const c = document.createElement('canvas'); c.width = ${W}; c.height = ${H}; c.style = 'position:fixed;inset:0;z-index:21'; reelFilm.endCard(c.getContext('2d'), ${W}, ${H}); document.body.append(c); }`);
+  await js(`{ const c = document.createElement('canvas'); c.width = ${W}; c.height = ${H}; c.style = 'position:fixed;inset:0;z-index:21'; const pen = c.getContext('2d'), k = ${W} / 1080, line = (font, y, t) => { pen.font = font; pen.fillText(t, ${W} / 2, ${H} / 2 + y * k); }; pen.fillStyle = '#f3e7d3'; pen.fillRect(0, 0, ${W}, ${H}); pen.fillStyle = '#2b2422'; pen.textAlign = 'center'; line('900 extra-condensed ' + 190 * k + 'px Archivo, sans-serif', 10, 'Draw yours.'); line('600 ' + 38 * k + 'px Archivo, sans-serif', 90, 'fournarin.github.io/claymation'); document.body.append(c); }`);
   for (let i = 0; i < 18; i++) await picture(path.join(tmp, `f${String(shots++).padStart(4, '0')}.png`));
   const frames = ['-framerate', String(FPS), '-i', path.join(tmp, 'f%04d.png')];
   fs.mkdirSync(path.join(repo, 'out'), { recursive: true });

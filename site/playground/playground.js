@@ -96,6 +96,7 @@ const view = new EditorView({
     doc: '',
     extensions: [
       runKeys, basicSetup, javascript(), syntaxHighlighting(clayHighlight), EditorState.tabSize.of(2),
+      EditorView.lineWrapping,
       EditorView.contentAttributes.of({ 'aria-label': 'Scene code' }),
       EditorView.updateListener.of((u) => {
         if (!u.docChanged || loading) return;

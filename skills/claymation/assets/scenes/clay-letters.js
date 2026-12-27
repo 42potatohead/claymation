@@ -9,34 +9,41 @@ export const meta = {
 };
 
 const HEART = 'M12 21.6C6.2 16.8 2 13 2 8.4 2 5.4 4.4 3 7.3 3c2 0 3.7 1.1 4.7 2.8C13 4.1 14.7 3 16.7 3 19.6 3 22 5.4 22 8.4c0 4.6-4.2 8.4-10 13.2z';
-// Up to two rows, split at the space that leaves them most alike.
+// Up to three rows, split at the spaces that leave them most alike.
 const rowsOf = (say) => {
   const words = say.toUpperCase().trim().split(/\s+/), all = words.join(' '); if (words.length < 2) return [all.slice(0, 16)];
+  if (all.length < 9) return [all];
   const cuts = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(' '), words.slice(i + 1).join(' ')]);
+  const long = (rows) => Math.max(...rows.map((r) => r.length));
+  if (words.length > 2 && long(cuts.reduce((p, c) => (long(c) < long(p) ? c : p))) > 9) { const third = Math.ceil((all.length - 2) / 3), out = ['']; for (const w of words) { if (out.at(-1) && out.length < 3 && (out.at(-1) + ' ' + w).length > third + 2) out.push(w); else out[out.length - 1] = `${out.at(-1)} ${w}`.trim(); } return out; }
   return cuts.reduce((a, c) => (Math.max(...c.map((r) => r.length)) < Math.max(...a.map((r) => r.length)) ? c : a));
 };
 const COLORS = [0xd8574a, 0xeea64a, 0x7fae58, 0x5a9fd6, 0xb07cc6];
 
-// say: other words for the letters, two rows of them at most. One row then stands on a block of clay with its star in front.
+// say: other words for the letters, in three rows at most. They stand on steps of clay with room for a star in front.
 export function build({ THREE, kit, scene, camera, aspect, say }) {
   const { sd, op, piece } = kit;
   const fit = (a) => kit.frame(camera, a, { target: [-0.1, 0.55, 0.15], dir: [0, 0.42, 1], tallDir: [0, 0.75, 1], width: 5.4, height: 2.7 });
   fit(aspect);
 
   // The word. Each letter's origin is the middle of its foot, so it hops and squashes about where it stands.
-  // Two rows: the first one behind, on a block of clay.
-  const rows = rowsOf(say || 'HELLO'), letters = [], solo = Boolean(say) && rows.length === 1, room = solo ? 4.1 : say ? 3.4 : 3.7, tall = solo ? 1.12 : 0.86;
-  rows.forEach((row, i) => {
-    const wide = kit.textShape(row, { size: 0.82 }).width, size = 0.82 * Math.min(solo ? 1.3 : 1, room / wide), back = solo || i < rows.length - 1, x = solo ? 0 : -0.55;
-    const word = kit.text(row, COLORS, { size, weight: 0.095 * Math.min(1.25, 0.82 / size) ** 0.5, seed: 4 + i });
-    word.position.set(x, back ? tall : 0, back ? -0.62 : 0); scene.add(word); letters.push(...word.children);
-    if (back) { const w = wide * size / 0.82 / 2 + 0.22; scene.add(piece(sd.box(x, tall / 2, -0.62, w, tall / 2, 0.24, 0.07), [x - w - 0.1, 0, -0.95, x + w + 0.1, tall + 0.04, -0.3], 0xe6cfa6, { seed: 14, dents: 4 })); }
-  });
+  const letters = [], STEP = 1.5, rows = say ? rowsOf(say) : ['HELLO']; let top = 0;
+  const spell = (row, x, y, z, room, most, seed) => {
+    const wide = kit.textShape(row, { size: 0.82 }).width, size = Math.min(most, 0.82 * room / wide), word = kit.text(row, COLORS, { size, weight: 0.095 * Math.min(1.4, 0.82 / size) ** 0.5, seed });
+    word.position.set(x, y, z); scene.add(word); letters.push(...word.children); return { size, half: wide * size / 0.82 / 2 };
+  };
+  // Other words are read from the bottom step up, so the lower row says how high the next step has to be.
+  if (!say) spell('HELLO', -0.55, 0, 0, 3.7, 0.82, 4);
+  else for (let i = rows.length - 1, y = STEP; i >= 0; i--) {
+    const z = -0.55 - 0.5 * (rows.length - 1 - i), { size, half } = spell(rows[i], 0, y, z, 3.9, [1.3, 1.0, 0.85][rows.length - 1], 4 + i), w = Math.max(1.25, half + 0.2);
+    scene.add(piece(sd.box(0, y / 2, z, w, y / 2, 0.25, 0.07), [-w - 0.1, 0, z - 0.33, w + 0.1, y + 0.04, z + 0.33], 0xe6cfa6, { seed: 14 + i, dents: 4 }));
+    top = y + size; y = top + 0.14;
+  }
   const base = letters.map((l) => l.position.y), beatApart = Math.min(0.2, 1.05 / Math.max(1, letters.length - 1));
 
   // The heart, puffy, standing at the end of the word.
   const heart = new THREE.Group(); heart.add(kit.logo(HEART, 0xe8848f, { size: 0.62, depth: 0.26, round: 0.11, seed: 5 }));
-  heart.position.set(solo ? 0.05 : 1.95, 0, solo ? 0.3 : 0.12); heart.rotation.y = solo ? 0 : -0.25;
+  heart.position.set(say ? 0 : 1.95, 0, say ? 0.35 : 0.12); heart.rotation.y = say ? 0 : -0.25;
   scene.add(heart);
 
   // In front: the sheet of clay the heart was cut from, with its heart-shaped hole, and a rolling pin.
@@ -77,7 +84,8 @@ export function build({ THREE, kit, scene, camera, aspect, say }) {
   const beat = (t, at) => { const q = (t - at) / 0.25; return q > 0 && q < 1 ? Math.sin(q * Math.PI) * (1 - q * 0.3) : 0; };
 
   return {
-    star: { group: heart, height: solo ? 1.32 : 1.5, width: solo ? 1.8 : 1.05, view: { target: [0.02, 1.0, 0.15], dir: [0, 0.26, 1], width: 4.8, height: 2.9 },
+    star: { group: heart, ...(say ? { height: 1.5, width: 1.9, others: [[1.5, 0, 0.45, 1], [-1.5, 0, 0.45, 0.85]], away: [pot, cactus], view: { target: [0, top / 2 + 0.05, 0], dir: [0, 0.2, 1], width: 4.5, height: top + 1 } }
+      : { height: 1.5, width: 1.05, view: { target: [0.02, 1.0, 0.15], dir: [0, 0.26, 1], width: 4.8, height: 2.9 } }),
       beats: [[2, 'look', true], [22, 'hop'], [36, 'wave'], [48, 'dance']] },   // who can be recast: see starring() in doodle.js
     resize: fit,
     update(t) {

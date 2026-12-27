@@ -108,6 +108,8 @@ export function starring(show, { who = [], size = [1080, 1080], still = 0.25, sa
     const { THREE, kit } = ctx, host = show.build(say ? { ...ctx, say } : ctx), { group, height, width, view, others = [], away = [], beats, follow = 0 } = host.star; let shape = ctx.aspect;
     const fit = (a = shape) => { shape = a; const [x, ...rest] = view.target; kit.frame(ctx.camera, a, { ...view, target: [x + group.position.x * follow, ...rest] }); };
     fit();
+    // A drawing has a front and hardly a side: it turns toward where it is going, but never out of our sight.
+    const front = Math.atan2(view.dir?.[0] ?? 0, view.dir?.[2] ?? 1), turn = () => { group.rotation.y = front + 0.6 * Math.sin(group.rotation.y - front); };
     const put = ({ seed = 1, ops }, home, tall, wide) => {
       const d = kit.doodle([], { seed }); ops.forEach((o) => perform(d, o));
       const box = new THREE.Group(), k = Math.min(tall / d.height, wide / d.width); box.scale.setScalar(k); box.position.x = -(d.origin[0] + (d.left + d.right) / 2) * k; box.add(d.group); home.add(box);
@@ -119,11 +121,14 @@ export function starring(show, { who = [], size = [1080, 1080], still = 0.25, sa
     const cast = [put(who[0], group, height, width), ...who.slice(1, 1 + others.length).map((w, i) => { const g = new THREE.Group(), [x, y, z, h] = others[i]; g.position.set(x, y, z); ctx.scene.add(g); return put(w, g, h, h * 1.1); })];
     const floor = group.position.y; let at = -1, low = null;
     const plan = (f) => {
-      host.update((f / 12) % loop, f); const y = group.position.y; low ??= y; const up = y - Math.min(low, floor || low);
+      host.update((f / 12) % loop, f); turn(); const y = group.position.y; low ??= y; const up = y - Math.min(low, floor || low);
       cast.forEach((c, i) => {
         if (!i && up > 0.03) c.life.freeze({ sway: Math.min(1, up * 1.6), mouth: 'oh', look: [0, 0.3] }); else c.life.hold = null;
         const beat = !i && beats?.find(([at]) => at === f); if (beat) c.life.play(beat[1], { mirror: beat[2] });
-        if ((i || !beats) && f % 27 === (i ? 9 : 4) && !c.life.busy && !c.life.hold) c.life.play(i || f > 20 ? 'wave' : 'look');
+        if (i && beats && !c.life.busy) {                    // the friends answer: a glance when the lead begins, then the same back
+          const heard = beats.find(([at]) => at + 7 + 5 * i === f); if (heard) c.life.play(heard[1], { mirror: heard[1] === 'look' ? c.home.position.x > group.position.x : !heard[2] });
+        }
+        if (!beats && f % 27 === (i ? 9 : 4) && !c.life.busy && !c.life.hold) c.life.play(i || f > 20 ? 'wave' : 'look');
         c.life.step();
       });
     };
