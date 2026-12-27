@@ -58,7 +58,7 @@ export function alive(d, { seed = 1, calm = false } = {}) {
           { mirror: rnd() < 0.5 });
       }
       if (life.hold) Object.assign(p, life.hold);
-      if (--blink <= 0) { p.shut = Math.max(p.shut, 1); if (blink < 0) blink = rnd() < 0.2 ? 3 : 20 + Math.floor(rnd() * 46); }
+      if (--blink <= 0) { p.shut = Math.max(p.shut, 1); if (blink < 0) blink = rnd() < 0.12 ? 3 : 34 + Math.floor(rnd() * 50); }
       if (life.look && !act) p.look = life.look; else if (!act && !life.hold) p.look = [Math.sin(Math.floor(frame / 26) * 2.4 + seed) * 0.5, Math.sin(Math.floor(frame / 26) * 5.1 + seed) * 0.2];
       if (p.roll) {                                      // over on its side: it turns about its middle and rests on whatever is lowest
         const a = -p.roll, c = d.height / 2, w = d.width / 2; p.lean += a;

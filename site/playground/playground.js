@@ -232,6 +232,7 @@ function run() {
           mounted = true;
           meta = r.meta;
           const kind = meta.loop ? `${meta.seconds} s loop` : `${meta.seconds} s`;
+          if (r.cut) { const t = `This piece is cut flat at the ${r.cut.sides.join(' and ')}: it is bigger than its box. Make the box bigger.`; status('error', t, r.cut); pointAt(r.cut.line, r.cut.col, t); } else
           status('', `${kind} at ${meta.fps} fps · sculpted in ${(r.ms / 1000).toFixed(1)} s`);
         }
       },

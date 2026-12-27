@@ -344,7 +344,9 @@ export function sculpt(f0, bounds, { detail = 48, maxSamples = 3e6, ao = 1, aoRe
   if (ao > 0) g.setAttribute('color', new THREE.Float32BufferAttribute(occlusion(f, pos, nrm, { strength: ao, reach: aoReach, floor }), 3));
   g.setIndex(idx);
   g.computeBoundingSphere();
-  costs.set(g, { ms: performance.now() - started, cell, triangles: idx.length / 3 });
+  // Cut by its box anywhere but underneath, where pieces are pressed flat on purpose? Say where, for the playground.
+  const cut = ['left', 'right', 'top', 'back', 'front'].filter((_, s) => { const [a, at, way] = [[0, b0, -1], [0, b3, 1], [1, b4, 1], [2, b2, -1], [2, b5, 1]][s]; let n = 0; for (let i = a; i < pos.length; i += 3) if (nrm[i] * way > 0.98 && Math.abs(pos[i] - at) < cell * 0.05) n++; return n > 12; });
+  costs.set(g, { ms: performance.now() - started, cell, triangles: idx.length / 3, ...(cut.length && { cut, stack: new Error().stack }) });
   return g;
 }
 

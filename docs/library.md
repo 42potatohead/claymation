@@ -71,7 +71,7 @@ To put a drawing in another scene, give it the star's place. The lily pond, the 
 
 ```js
 import { starring } from 'claymation/doodle';
-import * as pond from './lily-pond.js';     // from skills/claymation/assets/scenes in this repository
+import * as pond from 'claymation/scenes/lily-pond.js';
 export const { meta, build } = starring(pond, { who: [{ seed: 3, ops: [{ stroke: [[0, 0], [0.5, 1.2], [1, 0], [0, 0]], color: 'sky' }] }] });
 ```
 

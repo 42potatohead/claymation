@@ -18,6 +18,7 @@
     "./export": { "types": "./types/clayexport.d.ts", "default": "./skills/claymation/assets/lib/clayexport.js" },
     "./mount": { "types": "./types/mount.d.ts", "default": "./skills/claymation/assets/stage/stage.js" },
     "./doodle": { "types": "./types/doodle.d.ts", "default": "./skills/claymation/assets/scenes/doodle.js" },
+    "./scenes/*.js": { "types": "./types/scene.d.ts", "default": "./skills/claymation/assets/scenes/*.js" },
     "./package.json": "./package.json"
   },
   "types": "./types/index.d.ts",
@@ -25,8 +26,7 @@
   "files": [
     "skills/claymation/assets/lib/",
     "skills/claymation/assets/stage/stage.js",
-    "skills/claymation/assets/scenes/starter.js",
-    "skills/claymation/assets/scenes/doodle.js",
+    "skills/claymation/assets/scenes/",
     "skills/claymation/scripts/render.mjs",
     "types/*.d.ts"
   ],

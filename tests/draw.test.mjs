@@ -119,7 +119,7 @@ test('a drawing can take the place of the star in each scene the page offers', a
     const show = await import(`../skills/claymation/assets/scenes/${name}.js`), group = new THREE.Group(), scene = new THREE.Scene(); scene.add(group); group.add(new THREE.Mesh());
     const src = fs.readFileSync(new URL(`../skills/claymation/assets/scenes/${name}.js`, import.meta.url), 'utf8'); assert.ok(/star: \{ group: \w+/.test(src) && /view: \{ target:/.test(src), `${name} says who its star is and where to look from`);
     let hosted = 0; const host = { meta: show.meta, build: () => ({ star: { group, height: 1, width: 1, view: { target: [0, 0.5, 0], width: 4, height: 3 }, others: [[1, 0.2, 0, 0.6]] }, update(t) { hosted++; group.position.y = Math.max(0, Math.sin(t * 4)); } }) };
-    const film = starring(host, { who }), live = film.build({ THREE, kit, scene, camera: new THREE.PerspectiveCamera(), aspect: 1 });
+    const film = starring(host, { who }), live = film.build({ THREE, kit, scene, set: { backdrop: { material: {} } }, camera: new THREE.PerspectiveCamera(), aspect: 1 });
     assert.equal(live.cast.length, 2); assert.equal(group.children.length, 1, 'the one who played it before has gone');
     for (let f = 0; f < 30; f++) live.update(f / 12, f);
     const a = live.cast[0].d.current().squash; live.update(5 / 12, 5); live.update(29 / 12, 29); assert.equal(live.cast[0].d.current().squash, a, 'any frame can be shot again');
@@ -177,4 +177,15 @@ test('the kit knows the shadow code of newer three.js', () => {
     THREE.ShaderChunk.shadowmap_pars_fragment = 'float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias )'; assert.match(shader(), /vec2 size, float strength, float bias/);
     THREE.ShaderChunk.shadowmap_pars_fragment = 'float getShadow( sampler2DShadow shadowMap, float shadowIntensity )'; assert.doesNotMatch(shader(), /clayShadow/);
   } finally { THREE.ShaderChunk.shadowmap_pars_fragment = chunk; }
+});
+
+test('a shape drawn half over another is stuck on in front of it', () => {
+  const d = kit.doodle([{ points: ring(0.6) }], { seed: 3 }), top = (p) => { p.mesh.geometry.computeBoundingBox(); return p.mesh.geometry.boundingBox.max.z; };
+  const other = d.add({ points: ring(0.35, 30, 1, 0.7).map(([x, y]) => [x + 0.5, y]), color: 0x4b9a4a });
+  assert.ok(top(other) > top(d.pieces[0]) * 0.95, `front of the new one ${top(other)}, of the old one ${top(d.pieces[0])}`);
+});
+
+test('a piece says when its box cuts it, but not when only its base is flat', () => {
+  const cost = (box) => kit.sculptCost(kit.sculpt(kit.sd.sphere(0, 0, 0, 0.5), box, { detail: 30 }));
+  assert.deepEqual(cost([-0.6, 0, -0.6, 0.6, 0.3, 0.6]).cut, ['top']); assert.equal(cost([-0.6, 0, -0.6, 0.6, 0.6, 0.6]).cut, undefined);
 });

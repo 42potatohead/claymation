@@ -2,6 +2,7 @@
 // fresh load of preview.html; this turns the code into a module, mounts it with the same mountStage() the stage
 // viewer uses, and reports errors with the line and column they came from in the editor's text.
 import { mountStage } from '../stage/stage.js';
+import { sculptCost } from '../lib/claykit.js';
 
 let blobUrl = '';
 let report = () => {};
@@ -74,7 +75,9 @@ async function run(code, { params = '', onReport = () => {} } = {}) {
   try {
     stage = await mountStage({ scene: mod, params: new URLSearchParams(params) });
   } catch (err) { fail(err); return null; }
-  report({ type: 'ready', ms: Math.round(performance.now() - t0),
+  // Change a number and a piece can outgrow its box, which cuts it flat. It looks like a bug unless somebody says so.
+  let cut = null; stage.scene.traverse((o) => { const c = o.geometry && sculptCost(o.geometry); if (c?.cut && !cut && c.stack.includes(blobUrl)) cut = { sides: c.cut, ...locate(c) }; });
+  report({ type: 'ready', cut, ms: Math.round(performance.now() - t0),
            meta: { seconds: stage.meta.seconds, fps: stage.meta.fps, loop: stage.meta.loop, light: mod.meta?.light || 'studio' } });
   return stage;
 }

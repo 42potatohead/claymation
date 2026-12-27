@@ -7,6 +7,7 @@ export const meta = {
   size: [1280, 720], seconds: 4.5, fps: 12, light: 'morning',
   set: { backdrop: 0xcfe2ea, size: 10, back: 7, shadowSize: 4.2 },
   lens: { focus: 0.42, band: 0.22, blur: 3 },
+  recast: { sky: 0x2f93d8, lens: { vignette: 0.08, blur: 2 } },          // with somebody's drawing in the lead: a brighter day
 };
 
 export function build({ THREE, kit, scene, camera, aspect }) {
@@ -165,7 +166,9 @@ export function build({ THREE, kit, scene, camera, aspect }) {
   const angDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
   return {
-    star: { group: frog, height: 1.45, width: 1.35, follow: 0.72, view: { target: [0, 0.95, 0.1], dir: [0, 0.3, 1], width: 3.7, height: 2.9, fov: 30 }, others: [PADS[5], PADS[4]].map(([x, z]) => [x, 0.18, z, 0.6]) },   // who can be recast: see starring() in doodle.js
+    star: { group: frog, away: [fly], height: 1.35, width: 1.15, follow: 0.42, view: { target: [0, 0.85, 0], dir: [0, 0.34, 1], width: 4.2, height: 3.2, fov: 30 }, others: [[0.74, 0.18, -0.7, 0.8], [-0.8, 0.18, -0.7, 0.8]],
+      dress() { [[4, 0.74, -0.7], [5, -0.8, -0.7], [1, 0, -1.55]].forEach(([i, x, z]) => { const dx = x - pads[i].position.x, dz = z - pads[i].position.z; for (const o of i === 1 ? [pads[1], lotus] : [pads[i]]) { o.position.x += dx; o.position.z += dz; } if (i > 1) pads[i].scale.setScalar(1.15); }); } },     // the friends' pads lie in the gaps between the lead's three
+        // who can be recast: see starring() in doodle.js
     resize: fit,
     update(t, frame) {
       // The dragonfly: a figure of eight over the back of the pond, one lap per loop, wings on alternate frames.

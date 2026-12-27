@@ -9,6 +9,7 @@ export const meta = {
   size: [1280, 720], seconds: 4, fps: 12, light: 'morning',
   set: { backdrop: 0x9fd3ea, size: 6, back: 2.2, shadowSize: 3.4 },
   lens: { focus: 0.5, band: 0.3, blur: 2.6, vignette: 0.22 },
+  recast: { still: 2.75, sky: 0x3f9fd0, lens: { vignette: 0.08 } },          // with somebody's drawing in the lead: a brighter day
 };
 
 export function build({ THREE, kit, scene, camera, aspect }) {
@@ -123,7 +124,7 @@ export function build({ THREE, kit, scene, camera, aspect }) {
 
   return {
     star: { group: lawn, others: [[0.95, 0.75, 0.75], [0.35, 1.3, 0.5]].map(([x, z, h]) => [x, LIFT + ground(x, z) - 0.02, z, h]), away: [clouds[2]], height: 1.25, width: 1.25, view: { target: [0.42, 2.3, 0], dir: [0, 0.2, 1], width: 3.9, height: 3.7, fov: 28 },
-      beats: [[2, 'look'], [15, 'amazed'], [26, 'wave', true], [40, 'hop'], [54, 'dance'], [74, 'wave', true]] },   // room for somebody: see starring() in doodle.js
+      beats: [[1, 'hop'], [14, 'amazed'], [26, 'wave', true], [40, 'hop'], [54, 'dance'], [74, 'wave', true]] },   // room for somebody: see starring() in doodle.js
     resize: fit,
     // A 4 s idle: the balloon rises and sinks a hand's width and leans with it, clouds sway back and forth.
     update(t, frame) {

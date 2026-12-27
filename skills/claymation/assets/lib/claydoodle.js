@@ -198,11 +198,11 @@ const isDark = (c) => { const { r, g, b } = new THREE.Color(c); return r + g + b
 
 // look is [x, y] in -1..1; shut goes from 0 (wide open) to 1 (closed).
 function poseEye(e, look, shut, mouth) {
-  const a = clamp(look[0], -1, 1) * 0.62, b = clamp(look[1], -1, 1) * 0.55, r = e.r;
+  const a = clamp(look[0], -1, 1) * 0.62, b = clamp(look[1], -1, 1) * 0.55, r = e.r * (1 - 0.14 * clamp(shut, 0, 1));                  // the pupil sinks a little under the lid, or it pokes through
   e.pupil.position.set(sin(a) * cos(b) * r * 0.74, sin(b) * r * 0.74, cos(a) * cos(b) * r * 0.62);
   e.pupil.rotation.set(-b, a, 0, 'YXZ'); e.pupil.scale.set(1, 1, 0.5);
-  e.lid.rotation.x = -0.55 + shut * 1.95; e.lid.visible = shut > 0.02; e.pupil.visible = shut < 0.9;
-  if (e.hair) { const up = mouth === 'oh' ? 0.3 : mouth === 'frown' ? -0.12 : 0; e.hair.position.set(0, r * (1.12 + up - 0.16 * shut), r * 0.42); e.hair.rotation.z = e.side * (mouth === 'frown' ? 0.42 : mouth === 'oh' ? 0.12 : -0.06); }
+  e.lid.rotation.x = -0.55 + shut * 1.95; e.lid.visible = shut > 0.02; e.pupil.visible = shut < 0.8;
+  if (e.hair) { const up = mouth === 'oh' ? 0.3 : mouth === 'frown' ? -0.12 : 0; e.hair.position.set(0, e.r * (1.12 + up - 0.16 * shut), e.r * 0.42); e.hair.rotation.z = e.side * (mouth === 'frown' ? 0.42 : mouth === 'oh' ? 0.12 : -0.06); }
 }
 
 const MOUTHS = {
@@ -331,8 +331,10 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
     const depth = on ? 0.42 : 0.82, z = depth * sqrt(s.peak), pad = s.cell * 3, f0 = cushion(at, depth);
     let f = f0, zTop = z;
     if (on) { f = (x, y, zz) => f0(x, y, zz - lift(x, y) * 0.97) * 0.8; zTop = z + lift.peak; }
+    // Drawn half over something: it is stuck on in front, or it would sink into what it was drawn on.
+    const under = on ? null : host(pts, 0.3), fwd = under ? under.surface.peak * 0.75 : 0; if (fwd) { f = (x, y, zz) => f0(x, y, zz - fwd); zTop = z + fwd; }
     const flat = body ? 0 : (b[3] - b[1]) * 0.022;          // the first piece is pressed onto the table, so it stands
-    return { kind: 'cushion', f, bounds: [b[0] - pad, b[1] + (flat || -pad), on ? 0 : -z - pad, b[2] + pad, b[3] + pad, zTop + pad], color, on, swell: s, depth, surface: Object.assign(on ? (x, y) => (at(x, y)[0] > 0 ? lift(x, y) * 0.97 + front(at, depth)(x, y) : 0) : front(at, depth), { peak: zTop }) };
+    return { kind: 'cushion', f, bounds: [b[0] - pad, b[1] + (flat || -pad), on ? 0 : fwd - z - pad, b[2] + pad, b[3] + pad, zTop + pad], color, on, swell: s, depth, surface: Object.assign(on ? (x, y) => (at(x, y)[0] > 0 ? lift(x, y) * 0.97 + front(at, depth)(x, y) : 0) : fwd ? (x, y) => (at(x, y)[0] > 0 ? fwd + front(at, depth)(x, y) : 0) : front(at, depth), { peak: zTop }) };
   };
 
   const coilPiece = (pts, color) => {

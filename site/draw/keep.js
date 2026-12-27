@@ -6,6 +6,8 @@ const PLACES = {
   pond: () => import('../scenes/lily-pond.js'), hill: () => import('../scenes/balloon-hill.js'), hello: () => import('../scenes/clay-letters.js'), paper: null,
 };
 
+const SCENES = { pond: 'on a lily pad in the rain', hill: 'on a floating island with a cottage and a balloon', hello: 'on a craft table in front of big clay letters', paper: 'on a sheet of paper on a desk, next to the crayons' };
+
 // The film's own framing: everyone centred on the sheet, as large as they fit.
 export function posed(who, kit) {
   const all = who.map(({ seed, ops }) => { const d = kit.doodle([], { seed, eyes: false }); ops.forEach((o) => (o.stroke ? d.add({ points: o.stroke, local: d.pieces.length > 0 }) : o.limb && d.pull(o.limb, true))); const [ox, oy] = d.origin, box = { left: ox + d.left, right: ox + d.right, top: Math.max(0, oy + d.foot) + d.height }; d.dispose(); return box; });
@@ -13,7 +15,7 @@ export function posed(who, kit) {
   return { who: who.map((w) => ({ ...w, ops: w.ops.map((o, i) => (i ? o : { ...o, stroke: o.stroke.map(([x, y]) => [x - mid, y]) })) })), tall: Math.max(1, top * 1.4, (right - left + top * 0.3) * 1.35), middle: top * 0.6 };
 }
 
-export function keep({ recipe, encode, sceneCode, drawing, starring, kit, still, setOpen }) {
+export function keep({ recipe, encode, sceneCode, drawing, starring, kit, given, still, setOpen }) {
   const shelf = $('#shelf'), note = $('#note'), screen = $('#screen'), filmButton = $('#saveFilm'), calm = matchMedia('(prefers-reduced-motion: reduce)');
   const save = (blob, file) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); };
   const sharable = (blob, file) => { const f = new File([blob], file, { type: blob.type }); return matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [f] }) ? f : null; };
@@ -39,20 +41,32 @@ export function keep({ recipe, encode, sceneCode, drawing, starring, kit, still,
   }
 
   // The last one drawn has the lead until somebody says otherwise. A green one starts on the table: in the pond it would be one more leaf.
-  const lead = () => { $('#recast').hidden = who.length < 2 || place === 'paper'; $('#spell').hidden = place !== 'hello'; };
+  const lead = () => { $('#recast').hidden = who.length < 2 || place === 'paper'; $('#spell').hidden = place !== 'hello'; if (place !== 'hello') $('#lost').textContent = ''; };
   const stand = (p) => { place = p; document.querySelector(`[name=place][value=${p}]`).checked = true; };
   $('#recast').onclick = () => { who = [...who.slice(1), who[0]]; for (const k of Object.keys(films)) delete films[k]; $('#code').textContent = sceneCode(who); build(); };
 
-  // Any word they type, in the letters there are, on three rows at most.
-  const words = () => ($('#word').value.toUpperCase().replace(/[^A-Z0-9 !?.,'&+-]/g, '').trim() || 'HELLO');
+  // Any word they type, in the letters there are, on three rows at most. An accent is left off, and what has no clay letter
+  // is said to be missing.
+  const TWO = { ß: 'SS', Æ: 'AE', Œ: 'OE', Ø: 'O', Ł: 'L', Đ: 'D', Þ: 'TH', İ: 'I', '’': "'", '‘': "'", '–': '-', '—': '-', '❤': '♥', '💖': '♥', '💕': '♥' };
+  const words = () => {
+    const all = [...$('#word').value.replace(/\uFE0F/g, '').toUpperCase()].map((c) => TWO[c] ?? c).join('').normalize('NFD').replace(/[\u0300-\u036f]/g, ''), text = all.replace(/[^A-Z0-9 !?.,'&+♥-]/gu, '').replace(/ +/g, ' ').trim(), lost = [...new Set([...all].filter((c) => !/[A-Z0-9 !?.,'&+♥-]/u.test(c)))];
+    $('#lost').textContent = lost.length ? `There is no clay letter for ${lost.slice(0, 6).join(' ')} yet.${text ? '' : ' It says HELLO until then.'}` : ''; return text || 'HELLO';
+  };
   let typing = 0; $('#word').oninput = () => { clearTimeout(typing); typing = setTimeout(() => { delete films.hello; build(); }, 700); };
   $('#word').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } };
 
   let key = '';
-  $('#keep').onclick = () => {
+  const show = () => {
     who = recipe(); if (!who.length) return; if (key !== encode(who)) { key = encode(who); for (const k of Object.keys(films)) delete films[k]; }
     setOpen(true); $('#code').textContent = sceneCode(who); shelf.showModal(); $('#shelfName').focus(); if (!asked) stand(who[0].ops[0].color === 'leaf' ? 'hello' : 'pond'); lead(); build();
   };
+  $('#keep').onclick = show;
+  // A link to a film opens on the film, words and all.
+  if (given && Object.hasOwn(PLACES, given.place)) {
+    asked = true; stand(given.place); if (given.words) $('#word').value = given.words.slice(0, 24);
+    const [title, back] = [$('#shelfName'), $('#close')].map((el) => { const was = el.textContent; return (t) => { el.textContent = t ?? was; }; });
+    title('Somebody made this for you.'); back('Draw one back'); shelf.addEventListener('close', () => { title(); back(); }, { once: true }); show();
+  }
   for (const r of document.querySelectorAll('[name=place]')) r.onchange = () => { place = r.value; asked = true; lead(); build(); };
   shelf.addEventListener('close', () => { turn++; strike(); setOpen(false); });
   $('#close').onclick = $('#cross').onclick = () => shelf.close(); shelf.onclick = (e) => { if (e.target === shelf) shelf.close(); };
@@ -65,6 +79,6 @@ export function keep({ recipe, encode, sceneCode, drawing, starring, kit, still,
     } catch (e) { if (mine === turn) say(e.message); } finally { filmButton.style.setProperty('--done', '0%'); filmButton.removeAttribute('aria-disabled'); if (mine === turn) { busy = false; word(); if (!calm.matches) set?.play(); } }
   };
   $('#savePicture').onclick = async () => { if (busy || !set) return; set.pause(); try { say(await handOver(await set.picture(), `my-clay-${place}.png`)); } catch (e) { say(e.message); } if (!calm.matches) set?.play(); };
-  $('#copyLink').onclick = async () => say(await copy(location.href, 'Copied. Whoever opens it meets your creature.'));
-  $('#copyCode').onclick = async () => say(await copy(`Use the claymation skill (npx skills add fournarin/claymation) to put this creature on a lily pad in the rain, as a 6 second loop.\n\nI drew it. Save it as creature.js; perform() in the skill's scenes/doodle.js builds it.\n\n\`\`\`js\n${sceneCode(who)}\`\`\`\n`, 'Copied. Paste it to your agent and change the scene to anything you like.'));
+  $('#copyLink').onclick = async () => say(await copy(`${location.href.split('#')[0]}#${encode([...who].reverse())}.${place}${place === 'hello' ? '.' + encodeURIComponent($('#word').value.trim()).replace(/\./g, '%2E') : ''}`, 'Copied. Whoever opens it sees this film.'));
+  $('#copyCode').onclick = async () => say(await copy(`Use the claymation skill (npx skills add fournarin/claymation) to put this creature ${SCENES[place]}, as a 6 second loop.\n\nI drew it. Save it as creature.js; perform() in the skill's scenes/doodle.js builds it.\n\n\`\`\`js\n${sceneCode(who)}\`\`\`\n`, 'Copied. Paste it to your agent and change the scene to anything you like.'));
 }

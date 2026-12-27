@@ -95,11 +95,12 @@
   <div class="card">
     <button type="button" class="cross" id="cross" aria-label="Close">×</button>
     <div class="shot">
-      <div class="frame"><div id="screen"></div><button type="button" id="recast" hidden>Give somebody else the lead</button></div>
+      <div class="frame"><div id="screen"></div></div>
       <fieldset class="places"><legend class="sr">Where they perform</legend>
         <label><input type="radio" name="place" value="pond" checked><span>In a pond</span></label><label><input type="radio" name="place" value="hill"><span>On a hill</span></label><label><input type="radio" name="place" value="hello"><span>With words</span></label><label><input type="radio" name="place" value="paper"><span>On paper</span></label>
       </fieldset>
-      <label id="spell" hidden><span>Your words</span><input id="word" value="HELLO" maxlength="24" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>
+      <label id="spell" hidden><span>Your words</span><input id="word" value="HELLO" maxlength="24" autocomplete="off" spellcheck="false" enterkeyhint="done"></label><p id="lost" role="status"></p>
+      <button type="button" id="recast" hidden>Give somebody else the lead</button>
     </div>
     <div class="take">
       <h2 id="shelfName" tabindex="-1">Your film is ready.</h2>
@@ -116,7 +117,9 @@
 <pre id="code" hidden></pre>
 <script>
   // The words and links work without the clay. If it can't be drawn, say so instead of leaving dead buttons.
-  function noClay(why) { document.documentElement.classList.add('broken'); const p = document.querySelector('.say .what'), b = document.createElement('button'); p.textContent = why; b.textContent = 'Reload'; b.className = 'again'; b.onclick = () => location.reload(); p.append(' ', b); }
+  function noClay(why) {
+    if (!sessionStorage.getItem('again')) { sessionStorage.setItem('again', '1'); return location.reload(); }     // once by itself: most of the time that is all it takes
+    document.documentElement.classList.add('broken'); const p = document.querySelector('.say .what'), b = document.createElement('button'); p.textContent = why; b.textContent = 'Reload'; b.className = 'again'; b.onclick = () => location.reload(); p.append(' ', b); }
 </script>
 <script type="module" src="draw/draw.js" onerror="noClay('Part of the page did not arrive.')"></script>
 </body>

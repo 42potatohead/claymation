@@ -102,9 +102,10 @@ export function drawing({ who = [], draw = true, seconds = 8, tall, middle } = {
 //
 //   import * as pond from 'claymation/scenes/lily-pond.js';
 //   export const { meta, build } = starring(pond, { who: [{ seed: 3, ops: [...] }] });
-export function starring(show, { who = [], size = [1080, 1080], still = 0.25, say } = {}) {
+export function starring(show, { who = [], size = [1080, 1080], still = show.meta.recast?.still ?? 0.25, say } = {}) {
   const loop = show.meta.seconds ?? 4, seconds = loop < 6 ? loop * 2 : loop;                       // twice round, so the star has time to act
-  return { meta: { ...show.meta, size, still, seconds }, build(ctx) {
+  const day = show.meta.recast ?? {};
+  return { meta: { ...show.meta, lens: { ...show.meta.lens, ...day.lens }, size, still, seconds }, build(ctx) {
     const { THREE, kit } = ctx, host = show.build(say ? { ...ctx, say } : ctx), { group, height, width, view, others = [], away = [], beats, follow = 0 } = host.star; let shape = ctx.aspect;
     const fit = (a = shape) => { shape = a; const [x, ...rest] = view.target; kit.frame(ctx.camera, a, { ...view, target: [x + group.position.x * follow, ...rest] }); };
     fit();
@@ -113,11 +114,12 @@ export function starring(show, { who = [], size = [1080, 1080], still = 0.25, sa
     const put = ({ seed = 1, ops }, home, tall, wide) => {
       const d = kit.doodle([], { seed }); ops.forEach((o) => perform(d, o));
       const box = new THREE.Group(), k = Math.min(tall / d.height, wide / d.width); box.scale.setScalar(k); box.position.x = -(d.origin[0] + (d.left + d.right) / 2) * k; box.add(d.group); home.add(box);
-      d.group.traverse((o) => { if (o.material?.userData.clay) o.material.userData.clay.uClayDetail.value *= 0.45; });   // a set's sun rakes across the marks
+      d.group.traverse((o) => { if (o.material?.userData.clay) o.material.userData.clay.uClayDetail.value *= 0.85; });   // a set's sun rakes across the marks
      
       return { d, seed, home, life: kit.alive(d, { seed, calm: true }) };
     };
-    group.clear(); for (const o of away) o.visible = false;                    // whatever would sit on its head
+    if (day.sky) Object.assign(ctx.set.backdrop.material, { emissive: new THREE.Color(day.sky), emissiveIntensity: 0.45 });     // paper under warm lamps goes grey
+    host.star.dress?.(); group.clear(); for (const o of away) o.visible = false;                    // whatever would sit on its head
     const cast = [put(who[0], group, height, width), ...who.slice(1, 1 + others.length).map((w, i) => { const g = new THREE.Group(), [x, y, z, h] = others[i]; g.position.set(x, y, z); ctx.scene.add(g); return put(w, g, h, h * 1.1); })];
     const floor = group.position.y; let at = -1, low = null;
     const plan = (f) => {
