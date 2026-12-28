@@ -19,16 +19,26 @@ const TILT = {
     void main(){
       float d = max(abs(vUv.y - uFocus) - uBand, 0.0);
       float r = clamp(d * 4.0, 0.0, 1.0) * uBlur;
-      vec2 stp = uDir / uRes * r * (uRes.y / 720.0) * 0.75;
-      // A Gaussian (sigma 1.95 steps, reaching 5.2 steps) taken in 17 taps. With fewer, wider taps a small bright
-      // spot in the blurred band, such as the highlight on a bead eye, breaks up into a grid of dots.
-      vec4 sum = vec4(0.0); float wsum = 0.0;
-      for (int i = -8; i <= 8; i++) {
-        float x = float(i) * 0.65;
-        float w = exp(-x * x / 7.605);
-        sum += texture2D(tDiffuse, vUv + stp * x) * w; wsum += w;
+      if (r <= 0.0) {
+        vec4 c = texture2D(tDiffuse, vUv);
+        if (uClear > 0.5) c.rgb /= max(c.a, 0.001);
+        gl_FragColor = c;
+        return;
       }
-      gl_FragColor = sum / wsum;
+      vec2 stp = uDir / uRes * r * (uRes.y / 720.0) * 0.75;
+      // A Gaussian (sigma 1.95 steps, reaching 5.2 steps) taken in 17 taps with precomputed normalized weights.
+      // With fewer, wider taps a small bright spot in the blurred band, such as the highlight on a bead eye,
+      // breaks up into a grid of dots.
+      vec4 sum = texture2D(tDiffuse, vUv) * 0.1335712;
+      sum += (texture2D(tDiffuse, vUv + stp * 0.65) + texture2D(tDiffuse, vUv - stp * 0.65)) * 0.1263530;
+      sum += (texture2D(tDiffuse, vUv + stp * 1.30) + texture2D(tDiffuse, vUv - stp * 1.30)) * 0.1069555;
+      sum += (texture2D(tDiffuse, vUv + stp * 1.95) + texture2D(tDiffuse, vUv - stp * 1.95)) * 0.0810150;
+      sum += (texture2D(tDiffuse, vUv + stp * 2.60) + texture2D(tDiffuse, vUv - stp * 2.60)) * 0.0549128;
+      sum += (texture2D(tDiffuse, vUv + stp * 3.25) + texture2D(tDiffuse, vUv - stp * 3.25)) * 0.0333063;
+      sum += (texture2D(tDiffuse, vUv + stp * 3.90) + texture2D(tDiffuse, vUv - stp * 3.90)) * 0.0180769;
+      sum += (texture2D(tDiffuse, vUv + stp * 4.55) + texture2D(tDiffuse, vUv - stp * 4.55)) * 0.0087794;
+      sum += (texture2D(tDiffuse, vUv + stp * 5.20) + texture2D(tDiffuse, vUv - stp * 5.20)) * 0.0038155;
+      gl_FragColor = sum;
       if (uClear > 0.5) gl_FragColor.rgb /= max(gl_FragColor.a, 0.001);   // a see-through edge keeps its own colour through the tone curve
     }`,
 };
@@ -67,25 +77,91 @@ const FINISH = {
 
 // Returns { composer, render(frame), set(opts) }. focus: screen height of the sharp band (0 bottom, 1 top).
 // blur: 0 switches the lens off; 2.5 is a believable macro lens; 5 is a strong toy-model look.
-export function clayLens(renderer, scene, camera, { focus = 0.45, band = 0.16, blur = 2.5, vignette = 0.28, grain = 0.03, clear = false } = {}) {
+export function clayLens(renderer, scene, camera, { focus = 0.45, band = 0.16, blur = 2.5, vignette = 0.28, grain = 0.03, clear = false, samples = 4 } = {}) {
   const size = renderer.getSize(new THREE.Vector2());
   let pr = renderer.getPixelRatio();
   const gl2 = renderer.capabilities.isWebGL2;
   const half = gl2 || (renderer.extensions.has('OES_texture_half_float') && renderer.extensions.has('OES_texture_half_float_linear'));
-  const rt = new THREE.WebGLRenderTarget(size.x * pr, size.y * pr, { type: half ? THREE.HalfFloatType : THREE.UnsignedByteType, samples: gl2 ? 4 : 0 });
-  const composer = new EffectComposer(renderer, rt);
-  composer.addPass(new RenderPass(scene, camera));
-  const h = new ShaderPass(TILT), v = new ShaderPass(TILT), f = new ShaderPass(FINISH);
+  const type = half ? THREE.HalfFloatType : THREE.UnsignedByteType;
+  const useMsaa = gl2 && samples > 0;
+  const rtScene = new THREE.WebGLRenderTarget(size.x * pr, size.y * pr, { type, samples: useMsaa ? samples : 0 });
+  const composer = new EffectComposer(renderer, rtScene);
+  const renderPass = new RenderPass(scene, camera);
+  const h = new ShaderPass(TILT), v = new ShaderPass(TILT), outPass = new OutputPass(), f = new ShaderPass(FINISH);
+  const ownPasses = [renderPass, h, v, outPass, f];
+  // On WebGL2 with MSAA, EffectComposer clones renderTarget1 (4x MSAA) onto renderTarget2, making every fullscreen
+  // post pass pay redundant MSAA resolves. Leave renderTarget1/renderTarget2 untouched for standard EffectComposer
+  // semantics (custom passes, MaskPass, offscreen renderToScreen=false, custom reset targets), and lazily ping-pong
+  // across two depthless non-MSAA targets only when the standard on-screen clayLens pass chain runs.
+  const ownSet = new Set(ownPasses);
+  let rtPost1 = null, rtPost2 = null, fastPost = false, customTarget = false;
+  const disposePostTargets = () => { rtPost1?.dispose(); rtPost2?.dispose(); rtPost1 = rtPost2 = null; };
+  if (gl2) {
+    const ensurePostTargets = () => {
+      const rt1 = composer.renderTarget1;
+      if (rtPost1 && rtPost1.texture.type === rt1.texture.type) {
+        if (rtPost1.width !== rt1.width || rtPost1.height !== rt1.height) {
+          rtPost1.setSize(rt1.width, rt1.height);
+          rtPost2.setSize(rt1.width, rt1.height);
+        }
+        return;
+      }
+      disposePostTargets();
+      const opts = { type: rt1.texture.type, depthBuffer: false, samples: 0 };
+      rtPost1 = new THREE.WebGLRenderTarget(rt1.width, rt1.height, opts);
+      rtPost2 = new THREE.WebGLRenderTarget(rt1.width, rt1.height, opts);
+    };
+    const origSetSize = composer.setSize.bind(composer);
+    const origReset = composer.reset.bind(composer);
+    const origRender = composer.render.bind(composer);
+    composer.swapBuffers = () => {
+      const prev = composer.readBuffer;
+      composer.readBuffer = composer.writeBuffer;
+      composer.writeBuffer = fastPost && prev === composer.renderTarget1 ? rtPost2 : prev;
+    };
+    composer.setSize = (w, h2) => {
+      origSetSize(w, h2);
+      if (rtPost1) {
+        rtPost1.setSize(composer.renderTarget1.width, composer.renderTarget1.height);
+        rtPost2.setSize(composer.renderTarget1.width, composer.renderTarget1.height);
+      }
+    };
+    composer.reset = (rt) => { if (rt !== undefined) customTarget = true; origReset(rt); disposePostTargets(); };
+    composer.render = (deltaTime) => {
+      fastPost = !customTarget
+        && composer.renderTarget1.samples > 0
+        && composer.renderToScreen !== false
+        && composer.passes[0] === renderPass
+        && renderPass.enabled !== false
+        && renderPass.clear !== false
+        && !renderPass.needsSwap
+        && composer.passes.indexOf(renderPass, 1) === -1
+        && composer.passes.every((p) => ownSet.has(p));
+      if (!fastPost) return origRender(deltaTime);
+      ensurePostTargets();
+      composer.readBuffer = composer.renderTarget1;
+      composer.writeBuffer = rtPost1;
+      try { return origRender(deltaTime); } finally {
+        fastPost = false;
+        composer.readBuffer = composer.renderTarget1;
+        composer.writeBuffer = composer.renderTarget2;
+      }
+    };
+  }
+  const origDispose = composer.dispose.bind(composer);
+  composer.dispose = () => { origDispose(); disposePostTargets(); for (const p of ownPasses) p.dispose?.(); };
+  composer.addPass(renderPass);
   v.uniforms.uDir.value.set(0, 1); v.uniforms.uClear.value = f.uniforms.uClear.value = clear ? 1 : 0;
-  composer.addPass(h); composer.addPass(v); composer.addPass(new OutputPass()); composer.addPass(f);
+  composer.addPass(h); composer.addPass(v); composer.addPass(outPass); composer.addPass(f);
   const set = (o = {}) => {
+    const rw = composer.renderTarget1.width, rh = composer.renderTarget1.height;
     for (const p of [h, v]) {
-      p.uniforms.uRes.value.set(size.x * pr, size.y * pr);
+      p.uniforms.uRes.value.set(rw, rh);
       if (o.focus != null) p.uniforms.uFocus.value = o.focus;
       if (o.band != null) p.uniforms.uBand.value = o.band;
       if (o.blur != null) { p.uniforms.uBlur.value = o.blur; p.enabled = o.blur > 0 || (clear && p === v); }   // two full screens of nothing otherwise
     }
-    f.uniforms.uRes.value.set(size.x * pr, size.y * pr);
+    f.uniforms.uRes.value.set(rw, rh);
     if (o.vignette != null) f.uniforms.uVignette.value = o.vignette;
     if (o.grain != null) f.uniforms.uGrain.value = o.grain;
   };

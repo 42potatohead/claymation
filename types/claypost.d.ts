@@ -10,10 +10,14 @@ export interface LensOptions {
   blur?: number;
   vignette?: number;
   grain?: number;
+  /** Leave the backdrop transparent with alpha-preserving tone mapping. */
+  clear?: boolean;
+  /** MSAA sample count for the WebGL2 scene target (default 4, 0 to disable). */
+  samples?: number;
 }
 export interface ClayLens {
   composer: EffectComposer;
-  set(options?: LensOptions): void;
+  set(options?: Omit<LensOptions, 'clear' | 'samples'>): void;
   /** Call after renderer.setSize or setPixelRatio. */
   setSize(): void;
   render(frame?: number): void;
