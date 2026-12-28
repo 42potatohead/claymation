@@ -1,4 +1,4 @@
-<h1 align="center">claymation</h1>
+<h1 align="center"><a href="https://fournarin.github.io/claymation/"><img src="gallery/title.webp" width="640" alt="claymation"></a></h1>
 
 <p align="center"><b>A clay kit for three.js and your coding agent.</b><br>Draw something and it comes alive. Describe a scene and it becomes a film.</p>
 

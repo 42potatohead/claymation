@@ -95,6 +95,7 @@ node scripts/render.mjs path/to/scene.js --still 1.5 --out out/name   # no displ
 node scripts/render.mjs path/to/scene.js --sheet 6 --out out/name     # 6 poses across the loop
 node scripts/render.mjs path/to/scene.js --still 1.5 --crop 600,200,320,180 --ss 4 --out out/zoom  # a box, drawn 4x
 node scripts/render.mjs path/to/scene.js --loopcheck                  # does the last frame lead into the first?
+node scripts/render.mjs path/to/scene.js --clear --webp               # no paper behind it: a title or logo for a page
 node scripts/render.mjs path/to/scene.js --stats                      # build time, triangles, the costliest pieces
 ```
 

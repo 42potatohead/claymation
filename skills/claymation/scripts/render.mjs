@@ -5,7 +5,7 @@
 //   node render.mjs <scene.js> [--still 1.5] [--sheet 6] [--mp4] [--webp] [--gif] [--width 640] [--out out/name]
 //                              [--size hd|fullhd|4k|square|post|reel|small|1280x720] [--seconds 4] [--fps 12]
 //                              [--light golden] [--nolens] [--grain 0] [--ss 2] [--stats]
-//                              [--still end] [--crop x,y,w,h] [--loopcheck]
+//                              [--still end] [--crop x,y,w,h] [--loopcheck] [--clear]
 //                              [--glb] [--obj] [--at 1.5] [--set] [--scale 0.05]
 //
 // --still takes seconds, or `end` for the last frame of the loop (to check that it closes onto --still 0).
@@ -13,6 +13,8 @@
 // at that size rather than blown up: zoom into a join, an eye or an edge to check it. --ss 4 zooms closer.
 // --loopcheck measures how far the last frame is from the first, against an ordinary step between two frames,
 // and says whether the loop jumps where it wraps.
+// --clear leaves out the paper behind the scene, so stills and WebP are see-through round the clay (MP4 cannot be,
+// and with no floor there are no shadows on it): for a logo or a title over a page of any colour.
 // --stats lists the pieces that cost most to sculpt and to draw, so you know which to make cheaper.
 //
 // --glb writes a binary glTF with the camera and the loop as stop-motion keyframes (or one pose with --at);
@@ -67,6 +69,9 @@ const overrides = {};
 if (opt('fps', null) != null) overrides.fps = Number(opt('fps'));
 if (opt('light', null) != null) overrides.light = opt('light');
 if (opt('nolens', false)) overrides.lens = false;
+const clear = opt('clear', false) !== false;
+if (clear && ['mp4', 'gif', 'crop', 'sheet'].some((k) => args.includes('--' + k))) { console.error('--clear works with --still and --webp'); process.exit(1); }
+if (clear) overrides.lens = overrides.lens === false ? false : { ...overrides.lens, clear: true, vignette: 0 };
 const out = opt('out', path.join('out', path.basename(scenePath, '.js')));
 fs.mkdirSync(path.dirname(out), { recursive: true });
 
@@ -75,7 +80,7 @@ const exporting = opt('glb', false) !== false || opt('obj', false) !== false;
 if (exporting) overrides.lens = false;
 const RW = exporting ? 64 : W * ss, RH = exporting ? 64 : H * ss;
 let gl = null;
-try { gl = createGL(RW, RH, { preserveDrawingBuffer: true, antialias: false }); } catch (e) { console.error(`No WebGL context: ${e.message}`); }
+try { gl = createGL(RW, RH, { alpha: true, preserveDrawingBuffer: true, antialias: false }); } catch (e) { console.error(`No WebGL context: ${e.message}`); }
 if (!gl) { console.error(`Could not make a WebGL context.\n${NO_GL}`); process.exit(1); }
 const canvas = { width: RW, height: RH, style: {}, addEventListener() {}, removeEventListener() {}, getContext: () => gl };
 const renderer = new THREE.WebGLRenderer({ canvas, context: gl, antialias: false, powerPreference: 'high-performance' });
@@ -83,6 +88,7 @@ renderer.setSize(RW, RH, false);
 
 const tb = Date.now();
 const stage = await createStage(mod, { renderer, width: W, height: H, headless: true, overrides });
+if (clear) { renderer.setClearColor(0, 0); stage.scene.background = null; for (const o of [stage.set.root.children.filter((c) => c.isMesh), stage.live?.bleeds ?? []].flat()) o.visible = false; }
 const buildSeconds = (Date.now() - tb) / 1000;
 if (opt('grain', null) != null) stage.lens?.set({ grain: Number(opt('grain')) });
 const fps = stage.meta.fps;
@@ -93,13 +99,14 @@ function grab() {
   gl.readPixels(0, 0, RW, RH, gl.RGBA, gl.UNSIGNED_BYTE, px);
   const png = new PNG({ width: W, height: H });
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    let r = 0, g = 0, b = 0;
+    let r = 0, g = 0, b = 0, a = 0;
     for (let j = 0; j < ss; j++) for (let i = 0; i < ss; i++) {
       const o = ((RH - 1 - (y * ss + j)) * RW + (x * ss + i)) * 4;
-      r += px[o]; g += px[o + 1]; b += px[o + 2];
+      r += px[o]; g += px[o + 1]; b += px[o + 2]; a += px[o + 3];
     }
-    const n = ss * ss, o = (y * W + x) * 4;
-    png.data[o] = r / n; png.data[o + 1] = g / n; png.data[o + 2] = b / n; png.data[o + 3] = 255;
+    // See-through pixels are averaged with their colour weighed by how solid they are, or the edges come out dark.
+    const n = clear ? a / 255 || 1 : ss * ss, o = (y * W + x) * 4;
+    png.data[o] = r / n; png.data[o + 1] = g / n; png.data[o + 2] = b / n; png.data[o + 3] = clear ? a / (ss * ss) : 255;
   }
   return png;
 }
@@ -254,13 +261,14 @@ if (still != null) {
   // GIF and WebP are for READMEs and posts, so they are scaled down (--width, 640 by default). WebP keeps the
   // soft clay gradients that a 256-colour GIF bands, at a fraction of the size: prefer it where it is shown.
   const small = Number(opt('width', opt('gif-width', Math.min(W, 640))));
-  if (want('mp4') || !(want('gif') || want('webp'))) {
+  if (want('mp4') || !(clear || want('gif') || want('webp'))) {
     execFileSync('ffmpeg', [...input, '-vf', 'fps=24', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '17', '-movflags', '+faststart', `${out}.mp4`]);
     console.log(`mp4 ${out}.mp4`);
   }
-  if (want('webp')) {
+  if (want('webp') || clear) {
     try {
-      execFileSync('ffmpeg', [...input, '-vf', `scale=${small}:-2:flags=lanczos`, '-c:v', 'libwebp_anim', '-quality', '75', '-loop', '0', `${out}.webp`]);
+      const scale = `scale=${small}:-2:flags=lanczos`;
+      execFileSync('ffmpeg', [...input, ...(clear ? ['-vf', small === W ? 'null' : `premultiply=inplace=1,${scale},unpremultiply=inplace=1`, '-pix_fmt', 'bgra'] : ['-vf', scale]), '-c:v', 'libwebp_anim', '-quality', '75', '-loop', '0', `${out}.webp`]);
       console.log(`webp ${out}.webp`);
     } catch (e) { console.error(`webp failed (does this ffmpeg have libwebp?): ${e.message.split('\n')[0]}`); process.exitCode = 1; }
   }
