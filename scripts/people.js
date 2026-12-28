@@ -8,6 +8,7 @@ export const PEOPLE = {
   MalcolmChen97: { color: 0x9a5bd0, ears: 'round', does: 'light', thing: 0xffcf2e },             // a light that isn't there says so, and no more black pictures
   yuvvalhushcoder: { color: 0xf08a24, ears: 'long', does: 'sit', thing: 0xf3dfbd },             // the page for wrong links: "Someone sat on this page"
   humoge7502: { color: 0x22a699, ears: 'round', does: 'search', thing: 0xf7b92b },               // a scene that isn't where you said
+  jay23606: { color: 0xf7c52b, ears: 'frog', does: 'keys', thing: 0x4a4f63 },                     // Home and End in the playground
   you: { color: 0xcfc3b4, ears: 'none', does: 'peek' },                                    // the lump that is still waiting for somebody
 };
 
@@ -47,8 +48,8 @@ export function build({ THREE, kit, scene, camera, aspect }) {
 
   // Arms turn at the shoulder.
   const arm = (s, to) => { const a = piece(sd.capsule([0, 0, 0], to, 0.09, 0.105), [-0.6, -0.6, -0.3, 0.6, 0.9, 0.5], color, clay(20 + s, { dents: 1 })); a.position.set(s * 0.4, 0.62, 0.05); body.add(a); return a; };
-  const up = does === 'cheer', left = !lump && arm(-1, up ? [0.05, 0.74, 0.14] : [-0.17, -0.24, 0.12]);
-  const right = !lump && arm(1, does === 'search' ? [0.02, 0.06, 0.3] : up ? [-0.05, 0.74, 0.14] : does === 'wave' || does === 'light' ? [0.22, 0.3, 0.05] : [0.14, 0.02, 0.24]);
+  const up = does === 'cheer', keys = does === 'keys', left = !lump && arm(-1, keys ? [-0.32, 0.06, 0.14] : up ? [0.05, 0.74, 0.14] : [-0.17, -0.24, 0.12]);
+  const right = !lump && arm(1, keys ? [0.32, 0.06, 0.14] : does === 'search' ? [0.02, 0.06, 0.3] : up ? [-0.05, 0.74, 0.14] : does === 'wave' || does === 'light' ? [0.22, 0.3, 0.05] : [0.14, 0.02, 0.24]);
 
   let shade, drops = [];
   if (does === 'umbrella') {
@@ -88,6 +89,13 @@ export function build({ THREE, kit, scene, camera, aspect }) {
     const ring = op.union(op.rotateX(sd.torus(0, 0, 0, 0.225, 0.04), Math.PI / 2)), rim = piece(ring, [-0.3, -0.3, -0.08, 0.3, 0.3, 0.08], who.thing, clay(81, { lumps: 0.3, dents: 0 })); rim.position.set(-0.265, 0.24, 0.16); glass.add(rim);
     glass.add(piece(sd.capsule([0.05, -0.08, 0.06], [-0.1, 0.09, 0.15], 0.05, 0.04), [-0.25, -0.2, -0.05, 0.2, 0.2, 0.3], 0x7a4a2c, clay(82, { dents: 0 })));
   }
+  if (keys) body.scale.setScalar(0.9);
+  const caps = keys ? [-1, 1].map((s) => {                         // Home on the left, End on the right
+    const g = new THREE.Group(); g.position.set(s * 0.66, 0, 0.18); scene.add(g);
+    g.add(piece(sd.cone(0, 0, 0, 0.235, 0.19, 0.4, 0.05), [-0.36, -0.08, -0.36, 0.36, 0.5, 0.36], who.thing, clay(101 + s, { lumps: 0.4, dents: 1 })));
+    const sign = piece(op.union(sd.capsule([-0.07, 0, 0], [0.06, 0, 0], 0.018, 0.018), sd.capsule([0.06, 0, 0], [0.01, 0.055, 0], 0.018, 0.018), sd.capsule([0.06, 0, 0], [0.01, -0.055, 0], 0.018, 0.018), sd.capsule([0.115, -0.07, 0], [0.115, 0.07, 0], 0.018, 0.018)), [-0.12, -0.12, -0.05, 0.16, 0.12, 0.05], 0xfff6e8, clay(104, { lumps: 0.1, dents: 0, detail: 80 }));
+    sign.position.set(-s * 0.02, 0.18, 0.222); sign.rotation.set(-0.12, 0, s < 0 ? Math.PI : 0); g.add(sign); return g;
+  }) : [];
 
   return {
     update(t) {
@@ -113,6 +121,11 @@ export function build({ THREE, kit, scene, camera, aspect }) {
       }
       if (glass) {                                                      // a look left, a look right, nothing there
         look = f < 12 ? [-0.5, -0.1] : f < 24 ? [0.5, -0.1] : [0, 0.1]; lean = f < 12 ? -0.05 : f < 24 ? 0.05 : 0; if (f === 12 || f === 24 || f === 30) shut = 0.12;
+      }
+      if (keys) {                                                       // Home, End, Home, End
+        const q = f % 18, side = f % 36 < 18 ? 0 : 1, down = { 7: 0.5, 8: 1, 9: 1, 10: 0.5 }[q] ?? 0, lift = { 2: 0.3, 3: 0.6, 4: 0.8, 5: 0.8, 6: 0.4 }[q] ?? 0, hand = [left, right];
+        hand.forEach((a, i) => { const d = i ? 1 : -1; a.rotation.z = d * (i === side ? 0.7 * lift - 0.85 * down : 0.1); });
+        caps.forEach((g, i) => kit.squash(g, i === side ? 1 - 0.3 * down : 1)); lean = (side ? -1 : 1) * (0.06 * down - 0.03 * lift); look = [(side ? 0.45 : -0.45), -0.3]; if (f === 15 || f === 33) shut = 0.12;
       }
       if (does === 'peek') {                                          // asleep, one look round, a hopeful bounce, asleep again
         shut = f < 7 || f > 32 ? 0.1 : f === 7 || f === 32 ? 0.5 : f === 19 ? 0.1 : 1;
