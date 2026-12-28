@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- `render.mjs --clear` leaves out the paper behind a scene, so a still or a WebP is see-through round the clay. The title of the README is made with it, from `scripts/title.js`.
+
 ### Changed
 - After Keep it, the card says what it is doing while the film is made: three lumps of clay hop, it counts the pieces as they are shaped, and the heading says the film is being made until it is ready. In a gift it says so in the opener's language.
 - Picking another place is quick: while the card is open the other places are sculpted ahead, and a place you go back to is kept.
