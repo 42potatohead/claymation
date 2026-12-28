@@ -280,7 +280,7 @@ function sculptParts(name, seed) {
   return (STICKERS[name].parts?.() ?? []).map((p, i) => {
     let { f, box: b, line: edge, depth = 0.6, z = 0 } = p;
     if (edge) { const s = swell([edge], 64), f0 = cushion(sampleSwell(s), depth), k = s.cell * 3, t = depth * sqrt(s.peak); f = z ? op.move(f0, 0, 0, z) : f0; b = [s.bounds[0] - k, s.bounds[1] - k, z - t - k, s.bounds[2] + k, s.bounds[3] + k, z + t + k]; }
-    const mesh = makePiece(f, b, 0xffffff, { seed: seed + i * 5, scale: 3.4, detail: clamp(6 / min(b[3] - b[0], b[4] - b[1], b[5] - b[2]), 34, 52) }), g = mesh.geometry; mesh.material.dispose();
+    const mesh = makePiece(f, b, 0xffffff, { seed: seed + i * 5, scale: 3.4, detail: clamp(6 / min(b[3] - b[0], b[4] - b[1], b[5] - b[2]), edge ? 56 : 34, edge ? 60 : 52) }), g = mesh.geometry; mesh.material.dispose();
     return { g, color: p.color, tone: p.tone, gloss: p.gloss, pos: g.attributes.position.array, nrm: g.attributes.normal.array };
   });
 }
