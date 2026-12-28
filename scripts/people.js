@@ -12,6 +12,7 @@ export const PEOPLE = {
   devkappiushon: { color: 0xf0709c, ears: 'long', does: 'list', thing: 0xfff6e8 },               // everything a creature can do, written down
   AbdulJAbbarMahar: { color: 0xa9cc3b, ears: 'cat', does: 'page', thing: 0xfff6e8 },             // the island on a page, for people who use Vue
   'VSK-18': { color: 0x9b6a48, ears: 'none', does: 'mute', thing: 0xf0709c },             // Mute stays pressed
+  'hansliu-dev': { color: 0x7fc9ee, ears: 'round', does: 'frames', thing: 0x3a3d4d },             // one frame back, one frame on
   you: { color: 0xcfc3b4, ears: 'none', does: 'peek' },                                    // the lump that is still waiting for somebody
 };
 
@@ -51,8 +52,8 @@ export function build({ THREE, kit, scene, camera, aspect }) {
 
   // Arms turn at the shoulder.
   const arm = (s, to) => { const a = piece(sd.capsule([0, 0, 0], to, 0.09, 0.105), [-0.6, -0.6, -0.3, 0.6, 0.9, 0.5], color, clay(20 + s, { dents: 1 })); a.position.set(s * 0.4, 0.62, 0.05); body.add(a); return a; };
-  const up = does === 'cheer' || does === 'page', keys = does === 'keys', left = !lump && arm(-1, does === 'list' ? [0.1, -0.2, 0.42] : keys ? [-0.32, 0.06, 0.14] : up ? [0.05, 0.74, 0.14] : [-0.17, -0.24, 0.12]);
-  const right = !lump && arm(1, does === 'list' ? [-0.1, -0.2, 0.42] : keys ? [0.32, 0.06, 0.14] : does === 'search' ? [0.02, 0.06, 0.3] : up ? [-0.05, 0.74, 0.14] : does === 'wave' || does === 'light' ? [0.22, 0.3, 0.05] : [0.14, 0.02, 0.24]);
+  const up = does === 'cheer' || does === 'page', keys = does === 'keys', left = !lump && arm(-1, does === 'frames' ? [-0.02, -0.16, 0.46] : does === 'list' ? [0.1, -0.2, 0.42] : keys ? [-0.32, 0.06, 0.14] : up ? [0.05, 0.74, 0.14] : [-0.17, -0.24, 0.12]);
+  const right = !lump && arm(1, does === 'frames' ? [0.02, -0.16, 0.46] : does === 'list' ? [-0.1, -0.2, 0.42] : keys ? [0.32, 0.06, 0.14] : does === 'search' ? [0.02, 0.06, 0.3] : up ? [-0.05, 0.74, 0.14] : does === 'wave' || does === 'light' ? [0.22, 0.3, 0.05] : [0.14, 0.02, 0.24]);
 
   let shade, drops = [];
   if (does === 'umbrella') {
@@ -133,6 +134,17 @@ export function build({ THREE, kit, scene, camera, aspect }) {
     notes = [[-1, 0, 0x3f9be0], [1, 0.5, 0xf7b92b]].map(([s, by, c], i) => { const m = piece(op.union(op.rotateZ(sd.ellipsoid(0, 0, 0, 0.07, 0.052, 0.045), 0.35), sd.capsule([0.06, 0.02, 0], [0.06, 0.25, 0], 0.018, 0.018), sd.capsule([0.06, 0.25, 0], [0.13, 0.17, 0], 0.022, 0.016)), [-0.11, -0.1, -0.08, 0.18, 0.31, 0.08], c, clay(135 + i, { lumps: 0.2, dents: 0, detail: 80 })); scene.add(m); return { m, s, by }; });
   }
 
+  let film;
+  if (does === 'frames') {                                         // a strip of film, a ball one pose further in each picture
+    film = new THREE.Group(); film.position.set(0, 0.42, 0.47); body.add(film);
+    const W = 0.215, H = 0.17, holes = []; for (let i = -5; i <= 5; i++) for (const y of [-1, 1]) holes.push(sd.box(i * W / 2, y * 0.137, 0, 0.022, 0.017, 0.2, 0.01));
+    film.add(piece(op.carve(0.01, sd.box(0, 0, 0, W * 2.5 + 0.03, H, 0.028, 0.022), op.union(...holes)), [-0.8, -0.28, -0.08, 0.8, 0.28, 0.08], who.thing, clay(141, { lumps: 0.3, dents: 0, detail: 110 })));
+    for (let i = -2; i <= 2; i++) {
+      const pic = piece(sd.box(0, 0, 0, 0.092, 0.092, 0.016, 0.014), [-0.16, -0.16, -0.05, 0.16, 0.16, 0.05], 0xfff1d8, clay(144 + i, { lumps: 0.2, dents: 0, detail: 70 })); pic.position.set(i * W, 0, 0.03); film.add(pic);
+      const ball = piece(sd.sphere(0, 0, 0, 0.031), [-0.07, -0.07, -0.07, 0.07, 0.07, 0.07], 0xe2452f, clay(150 + i, { lumps: 0.2, dents: 0 })); ball.position.set(i * W + i * 0.016, [-0.05, 0.016, 0.046, 0.016, -0.05][i + 2], 0.044); film.add(ball);
+    }
+  }
+
   return {
     update(t) {
       const f = Math.round(t * 12) % LOOP; let s = 1 + 0.018 * wave(f, 2), shut = 1, look = [0, 0], y = 0, lean = 0;
@@ -174,6 +186,10 @@ export function build({ THREE, kit, scene, camera, aspect }) {
       if (does === 'mute') {
         for (const { m, s: side, by } of notes) { const q = (f / LOOP + by) % 1, near = q < 0.5 ? q * 2 : 1 - (q - 0.5) * 0.7; m.position.set(side * (0.79 - 0.14 * near) - 0.03, 0.68 + (q < 0.5 ? 0.12 * Math.sin(q * Math.PI * 4) : -1.1 * (q - 0.5) - 1.2 * (q - 0.5) ** 2), 0.1); m.rotation.z = q < 0.5 ? 0.15 * Math.sin(q * 25) : -side * (q - 0.5) * 2.6; m.scale.setScalar(Math.min(1, q * 9, (1 - q) * 9) || 0.001); }
         lean = 0.05 * wave(f, 2); look = f > 9 && f < 16 ? [-0.45, 0] : f > 27 && f < 34 ? [0.45, 0] : [0, 0]; if (f === 9 || f === 27) shut = 0.12;
+      }
+      if (film) {                                                       // on, on, back, back: one picture at a time, with a stop after each
+        const step = [0, -1, 0, 1][Math.floor(f / 9)], from = [1, 0, -1, 0][Math.floor(f / 9)], q = f % 9, k = [0.3, 0.8, 1.08][q] ?? 1, at = from + (step - from) * k;
+        film.position.x = at * 0.215; lean = -at * 0.04; look = [Math.sign(step - from) * (q < 4 ? 0.4 : 0.1), -0.4]; s = [0.97, 1.02, 1.01][q] ?? 1; if (f === 15 || f === 33) shut = 0.12;
       }
       if (does === 'peek') {                                          // asleep, one look round, a hopeful bounce, asleep again
         shut = f < 7 || f > 32 ? 0.1 : f === 7 || f === 32 ? 0.5 : f === 19 ? 0.1 : 1;
