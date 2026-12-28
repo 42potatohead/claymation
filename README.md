@@ -145,9 +145,10 @@ Your agent makes its films without a browser or a screen, and three.js 0.162 is 
 
 ## Come and help
 
-| <img src="gallery/people/fournarin.webp" width="200" alt="A red clay creature with cat ears, waving"> | <img src="gallery/people/flaviomartil.webp" width="200" alt="A green clay frog under a striped umbrella in the rain"> | <img src="gallery/people/Song-d-s.webp" width="200" alt="A blue clay creature hopping with a gold cup held over its head"> | <img src="gallery/people/you.webp" width="200" alt="A plain lump of clay that opens its eyes, looks round and gives a hopeful bounce"> |
-| :---: | :---: | :---: | :---: |
-| [fournarin](https://github.com/fournarin)<br>started it | [flaviomartil](https://github.com/flaviomartil)<br>Pad Hop's sounds, the rainy light | [Song-d-s](https://github.com/Song-d-s)<br>Pad Hop's best score | you?<br>[pick something small](https://github.com/fournarin/claymation/labels/good%20first%20issue) |
+| | | |
+| :---: | :---: | :---: |
+| <img src="gallery/people/fournarin.webp" width="200" alt="A red clay creature with cat ears, waving"><br>[fournarin](https://github.com/fournarin)<br>started it | <img src="gallery/people/flaviomartil.webp" width="200" alt="A green clay frog under a striped umbrella in the rain"><br>[flaviomartil](https://github.com/flaviomartil)<br>Pad Hop's sounds, the rainy light | <img src="gallery/people/Song-d-s.webp" width="200" alt="A blue clay creature hopping with a gold cup held over its head"><br>[Song-d-s](https://github.com/Song-d-s)<br>Pad Hop's best score |
+| <img src="gallery/people/MalcolmChen97.webp" width="200" alt="A purple clay creature holding a light bulb that comes on"><br>[MalcolmChen97](https://github.com/MalcolmChen97)<br>no more black pictures | <img src="gallery/people/you.webp" width="200" alt="A plain lump of clay that opens its eyes, looks round and gives a hopeful bounce"><br>you?<br>[pick something small](https://github.com/fournarin/claymation/labels/good%20first%20issue) |  |
 
 Get a pull request merged and you get a clay creature here too, with something from what you did.
 

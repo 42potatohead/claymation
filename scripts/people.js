@@ -5,6 +5,7 @@ export const PEOPLE = {
   fournarin: { color: 0xdf3b2c, ears: 'cat', does: 'wave' },
   flaviomartil: { color: 0x55a63a, ears: 'frog', does: 'umbrella', thing: 0xe2452f },      // the rainy light, and the sounds of a frog game
   'Song-d-s': { color: 0x2f8fdc, ears: 'none', does: 'cheer', thing: 0xf7b92b },               // the best score in Pad Hop, told right
+  MalcolmChen97: { color: 0x9a5bd0, ears: 'round', does: 'light', thing: 0xffcf2e },             // a light that isn't there says so, and no more black pictures
   you: { color: 0xcfc3b4, ears: 'none', does: 'peek' },                                    // the lump that is still waiting for somebody
 };
 
@@ -19,7 +20,7 @@ const wave = (f, n, by = 0) => Math.sin((f / LOOP * n + by) * Math.PI * 2);
 export function build({ THREE, kit, scene, camera, aspect }) {
   const { sd, op, piece, eye } = kit, who = PEOPLE[process.env.WHO || 'fournarin'], { color, ears, does } = who;
   const clay = (seed, more) => ({ seed, lumps: 0.8, dents: 2, detail: 60, floor: null, material: { hand: 1, boil: 0 }, ...more });
-  kit.frame(camera, aspect, { target: [who.does === 'umbrella' ? 0.1 : 0, 0.91, 0], dir: [0, 0.12, 1], width: 1.96, height: 2.0, fov: 16 });
+  kit.frame(camera, aspect, { target: [{ umbrella: 0.1, light: 0.16 }[who.does] ?? 0, 0.91, 0], dir: [0, 0.12, 1], width: 1.96, height: 2.0, fov: 16 });
 
   const all = new THREE.Group(); scene.add(all);
   const lump = does === 'peek';
@@ -45,7 +46,7 @@ export function build({ THREE, kit, scene, camera, aspect }) {
   // Arms turn at the shoulder.
   const arm = (s, to) => { const a = piece(sd.capsule([0, 0, 0], to, 0.09, 0.105), [-0.6, -0.6, -0.3, 0.6, 0.9, 0.5], color, clay(20 + s, { dents: 1 })); a.position.set(s * 0.4, 0.62, 0.05); body.add(a); return a; };
   const up = does === 'cheer', left = !lump && arm(-1, up ? [0.05, 0.74, 0.14] : [-0.17, -0.24, 0.12]);
-  const right = !lump && arm(1, up ? [-0.05, 0.74, 0.14] : does === 'wave' ? [0.22, 0.3, 0.05] : [0.14, 0.02, 0.24]);
+  const right = !lump && arm(1, up ? [-0.05, 0.74, 0.14] : does === 'wave' || does === 'light' ? [0.22, 0.3, 0.05] : [0.14, 0.02, 0.24]);
 
   let shade, drops = [];
   if (does === 'umbrella') {
@@ -62,6 +63,16 @@ export function build({ THREE, kit, scene, camera, aspect }) {
     const held = piece(cup, [-0.45, -0.2, -0.3, 0.45, 0.6, 0.3], who.thing, clay(51, { lumps: 0.4, dents: 1 })); held.scale.setScalar(0.78); held.position.set(0, 1.24, 0.12); body.add(held);
   }
 
+  let off, lit;
+  if (does === 'light') {                                           // a bulb in the hand, a plain one and one that is on, with its rays
+    const bulb = op.blend(0.06, sd.sphere(0, 0.26, 0, 0.19), sd.capsule([0, 0, 0], [0, 0.1, 0], 0.085, 0.1)), box = [-0.26, -0.12, -0.26, 0.26, 0.5, 0.26], hand = new THREE.Group();
+    const cap = piece(op.union(...[0, 1, 2].map((i) => sd.torus(0, -0.02 - i * 0.05, 0, 0.055, 0.035))), [-0.14, -0.2, -0.14, 0.14, 0.06, 0.14], 0x8d8a92, clay(61, { lumps: 0.2, dents: 0 }));
+    off = piece(bulb, box, 0xd9d2c8, clay(62, { lumps: 0.3 })); lit = new THREE.Group(); lit.add(piece(bulb, box, who.thing, clay(62, { lumps: 0.3 })));
+    lit.children[0].material.emissive.set(who.thing); lit.children[0].material.emissiveIntensity = 0.35;
+    for (let i = 0; i < 6; i++) { const a = (i - 2.5) * 0.62, u = [Math.sin(a), Math.cos(a)], at = (d) => [u[0] * d, 0.26 + u[1] * d, 0]; lit.add(piece(sd.capsule(at(0.28), at(0.37), 0.03, 0.03), [-0.45, -0.2, -0.08, 0.45, 0.72, 0.08], who.thing, clay(63 + i, { lumps: 0.2, dents: 0, detail: 70 }))); }
+    hand.add(cap, off, lit); hand.scale.setScalar(0.85); hand.position.set(0.64, 1.07, 0.12); body.add(hand);
+  }
+
   return {
     update(t) {
       const f = Math.round(t * 12) % LOOP; let s = 1 + 0.018 * wave(f, 2), shut = 1, look = [0, 0], y = 0, lean = 0;
@@ -73,6 +84,10 @@ export function build({ THREE, kit, scene, camera, aspect }) {
       if (up) {                                                         // two hops, then a proud sway
         const q = f % 9; if (f < 18) { y = [0, 0, 0.07, 0.13, 0.15, 0.12, 0.05, 0, 0][q]; s = [0.95, 0.88, 1.08, 1.03, 1, 1.03, 1.07, 0.86, 0.97][q]; } else lean = 0.05 * Math.sin((f - 18) / 18 * Math.PI * 4);
         if (f === 22 || f === 31) shut = 0.12;
+      }
+      if (off) {                                                        // off, a flicker, then on, and pleased about it
+        const on = f === 9 || f > 11; lit.visible = on; off.visible = !on; look = f < 30 ? [0.45, 0.2] : [0, 0]; if (f === 10 || f === 32) shut = 0.12;
+        s = { 12: 0.9, 13: 1.08, 14: 1.04 }[f] ?? s; y = { 13: 0.05, 14: 0.04 }[f] ?? 0; lean = f < 12 ? -0.03 : 0.03 * wave(f - 12, 3);
       }
       if (does === 'peek') {                                          // asleep, one look round, a hopeful bounce, asleep again
         shut = f < 7 || f > 32 ? 0.1 : f === 7 || f === 32 ? 0.5 : f === 19 ? 0.1 : 1;
