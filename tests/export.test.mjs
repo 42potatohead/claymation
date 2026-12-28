@@ -103,3 +103,11 @@ test('--obj writes a posed frame with colours baked into the vertices and a mate
   // The red H is in there: some vertex is clearly red.
   assert.ok(v.some((l) => { const [, , , , r, g, b] = l.split(' ').map(Number); return r > 0.6 && g < 0.4 && b < 0.4; }));
 });
+
+test('a scene saved as plain .js in a project with no "type" renders without Node warning about it', async () => {
+  const { spawnSync } = await import('node:child_process'), dir = fs.mkdtempSync(path.join(tmp, 'typeless-'));
+  fs.writeFileSync(path.join(dir, 'package.json'), '{ "name": "mine" }'); fs.copyFileSync(path.join(skill, 'assets/scenes/bunny.js'), path.join(dir, 'bunny.js'));
+  const r = spawnSync(process.execPath, [render, path.join(dir, 'bunny.js'), '--still', '0.5', '--width', '320', '--out', path.join(dir, 'bunny')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr); assert.ok(fs.existsSync(path.join(dir, 'bunny.png')));
+  assert.doesNotMatch(r.stderr, /MODULE_TYPELESS|Reparsing as ES module/);
+});

@@ -302,6 +302,11 @@ test('a gift card says every step of making the film in its own language', async
   for (const id of ['making', 'makingSay', 'makingCount', 'makingSlow', 'retry', 'filmState']) assert.match(page, new RegExp(`id="${id}"`), id);
 });
 
+test('every page of the site has an icon, so no browser asks for a /favicon.ico that is not there', () => {
+  const pages = fs.readdirSync(out, { recursive: true }).filter((f) => f.endsWith('.html'));
+  assert.ok(pages.length > 10); for (const f of pages) assert.match(fs.readFileSync(path.join(out, f), 'utf8'), /<link rel="icon"/, f);
+});
+
 test('the worker finds all of its files, three.js too', () => {
   const v = fs.readFileSync(path.join(out, 'index.html'), 'utf8').match(/\?v=([0-9a-f]{10})/)[1], home = path.join(out, `worker-${v}`), files = fs.readdirSync(home, { recursive: true }).filter((f) => f.endsWith('.js'));
   assert.ok(files.includes(path.join('draw', 'sculptor.js')));

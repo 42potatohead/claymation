@@ -9,6 +9,9 @@
 ### Fixed
 - Save the film or Save a picture pressed before the film was up did nothing. It now says it will save once the film is ready, and does.
 - On a slow phone, Draw one for me could come apart: the clay rose before the last lines were down, and the figure's legs stood up as a creature of their own.
+- Pages other than the front page had no icon, so browsers asked for a `/favicon.ico` the site does not have.
+- With three.js 186 or newer in a page, three.js warned on every stage that soft shadow maps are gone. The kit now asks for the shadow map those releases use anyway.
+- `npx claymation bunny.js --still` in a project whose package.json names no `"type"` printed a warning from Node about the module type. It no longer does.
 - When part of the film did not arrive, the card only showed a small note under the buttons. It now says the film did not come out and offers Try again.
 
 
