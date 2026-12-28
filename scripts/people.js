@@ -1,11 +1,13 @@
 // The clay creatures in the README, one for everybody who has helped, with nothing behind them.
-//   npm run gallery -- <login>     writes gallery/people/<login>.webp
-// To add somebody: a line here, then a cell in the README, with their GitHub picture beside the name. Give them something from what they did.
+//   npm run gallery -- <login>     writes gallery/people/<login>.webp, and their GitHub picture, round, to <login>.png
+// To add somebody: a line here, then a cell in the README like the others. Give them something from what they did.
 export const PEOPLE = {
   fournarin: { color: 0xdf3b2c, ears: 'cat', does: 'wave' },
   flaviomartil: { color: 0x55a63a, ears: 'frog', does: 'umbrella', thing: 0xe2452f },      // the rainy light, and the sounds of a frog game
   'Song-d-s': { color: 0x2f8fdc, ears: 'none', does: 'cheer', thing: 0xf7b92b },               // the best score in Pad Hop, told right
   MalcolmChen97: { color: 0x9a5bd0, ears: 'round', does: 'light', thing: 0xffcf2e },             // a light that isn't there says so, and no more black pictures
+  yuvvalhushcoder: { color: 0xf08a24, ears: 'long', does: 'sit', thing: 0xf3dfbd },             // the page for wrong links: "Someone sat on this page"
+  humoge7502: { color: 0x22a699, ears: 'round', does: 'search', thing: 0xf7b92b },               // a scene that isn't where you said
   you: { color: 0xcfc3b4, ears: 'none', does: 'peek' },                                    // the lump that is still waiting for somebody
 };
 
@@ -20,7 +22,7 @@ const wave = (f, n, by = 0) => Math.sin((f / LOOP * n + by) * Math.PI * 2);
 export function build({ THREE, kit, scene, camera, aspect }) {
   const { sd, op, piece, eye } = kit, who = PEOPLE[process.env.WHO || 'fournarin'], { color, ears, does } = who;
   const clay = (seed, more) => ({ seed, lumps: 0.8, dents: 2, detail: 60, floor: null, material: { hand: 1, boil: 0 }, ...more });
-  kit.frame(camera, aspect, { target: [{ umbrella: 0.1, light: 0.16 }[who.does] ?? 0, 0.91, 0], dir: [0, 0.12, 1], width: 1.96, height: 2.0, fov: 16 });
+  kit.frame(camera, aspect, { target: [{ umbrella: 0.1, light: 0.16 }[who.does] ?? 0, does === 'sit' ? 0.78 : 0.91, 0], dir: [0, 0.12, 1], width: 1.96, height: 2.0, fov: 16 });
 
   const all = new THREE.Group(); scene.add(all);
   const lump = does === 'peek';
@@ -46,7 +48,7 @@ export function build({ THREE, kit, scene, camera, aspect }) {
   // Arms turn at the shoulder.
   const arm = (s, to) => { const a = piece(sd.capsule([0, 0, 0], to, 0.09, 0.105), [-0.6, -0.6, -0.3, 0.6, 0.9, 0.5], color, clay(20 + s, { dents: 1 })); a.position.set(s * 0.4, 0.62, 0.05); body.add(a); return a; };
   const up = does === 'cheer', left = !lump && arm(-1, up ? [0.05, 0.74, 0.14] : [-0.17, -0.24, 0.12]);
-  const right = !lump && arm(1, up ? [-0.05, 0.74, 0.14] : does === 'wave' || does === 'light' ? [0.22, 0.3, 0.05] : [0.14, 0.02, 0.24]);
+  const right = !lump && arm(1, does === 'search' ? [0.02, 0.06, 0.3] : up ? [-0.05, 0.74, 0.14] : does === 'wave' || does === 'light' ? [0.22, 0.3, 0.05] : [0.14, 0.02, 0.24]);
 
   let shade, drops = [];
   if (does === 'umbrella') {
@@ -73,6 +75,20 @@ export function build({ THREE, kit, scene, camera, aspect }) {
     hand.add(cap, off, lit); hand.scale.setScalar(0.85); hand.position.set(0.64, 1.07, 0.12); body.add(hand);
   }
 
+  let seat, seatEyes;
+  if (does === 'sit') {                                            // a small somebody on top of a lump that did not ask for it
+    body.scale.setScalar(0.62);
+    seat = piece(sd.ellipsoid(0, 0.3, 0, 0.52, 0.3, 0.42), [-0.7, -0.1, -0.6, 0.7, 0.75, 0.6], who.thing, clay(71)); scene.add(seat);
+    seatEyes = [-1, 1].map((s) => { const e = eye(0.09, { pupilSize: 0.56 }); e.position.set(s * 0.11, 0.42, 0.32); seat.add(e); return e; });
+  }
+
+  let glass;
+  if (does === 'search') {                                         // a magnifying glass, and the eye behind it
+    glass = new THREE.Group(); glass.position.set(0.42, 0.68, 0.36); body.add(glass);
+    const ring = op.union(op.rotateX(sd.torus(0, 0, 0, 0.225, 0.04), Math.PI / 2)), rim = piece(ring, [-0.3, -0.3, -0.08, 0.3, 0.3, 0.08], who.thing, clay(81, { lumps: 0.3, dents: 0 })); rim.position.set(-0.265, 0.24, 0.16); glass.add(rim);
+    glass.add(piece(sd.capsule([0.05, -0.08, 0.06], [-0.1, 0.09, 0.15], 0.05, 0.04), [-0.25, -0.2, -0.05, 0.2, 0.2, 0.3], 0x7a4a2c, clay(82, { dents: 0 })));
+  }
+
   return {
     update(t) {
       const f = Math.round(t * 12) % LOOP; let s = 1 + 0.018 * wave(f, 2), shut = 1, look = [0, 0], y = 0, lean = 0;
@@ -89,6 +105,15 @@ export function build({ THREE, kit, scene, camera, aspect }) {
         const on = f === 9 || f > 11; lit.visible = on; off.visible = !on; look = f < 30 ? [0.45, 0.2] : [0, 0]; if (f === 10 || f === 32) shut = 0.12;
         s = { 12: 0.9, 13: 1.08, 14: 1.04 }[f] ?? s; y = { 13: 0.05, 14: 0.04 }[f] ?? 0; lean = f < 12 ? -0.03 : 0.03 * wave(f - 12, 3);
       }
+      if (seat) {                                                       // sat on, up, and sat on again
+        const flat = { 13: 0.62, 14: 0.8, 15: 1.02, 16: 1.12, 17: 1.04, 18: 1, 19: 0.98, 20: 0.8, 21: 0.42, 22: 0.46, 23: 0.54 }[f] ?? 0.52, up = { 13: 0.05, 14: 0.14, 15: 0.19, 16: 0.21, 17: 0.21, 18: 0.17, 19: 0.09 }[f] ?? 0;
+        s = { 11: 0.93, 12: 0.86, 13: 1.1, 14: 1.06, 18: 1.04, 19: 1.07, 20: 0.95, 21: 0.78, 22: 0.92, 23: 1.05 }[f] ?? 1; y = 0.6 * flat - 0.06 + up;
+        if (f === 4 || f === 21) shut = 0.12; look = f > 23 && f < 33 ? [0.45, 0] : [0, 0]; kit.squash(seat, flat);
+        for (const e of seatEyes) { e.scale.y = (f === 21 || f === 30 ? 0.12 : 1) / flat; e.scale.x = Math.sqrt(flat); e.rotation.set(f > 12 && f < 20 ? 0 : -0.45, 0, 0); }
+      }
+      if (glass) {                                                      // a look left, a look right, nothing there
+        look = f < 12 ? [-0.5, -0.1] : f < 24 ? [0.5, -0.1] : [0, 0.1]; lean = f < 12 ? -0.05 : f < 24 ? 0.05 : 0; if (f === 12 || f === 24 || f === 30) shut = 0.12;
+      }
       if (does === 'peek') {                                          // asleep, one look round, a hopeful bounce, asleep again
         shut = f < 7 || f > 32 ? 0.1 : f === 7 || f === 32 ? 0.5 : f === 19 ? 0.1 : 1;
         look = f < 14 ? [-0.5, 0.1] : f < 19 ? [0.5, 0.1] : [0, 0.15];
@@ -96,6 +121,7 @@ export function build({ THREE, kit, scene, camera, aspect }) {
       }
       all.position.y = y; all.rotation.z = lean; kit.squash(all, s);
       for (const e of eyes) { e.scale.y = shut; e.rotation.set(-look[1], look[0], 0); }
+      if (glass) eyes[1].scale.set(1.55, 1.55 * shut, 1.1);
     },
   };
 }
