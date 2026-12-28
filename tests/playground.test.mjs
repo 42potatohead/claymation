@@ -72,3 +72,14 @@ test('no scene the playground opens has a piece cut flat by its box', async () =
   }
   assert.deepEqual(cut, []);
 });
+
+test('the splitter announces its range and value, and Home and End move it to the ends', () => {
+  const html = read('site/playground/index.html'), js = read('site/playground/playground.js');
+  const tag = html.match(/<div id="splitter"[^>]*>/)[0];
+  assert.match(tag, /aria-valuemin="25"/, 'the splitter announces its range, 25 to 75');
+  assert.match(tag, /aria-valuemax="75"/, 'the splitter announces its range, 25 to 75');
+  assert.match(tag, /aria-valuenow="50"/, 'the splitter announces where it starts, at the CSS default of 50%');
+  assert.match(js, /e\.key === 'Home'\) split\(25\)/, 'Home moves the divider to 25');
+  assert.match(js, /e\.key === 'End'\) split\(75\)/, 'End moves the divider to 75');
+  assert.match(js, /split = \(pct\) => \{[\s\S]*?setAttribute\('aria-valuenow'/, 'split() keeps aria-valuenow in step, so a drag updates it too');
+});
