@@ -104,9 +104,10 @@
       if (g.score !== shown) { shown = g.score; $('score').textContent = g.score; }
       if (g.state === 'over' && !ended) {
         ended = true;
-        if (g.score > best) { best = g.score; localStorage.setItem('pad-hop-best', best); $('best').textContent = best; }
+        const newBest = g.score > best;
+        if (newBest) { best = g.score; localStorage.setItem('pad-hop-best', best); $('best').textContent = best; }
         if (!live.demo) (g.cause === 'splash' ? sound.splash() : sound.thud());
-        if (!live.demo) setTimeout(() => card(`<h1>${g.cause === 'splash' ? 'Splash!' : 'Into the reeds!'}</h1>${g.score} rows${g.score >= best && g.score > 0 ? ', your best yet' : ''}.<br>${touch ? 'Tap' : 'Press any arrow'} to go again.`), 700);
+        if (!live.demo) setTimeout(() => card(`<h1>${g.cause === 'splash' ? 'Splash!' : 'Into the reeds!'}</h1>${g.score} ${g.score === 1 ? 'row' : 'rows'}${newBest ? ', your best yet' : ''}.<br>${touch ? 'Tap' : 'Press any arrow'} to go again.`), 700);
       }
       if (g.state !== 'over') ended = false;
     };
