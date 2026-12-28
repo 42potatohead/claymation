@@ -1,0 +1,55 @@
+// Drives a real page in a real headless Chrome over the DevTools protocol, with no packages to install. Used by the
+// browser tests, which skip themselves where no Chrome is found (CHROME=path to point at one).
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import http from 'node:http'; import { spawn } from 'node:child_process';
+export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const types = { html: 'text/html; charset=utf-8', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', woff2: 'font/woff2', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', mp4: 'video/mp4', json: 'application/json', svg: 'image/svg+xml', glb: 'model/gltf-binary' };
+export function serve(dir, { delay = 0, fail = () => false } = {}) {
+  const hits = [];
+  const server = http.createServer(async (q, r) => {
+    const url = decodeURIComponent(q.url.split('?')[0]); hits.push(url); let f = path.join(dir, url); if (f.endsWith('/')) f += 'index.html';
+    if (server.fail(url)) { r.writeHead(503); return r.end(); }
+    if (server.delay) await wait(server.delay);
+    if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
+    r.writeHead(200, { 'content-type': types[f.split('.').pop()] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
+  }).listen(0);
+  server.delay = delay; server.fail = fail; server.hits = hits;
+  return new Promise((ok) => server.once('listening', () => ok(server)));
+}
+export const findChrome = () => [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find((f) => f && fs.existsSync(f));
+export async function launch({ chrome = findChrome(), extra = [] } = {}) {
+  const port = 9300 + Math.floor(Math.random() * 600), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clay-chrome-'));
+  const proc = spawn(chrome, ['--headless', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, '--no-sandbox', '--no-zygote', '--in-process-gpu', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-first-run', '--mute-audio', '--autoplay-policy=no-user-gesture-required', ...extra, 'about:blank'], { stdio: 'ignore' });
+  let ver; for (let i = 0; i < 100 && !ver; i++) { await wait(100); ver = await fetch(`http://127.0.0.1:${port}/json/version`).then((r) => r.json()).catch(() => null); }
+  if (!ver) throw new Error('Chrome did not start');
+  return { port, close: () => { proc.kill('SIGKILL'); setTimeout(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }), 500).unref?.(); }, open: () => openTab(port) };
+}
+async function openTab(port) {
+  const t = await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' }).then((r) => r.json());
+  const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise((r, no) => { ws.onopen = r; ws.onerror = no; });
+  let id = 0; const pend = new Map(), on = {}, logs = [];
+  ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) { const p = pend.get(d.id); pend.delete(d.id); d.error ? p[1](new Error(`${d.error.message}`)) : p[0](d.result); } else (on[d.method] || []).forEach((f) => f(d.params)); };
+  const send = (method, params = {}) => new Promise((a, b) => { pend.set(++id, [a, b]); ws.send(JSON.stringify({ id, method, params })); });
+  const listen = (m, f) => (on[m] ||= []).push(f);
+  await Promise.all(['Page.enable', 'Runtime.enable', 'Log.enable', 'Network.enable'].map((m) => send(m)));
+  listen('Runtime.exceptionThrown', (p) => logs.push(['exception', p.exceptionDetails.exception?.description ?? p.exceptionDetails.text]));
+  listen('Runtime.consoleAPICalled', (p) => { if (['error', 'warning', 'assert'].includes(p.type)) logs.push([p.type, p.args.map((a) => a.value ?? a.description ?? '').join(' ')]); });
+  listen('Log.entryAdded', (p) => { if (p.entry.level === 'error') logs.push(['log', `${p.entry.text} ${p.entry.url ?? ''}`]); });
+  const tab = {
+    send, listen, logs, ws, target: t,
+    async go(url, { init } = {}) { if (init) await send('Page.addScriptToEvaluateOnNewDocument', { source: init }); const done = new Promise((r) => listen('Page.loadEventFired', r)); await send('Page.navigate', { url }); await Promise.race([done, wait(30000)]); },
+    async js(expr, awaitPromise = true) { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; },
+    async until(expr, ms = 30000, step = 100) { const t0 = Date.now(); for (;;) { const v = await tab.js(expr).catch(() => false); if (v) return Date.now() - t0; if (Date.now() - t0 > ms) return -1; await wait(step); } },
+    async size(width, height, { mobile = false, scale = 1 } = {}) { await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile }); if (mobile) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); },
+    cpu: (rate) => send('Emulation.setCPUThrottlingRate', { rate }),
+    net: (o) => send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1, ...o }),
+    media: (features) => send('Emulation.setEmulatedMedia', { features }),
+    async shot(file, clip) { const r = await send('Page.captureScreenshot', { format: file.endsWith('.jpg') ? 'jpeg' : 'png', quality: 80, ...(clip && { clip: { ...clip, scale: 1 } }) }); fs.writeFileSync(file, Buffer.from(r.data, 'base64')); },
+    async mouse(type, x, y, buttons = 1) { await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : buttons, clickCount: 1, pointerType: 'mouse' }); },
+    async stroke(points, { gap = 12 } = {}) { const [x0, y0] = points[0]; await tab.mouse('mouseMoved', x0, y0, 0); await tab.mouse('mousePressed', x0, y0); for (const [x, y] of points.slice(1)) { await tab.mouse('mouseMoved', x, y); if (gap) await wait(gap); } const [x1, y1] = points.at(-1); await tab.mouse('mouseReleased', x1, y1); },
+    async touch(points, { gap = 12 } = {}) { const tp = ([x, y]) => [{ x, y, id: 1, radiusX: 4, radiusY: 4, force: 0.5 }]; await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: tp(points[0]) }); for (const p of points.slice(1)) { await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: tp(p) }); if (gap) await wait(gap); } await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); },
+    async click(sel) { const box = await tab.js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width > 0 && getComputedStyle(e).visibility !== 'hidden'] })()`); if (!box || !box[2]) throw new Error(`cannot click ${sel}`); await tab.mouse('mouseMoved', box[0], box[1], 0); await tab.mouse('mousePressed', box[0], box[1]); await tab.mouse('mouseReleased', box[0], box[1]); },
+    close() { ws.close(); return fetch(`http://127.0.0.1:${port}/json/close/${t.id}`).catch(() => {}); },
+  };
+  return tab;
+}
+export const circle = (cx, cy, r, n = 36, turns = 1.06) => Array.from({ length: n }, (_, i) => { const a = (i / (n - 1)) * Math.PI * 2 * turns; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; });

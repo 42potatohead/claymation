@@ -1,6 +1,15 @@
 # Changelog
 
-## 1.4.0
+## Unreleased
+
+### Changed
+- After Keep it, the card says what it is doing while the film is made: three lumps of clay hop, it counts the pieces as they are shaped, and the heading says the film is being made until it is ready. In a gift it says so in the opener's language.
+- Picking another place is quick: while the card is open the other places are sculpted ahead, and a place you go back to is kept.
+
+### Fixed
+- Save the film or Save a picture pressed before the film was up did nothing. It now says it will save once the film is ready, and does.
+- When part of the film did not arrive, the card only showed a small note under the buttons. It now says the film did not come out and offers Try again.
+
 
 ### Added
 - **Draw something and it comes alive.** The site's front page is a sheet of paper: draw a line and it swells into clay, opens its eyes and gets up. Pull limbs out of it, press it, draw it friends, then watch it play the lead in a clay pond, on a floating island or beside your own words in clay letters, and save the film.
