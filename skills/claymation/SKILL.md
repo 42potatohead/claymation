@@ -19,6 +19,7 @@ The kit in `assets/lib/` handles 2 to 4 for you. Your job is mostly 1: model the
 | Path | What it is |
 | --- | --- |
 | `assets/lib/claykit.js` | Shapes (`sd`, `op`), `sculpt`, `piece`, `strip`, the `clay` and `bead` materials, `eye`, `claySet` with light presets, `Clock`, `squash`, `hop`, `ease` and `frame` |
+| `assets/lib/claywasm.js` | In-memory WebAssembly SIMD128 (`f32x4`) SDF and Surface Nets engine used by `claykit.js` (falls back to JS automatically when unavailable) |
 | `assets/lib/claypost.js` | `clayLens`: tilt-shift focus band, vignette and grain |
 | `assets/lib/claystage.js` | `createStage`: the one stage core that the browser and the headless renderer both use |
 | `assets/lib/claytext.js` | `text` (words rolled or cut from clay, one mesh per letter) and `logo` (any SVG path as a clay slab), plus `textShape` and `logoShape` for the shapes alone |

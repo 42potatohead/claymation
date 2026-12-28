@@ -98,16 +98,61 @@ test('--clear --frames writes transparent PNG frames without webp or mp4', () =>
   assert.equal(frame0.data[3], 0, 'background corner alpha is 0');
 });
 
-test('sculpt() JIT + parallel pool matches uncompiled closure bit-for-bit across all ops', async () => {
+test('sculpt() WASM SIMD128 and JS JIT+parallel match uncompiled closure across all ops', async () => {
   const { sd, op, handmade, sculpt, sculpted, sea } = kit;
+  const openEdges = (g) => {
+    const idx = g.index.array, count = new Map();
+    for (let t = 0; t < idx.length; t += 3) {
+      for (const [a, b] of [[idx[t], idx[t + 1]], [idx[t + 1], idx[t + 2]], [idx[t + 2], idx[t]]]) {
+        const key = a < b ? `${a},${b}` : `${b},${a}`;
+        count.set(key, (count.get(key) || 0) + 1);
+      }
+    }
+    let open = 0;
+    for (const n of count.values()) if (n !== 2) open++;
+    return open;
+  };
   const assertSameGeo = (f, bounds, opts, label) => {
     const plain = (x, y, z) => f(x, y, z);
-    const gFast = sculpt(f, bounds, opts);
-    const gPlain = sculpt(plain, bounds, opts);
-    for (const attr of Object.keys(gPlain.attributes)) {
-      assert.deepEqual(gFast.attributes[attr].array, gPlain.attributes[attr].array, `${label}: ${attr}`);
+    const prevWasm = process.env.CLAY_SCULPT_WASM, prevCache = process.env.CLAY_SCULPT_CACHE;
+    process.env.CLAY_SCULPT_CACHE = '0';
+    try {
+      // 1. JS JIT + parallel fallback matches uncompiled closure bit-for-bit.
+      process.env.CLAY_SCULPT_WASM = '0';
+      const gJs = sculpt(f, bounds, opts);
+      const gPlain = sculpt(plain, bounds, opts);
+      for (const attr of Object.keys(gPlain.attributes)) {
+        assert.deepEqual(gJs.attributes[attr].array, gPlain.attributes[attr].array, `${label} (JS): ${attr}`);
+      }
+      assert.deepEqual(gJs.index.array, gPlain.index.array, `${label} (JS): index`);
+
+      // 2. WASM SIMD128 (f32x4) matches FP64 topology (no open holes) and stays within FP32 tolerance.
+      delete process.env.CLAY_SCULPT_WASM;
+      const gWasm = sculpt(f, bounds, opts);
+      assert.equal(openEdges(gWasm), openEdges(gPlain), `${label} (WASM): topology edge counts match reference`);
+      assert.equal(Boolean(gWasm.attributes.color), Boolean(gPlain.attributes.color), `${label} (WASM): color attribute presence`);
+      assert.ok(Math.abs(gWasm.attributes.position.count - gPlain.attributes.position.count) <= Math.max(4, gPlain.attributes.position.count * 0.005), `${label} (WASM): vertex count`);
+      if (gWasm.attributes.position.count === gPlain.attributes.position.count) {
+        const pA = gWasm.attributes.position.array, pB = gPlain.attributes.position.array;
+        const nA = gWasm.attributes.normal.array, nB = gPlain.attributes.normal.array;
+        let maxP = 0, maxN = 0;
+        for (let i = 0; i < pA.length; i++) {
+          maxP = Math.max(maxP, Math.abs(pA[i] - pB[i]));
+          maxN = Math.max(maxN, Math.abs(nA[i] - nB[i]));
+        }
+        assert.ok(maxP < 2e-4, `${label} (WASM): max pos diff ${maxP}`);
+        assert.ok(maxN < 3e-3, `${label} (WASM): max normal diff ${maxN}`);
+        if (gPlain.attributes.color) {
+          const cA = gWasm.attributes.color.array, cB = gPlain.attributes.color.array;
+          let maxC = 0;
+          for (let i = 0; i < cA.length; i++) maxC = Math.max(maxC, Math.abs(cA[i] - cB[i]));
+          assert.ok(maxC < 2e-3, `${label} (WASM): max ao diff ${maxC}`);
+        }
+      }
+    } finally {
+      if (prevWasm === undefined) delete process.env.CLAY_SCULPT_WASM; else process.env.CLAY_SCULPT_WASM = prevWasm;
+      if (prevCache === undefined) delete process.env.CLAY_SCULPT_CACHE; else process.env.CLAY_SCULPT_CACHE = prevCache;
     }
-    assert.deepEqual(gFast.index.array, gPlain.index.array, `${label}: index`);
   };
 
   // Exercise parallel pool (>150k grid cells), ao=1, handmade + dents + flats, and carve with ellipsoid.
@@ -123,19 +168,19 @@ test('sculpt() JIT + parallel pool matches uncompiled closure bit-for-bit across
   );
   assertSameGeo(fMain, [-0.45, 0, -0.45, 0.45, 0.6, 0.45], { detail: 64, ao: 1, floor: 0 }, 'main+parallel');
 
-  // Exercise every remaining AST primitive, transform, and modifier (plus ext closure + ao=0).
-  const extLeaf = (x, y, z) => Math.hypot(x - 0.1, y - 0.2, z) - 0.08;
-  const fOps = op.union(
+  // Exercise every remaining AST primitive, transform, and modifier (pure WASM + ext closure + ao=0).
+  const fAllPure = op.union(
     op.move(op.rotateX(op.rotateY(op.rotateZ(
       op.intersect(sd.torus(0, 0.2, 0, 0.16, 0.05), sd.cylinder(0, 0.02, 0, 0.22, 0.36, 0.02)),
       0.15), -0.2), 0.3), 0.05, 0.02, -0.03),
     op.scale(op.squash(op.inflate(op.skin(sd.cone(0, 0.02, 0, 0.14, 0.04, 0.32, 0.01), sd.sphere(0, 0.16, 0, 0.18), 0.02, 0.02), 0.01), 0.9, 0.02), 1.05, 0.95, 1.0),
-    op.folds(sd.drop(0.15, 0.05, 0, 0.1, 0.03, 0.22), [1, 0, 0], 0.12, 0.01, 3),
+    op.noise(op.folds(sd.drop(0.15, 0.05, 0, 0.1, 0.03, 0.22), [1, 0, 0], 0.12, 0.01, 3), 14, 0.008, 5),
     sd.coil([[-0.18, 0.05, 0], [-0.14, 0.15, 0.06], [-0.1, 0.25, -0.04]], 0.028, 0.018),
     sd.spiral(0, 0.22, 0.15, 0.02, 0.1, 0.018),
-    extLeaf,
   );
-  assertSameGeo(fOps, [-0.35, 0, -0.35, 0.35, 0.45, 0.35], { detail: 28, ao: 0 }, 'all-ops+ext');
+  assertSameGeo(fAllPure, [-0.35, 0, -0.35, 0.35, 0.45, 0.35], { detail: 28, ao: 0 }, 'all-ops-pure');
+  const extLeaf = (x, y, z) => Math.hypot(x - 0.1, y - 0.2, z) - 0.08;
+  assertSameGeo(op.union(fAllPure, extLeaf), [-0.35, 0, -0.35, 0.35, 0.45, 0.35], { detail: 28, ao: 0 }, 'all-ops+ext');
 
   // Rotation of op.intersect must preserve exact Euclidean AABB pruning in union/blend/carve/inflate.
   const ia = sd.box(0, 0, 0, 1, 10, 10, 0.01), ib = sd.box(0, 0, 0, 10, 1, 10, 0.01);
@@ -144,9 +189,83 @@ test('sculpt() JIT + parallel pool matches uncompiled closure bit-for-bit across
   assertSameGeo(op.blend(0.5, sd.sphere(2.2, 0, 0, 0.1), rotI), [-2.4, -2.4, -1.2, 2.4, 2.4, 1.2], { detail: 16, ao: 1 }, 'rotate-intersect-blend');
   assertSameGeo(op.carve(0.5, sd.sphere(2.2, 0, 0, 0.2), rotI), [-2.4, -2.4, -1.2, 2.4, 2.4, 1.2], { detail: 16, ao: 0 }, 'rotate-intersect-carve');
 
-  // Reversed-radii spiral and negative-k blend must stay bit-identical to uncompiled closures.
+  // Reversed-radii spiral, negative-k blend, k=0 hard seams, zero-length capsule, and fractional noise seed.
   assertSameGeo(op.union(sd.sphere(-0.22, 0, 0, 0.05), sd.spiral(0, 0, 0, 0.3, 0.05, 0.03)), [-0.4, -0.1, -0.4, 0.4, 0.1, 0.4], { detail: 24, ao: 0 }, 'spiral-reversed-radii');
   assertSameGeo(op.blend(-0.5, sd.sphere(-0.3, 0, 0, 0.2), sd.sphere(0.3, 0, 0, 0.2)), [-0.6, -0.3, -0.3, 0.6, 0.3, 0.3], { detail: 20, ao: 0 }, 'blend-neg-k');
+  assertSameGeo(
+    op.skin(
+      op.carve(0, op.blend(0, sd.sphere(0, 0, 0, 0.22), sd.capsule([0.1, 0, 0], [0.1, 0, 0], 0.14)), sd.box(0.15, 0, 0, 0.08, 0.08, 0.08, 0.01)),
+      sd.sphere(0, 0, 0, 0.25), 0.02, 0,
+    ),
+    [-0.35, -0.35, -0.35, 0.35, 0.35, 0.35], { detail: 24, ao: 0 }, 'k0-and-zero-capsule',
+  );
+  assertSameGeo(op.noise(sd.sphere(0, 0, 0, 0.2), 10, 0.015, 1.5), [-0.3, -0.3, -0.3, 0.3, 0.3, 0.3], { detail: 24, ao: 0 }, 'fractional-noise-seed');
+
+  // Empty mesh on single-threaded WASM with ao > 0 must still attach a 0-length color attribute (matching JS/parallel).
+  const gEmpty = sculpt(sd.sphere(10, 10, 10, 0.2), [-0.3, -0.3, -0.3, 0.3, 0.3, 0.3], { detail: 20, ao: 1 });
+  assert.equal(gEmpty.attributes.position.count, 0);
+  assert.ok(gEmpty.attributes.color && gEmpty.attributes.color.count === 0, 'empty WASM mesh keeps color attribute when ao > 0');
+
+  // Opt-in CLAY_SCULPT_CACHE=1 returns isolated copies and separates keys by params/backend while skipping ext closures.
+  const prevCacheEnv = process.env.CLAY_SCULPT_CACHE;
+  process.env.CLAY_SCULPT_CACHE = '1';
+  try {
+    const sph = sd.sphere(0, 0, 0, 0.2);
+    const bSph = [-0.3, -0.3, -0.3, 0.3, 0.3, 0.3];
+    const ga = sculpt(sph, bSph, { detail: 20, ao: 1 });
+    ga.attributes.position.array[0] = 999; // mutate returned buffer
+    const gb = sculpt(sph, bSph, { detail: 20, ao: 1 });
+    assert.notEqual(gb.attributes.position.array[0], 999, 'cache hit returns isolated TypedArray copy');
+    const gc = sculpt(sph, bSph, { detail: 20, ao: 0 });
+    assert.equal(gc.attributes.color, undefined, 'cache separates ao=0 vs ao=1');
+    let extCalls = 0;
+    const extCounted = (x, y, z) => { extCalls++; return Math.hypot(x, y, z) - 0.2; };
+    sculpt(extCounted, bSph, { detail: 12, ao: 0 });
+    const afterFirst = extCalls;
+    sculpt(extCounted, bSph, { detail: 12, ao: 0 });
+    assert.ok(extCalls > afterFirst, 'ext closure is never cached by sculptCache');
+  } finally {
+    if (prevCacheEnv === undefined) delete process.env.CLAY_SCULPT_CACHE; else process.env.CLAY_SCULPT_CACHE = prevCacheEnv;
+  }
+
+  // Float32 reciprocal overflow (tiny capsule/carve/blend) must fall back to JS cleanly with finite vertices.
+  const tinyCap = sculpt(sd.capsule([0, 0, 0], [1e-22, 0, 0], 0.2), [-0.3, -0.3, -0.3, 0.3, 0.3, 0.3], { detail: 16, ao: 0 });
+  assert.ok(tinyCap.attributes.position.count > 100);
+  assert.equal(openEdges(tinyCap), 0);
+  for (const v of tinyCap.attributes.position.array) assert.ok(Number.isFinite(v), 'tiny capsule position finite');
+  const tinyCarve = sculpt(op.carve(1e-40, sd.sphere(0, 0, 0, 0.22), sd.sphere(0.14, 0, 0, 0.14)), [-0.3, -0.3, -0.3, 0.3, 0.3, 0.3], { detail: 16, ao: 0 });
+  assert.ok(tinyCarve.attributes.position.count > 100);
+  for (const v of tinyCarve.attributes.position.array) assert.ok(Number.isFinite(v), 'tiny carve position finite');
+
+  // Shared-node DAG (> 2000 expanded nodes) must hit node budget in isPureAst without hanging JSON.stringify.
+  let dag = sd.sphere(0, 0, 0, 0.2);
+  for (let i = 0; i < 12; i++) dag = op.union(dag, op.move(dag, 0.001, 0, 0));
+  const prevDagCache = process.env.CLAY_SCULPT_CACHE;
+  process.env.CLAY_SCULPT_CACHE = '1';
+  try {
+    const tDag0 = performance.now();
+    const gDag = sculpt(dag, [-0.3, -0.3, -0.3, 0.3, 0.3, 0.3], { detail: 4, ao: 0 });
+    assert.ok(performance.now() - tDag0 < 1000, 'DAG hits node budget without hang');
+    assert.ok(gDag.attributes.position.count > 0);
+  } finally {
+    if (prevDagCache === undefined) delete process.env.CLAY_SCULPT_CACHE; else process.env.CLAY_SCULPT_CACHE = prevDagCache;
+  }
+
+  // Meshes with <= 65535 vertices must use Uint16Array indices (WebGL1 compatible) in both WASM and JS.
+  const gSmallWasm = sculpt(sd.sphere(0, 0, 0, 0.2), [-0.3, -0.3, -0.3, 0.3, 0.3, 0.3], { detail: 24, ao: 0 });
+  assert.ok(gSmallWasm.index.array instanceof Uint16Array, 'WASM small mesh uses Uint16Array index');
+  assert.ok(gSmallWasm.attributes.position.count > 100);
+  const gSmallPlain = sculpt((x, y, z) => Math.hypot(x, y, z) - 0.2, [-0.3, -0.3, -0.3, 0.3, 0.3, 0.3], { detail: 24, ao: 0 });
+  assert.ok(gSmallPlain.index.array instanceof Uint16Array, 'JS small mesh uses Uint16Array index');
+
+  // Large vidCells (> 3.1M fixed region) followed by a normal sculpt must never corrupt fixed vid table.
+  const gHuge = sculpt(sd.sphere(0, 0, 0, 0.3), [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5], { detail: 148, maxSamples: 3.6e6, ao: 0 });
+  assert.ok(gHuge.attributes.position.count > 10000);
+  const gAfterHuge = sculpt(sd.sphere(0, 0, 0, 0.2), [-0.3, -0.3, -0.3, 0.3, 0.3, 0.3], { detail: 28, ao: 0 });
+  assert.equal(openEdges(gAfterHuge), 0, 'post-huge sculpt has intact topology');
+  for (let i = 0; i < gAfterHuge.index.array.length; i++) {
+    assert.ok(gAfterHuge.index.array[i] < gAfterHuge.attributes.position.count, 'post-huge index in bounds');
+  }
 
   // Non-numeric / injection-like parameters must never execute code.
   globalThis.__clayInjected = false;
@@ -235,6 +354,38 @@ test('--still --crop draws at ss resolution and --loopcheck succeeds on looping 
 
   const lcOut = render(bunny, '--size', '120x90', '--loopcheck', '--out', path.join(tmp, 'lc'));
   assert.match(lcOut, /loop closes/);
+});
+
+
+test('single-threaded WASM mem.grow() overflow and CSP-blocked WASM fallback stay intact', () => {
+  // 1. Force single-threaded WASM (CLAY_SCULPT_THREADS=1) with dense surface triggering vertsSlab overflow + mem.grow().
+  const out = execFileSync(process.execPath, ['-e', `
+    import { sd, op, sculpt } from ${JSON.stringify(pathToFileURL(path.join(skill, 'assets/lib/claykit.js')).href)};
+    const s = [];
+    for (let x = -0.36; x <= 0.361; x += 0.12)
+      for (let y = -0.36; y <= 0.361; y += 0.12)
+        for (let z = -0.36; z <= 0.361; z += 0.12)
+          s.push(sd.sphere(x, y, z, 0.045));
+    const g = sculpt(op.union(...s), [-0.45, -0.45, -0.45, 0.45, 0.45, 0.45], { detail: 56, ao: 0 });
+    console.log(g.attributes.position.count, g.index.count, g.index.array.constructor.name);
+  `], { env: { ...process.env, CLAY_SCULPT_THREADS: '1', CLAY_SCULPT_CACHE: '0' }, encoding: 'utf8' }).trim();
+  const [verts, indices] = out.split(' ').map(Number);
+  assert.ok(verts > 35000, `expected >35k verts after single-threaded mem.grow() overflow, got ${out}`);
+  assert.ok(indices > 100000, `expected >100k indices after mem.grow(), got ${out}`);
+
+  // 2. Simulate strict CSP blocking WebAssembly.Module; sculpt() must fall back cleanly to JS with 0 errors.
+  const cspOut = execFileSync(process.execPath, ['-e', `
+    const OrigMod = WebAssembly.Module;
+    let calls = 0;
+    WebAssembly.Module = function() { calls++; throw new WebAssembly.CompileError('CSP blocked'); };
+    const { sd, sculpt } = await import(${JSON.stringify(pathToFileURL(path.join(skill, 'assets/lib/claykit.js')).href)});
+    const g1 = sculpt(sd.sphere(0, 0, 0, 0.2), [-0.3, -0.3, -0.3, 0.3, 0.3, 0.3], { detail: 16, ao: 0 });
+    const g2 = sculpt(sd.sphere(0, 0, 0, 0.2), [-0.3, -0.3, -0.3, 0.3, 0.3, 0.3], { detail: 16, ao: 0 });
+    console.log(g1.attributes.position.count, g2.attributes.position.count, calls);
+  `], { env: { ...process.env, CLAY_SCULPT_CACHE: '0' }, encoding: 'utf8' }).trim();
+  const [v1, v2, calls] = cspOut.split(' ').map(Number);
+  assert.ok(v1 > 50 && v1 === v2, `CSP fallback produced valid mesh: ${cspOut}`);
+  assert.equal(calls, 1, `CSP compile block latched after 1 attempt, got ${calls}`);
 });
 
 test('clayLens preserves EffectComposer contract on WebGL2 (renderToScreen, deltaTime, MaskPass, setSize, reset, dispose, samples=0)', async (t) => {
@@ -362,6 +513,7 @@ test('clayLens preserves EffectComposer contract on WebGL2 (renderToScreen, delt
     };
     const m4 = runMasked(4), m0 = runMasked(0);
     if (renderer.capabilities.isWebGL2) assert.notDeepEqual(m4, m0, 'samples=4 keeps real MSAA edges under MaskPass');
+
 
     // Normal on-screen fastPost frame followed by disabling RenderPass preserves the rendered frame (not blank).
     const testFreeze = (samples) => {

@@ -40,7 +40,7 @@ export async function use(renderer: THREE.WebGLRenderer) {
 export function tallAndCost(camera: THREE.PerspectiveCamera, kit: SceneContext['kit']) {
   kit.frame(camera, 9 / 16, { target: [0, 0.4, 0], width: 6, height: 3, tallDir: [0, 0.8, 1], tallTarget: [0, 0.2, 0.3], tallWidth: 2.6, tallHeight: 4 });
   const cone = kit.sd.cone(0, 0, 0, 0.3, 0, 0.6, 0.05), drop = kit.sd.drop(0, 0, 0, 0.1, 0.02, 0.2);
-  const g = kit.sculpt(kit.op.union(cone, drop), [-0.4, 0, -0.4, 0.4, 0.7, 0.4]);
+  const g = kit.sculpt(kit.op.noise(kit.op.union(cone, drop), 12, 0.01, 2), [-0.4, 0, -0.4, 0.4, 0.7, 0.4]);
   const ms: number | undefined = kit.sculptCost(g)?.ms;
   return ms;
 }

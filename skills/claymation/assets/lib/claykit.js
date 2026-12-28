@@ -12,6 +12,7 @@
 // headless in Node (scripts/render.mjs).
 
 import * as THREE from 'three';
+import { carveWasm } from './claywasm.js';
 
 // ---------------------------------------------------------------------------------------------------------------
 // 1. Shapes: signed distance functions. A shape is a function (x, y, z) -> distance, negative inside.
@@ -50,7 +51,7 @@ const aabbRotate = (b, axis, a) => {
 
 export const sd = {
   sphere: (cx, cy, cz, r) => tag(
-    (x, y, z) => Math.hypot(x - cx, y - cy, z - cz) - r,
+    (x, y, z) => { const dx = x - cx, dy = y - cy, dz = z - cz; return Math.sqrt(dx * dx + dy * dy + dz * dz) - r; },
     { t: 'sphere', cx, cy, cz, r, bb: [cx - r, cy - r, cz - r, cx + r, cy + r, cz + r] },
   ),
 
@@ -59,8 +60,9 @@ export const sd = {
     return tag(
       (x, y, z) => {
         const px = (x - cx) / rx, py = (y - cy) / ry, pz = (z - cz) / rz;
-        const k0 = Math.hypot(px, py, pz);
-        const k1 = Math.hypot(px / rx, py / ry, pz / rz);
+        const k0 = Math.sqrt(px * px + py * py + pz * pz);
+        const qx = px / rx, qy = py / ry, qz = pz / rz;
+        const k1 = Math.sqrt(qx * qx + qy * qy + qz * qz);
         return k1 === 0 ? -rMin : (k0 * (k0 - 1)) / k1;
       },
       { t: 'ellipsoid', cx, cy, cz, rx, ry, rz, rMin, bb: null },
@@ -74,8 +76,9 @@ export const sd = {
     return tag(
       (x, y, z) => {
         const pax = x - ax, pay = y - ay, paz = z - az;
-        const h = Math.max(0, Math.min(1, (pax * bax + pay * bay + paz * baz) / bb));
-        return Math.hypot(pax - bax * h, pay - bay * h, paz - baz * h) - (ra + dr * h);
+        const h = bb > 0 ? Math.max(0, Math.min(1, (pax * bax + pay * bay + paz * baz) / bb)) : 0;
+        const dx = pax - bax * h, dy = pay - bay * h, dz = paz - baz * h;
+        return Math.sqrt(dx * dx + dy * dy + dz * dz) - (ra + dr * h);
       },
       { t: 'capsule', ax, ay, az, bax, bay, baz, bb2: bb, ra, dr, bb: [Math.min(ax, b[0]) - mr, Math.min(ay, b[1]) - mr, Math.min(az, b[2]) - mr, Math.max(ax, b[0]) + mr, Math.max(ay, b[1]) + mr, Math.max(az, b[2]) + mr] },
     );
@@ -85,8 +88,8 @@ export const sd = {
   box: (cx, cy, cz, hx, hy, hz, r) => tag(
     (x, y, z) => {
       const qx = Math.abs(x - cx) - hx + r, qy = Math.abs(y - cy) - hy + r, qz = Math.abs(z - cz) - hz + r;
-      const o = Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0));
-      return o + Math.min(Math.max(qx, qy, qz), 0) - r;
+      const mx = qx > 0 ? qx : 0, my = qy > 0 ? qy : 0, mz = qz > 0 ? qz : 0;
+      return Math.sqrt(mx * mx + my * my + mz * mz) + Math.min(Math.max(qx, qy, qz), 0) - r;
     },
     { t: 'box', cx, cy, cz, hx, hy, hz, r, bb: [cx - hx, cy - hy, cz - hz, cx + hx, cy + hy, cz + hz] },
   ),
@@ -94,8 +97,9 @@ export const sd = {
   // A ring or donut lying flat (in xz), major radius R, tube radius r.
   torus: (cx, cy, cz, R, r) => tag(
     (x, y, z) => {
-      const q = Math.hypot(x - cx, z - cz) - R;
-      return Math.hypot(q, y - cy) - r;
+      const dx = x - cx, dz = z - cz, dy = y - cy;
+      const q = Math.sqrt(dx * dx + dz * dz) - R;
+      return Math.sqrt(q * q + dy * dy) - r;
     },
     { t: 'torus', cx, cy, cz, R, r, bb: [cx - R - r, cy - r, cz - R - r, cx + R + r, cy + r, cz + R + r] },
   ),
@@ -103,8 +107,10 @@ export const sd = {
   // A rounded cylinder standing on y: a puck, a plate, a stem, a tower.
   cylinder: (cx, cy, cz, radius, halfHeight, r) => tag(
     (x, y, z) => {
-      const dx = Math.hypot(x - cx, z - cz) - radius + r, dy = Math.abs(y - cy) - halfHeight + r;
-      return Math.min(Math.max(dx, dy), 0) + Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) - r;
+      const rx = x - cx, rz = z - cz;
+      const dx = Math.sqrt(rx * rx + rz * rz) - radius + r, dy = Math.abs(y - cy) - halfHeight + r;
+      const mx = dx > 0 ? dx : 0, my = dy > 0 ? dy : 0;
+      return Math.min(dx > dy ? dx : dy, 0) + Math.sqrt(mx * mx + my * my) - r;
     },
     { t: 'cylinder', cx, cy, cz, radius, halfHeight, r, bb: [cx - radius, cy - halfHeight, cz - radius, cx + radius, cy + halfHeight, cz + radius] },
   ),
@@ -119,7 +125,7 @@ export const sd = {
     const yLo = Math.min(cy, my - Math.abs(hh) - r), yHi = Math.max(cy + h, my + Math.abs(hh) + r);
     return tag(
       (x, y, z) => {
-        const qx = Math.hypot(x - cx, z - cz), qy = y - my;
+        const rx = x - cx, rz = z - cz, qx = Math.sqrt(rx * rx + rz * rz), qy = y - my;
         const ax = qx - Math.min(qx, qy < 0 ? r1 : r2), ay = Math.abs(qy) - hh;
         const t = Math.max(0, Math.min(1, ((r2 - qx) * k2x + (hh - qy) * k2y) / k2));
         const bx = qx - r2 + k2x * t, by = qy - hh + k2y * t;
@@ -171,16 +177,18 @@ export const sd = {
     const ebx = Math.cos(capB - Math.PI) * b * capB, ebz = Math.sin(capB - Math.PI) * b * capB;
     return tag(
       (x, y, z) => {
-        const dx = x - cx, dy = y - cy, dz = z - cz, r = Math.hypot(dx, dz), th = Math.atan2(dz, dx) + Math.PI;
+        const dx = x - cx, dy = y - cy, dz = z - cz, r = Math.sqrt(dx * dx + dz * dz), th = Math.atan2(dz, dx) + Math.PI;
         let best = Infinity;
         const n0 = Math.floor((r / b - th) / (Math.PI * 2));
         for (let n = n0 - 1; n <= n0 + 1; n++) {
           const ang = th + n * Math.PI * 2, rr = b * ang;
           if (rr < r0 - 1e-6 || rr > r1 + 1e-6) continue;
-          best = Math.min(best, Math.hypot(r - rr, dy) - tube);
+          const dr = r - rr;
+          best = Math.min(best, Math.sqrt(dr * dr + dy * dy) - tube);
         }
-        best = Math.min(best, Math.hypot(dx - eax, dy, dz - eaz) - tube);
-        best = Math.min(best, Math.hypot(dx - ebx, dy, dz - ebz) - tube);
+        const ax = dx - eax, az = dz - eaz, bx = dx - ebx, bz = dz - ebz;
+        best = Math.min(best, Math.sqrt(ax * ax + dy * dy + az * az) - tube);
+        best = Math.min(best, Math.sqrt(bx * bx + dy * dy + bz * bz) - tube);
         return best;
       },
       { t: 'spiral', cx, cy, cz, r0, r1, tube, b, eax, eaz, ebx, ebz, bb: [cx - mr - tube - 1e-6, cy - tube, cz - mr - tube - 1e-6, cx + mr + tube + 1e-6, cy + tube, cz + mr + tube + 1e-6] },
@@ -206,8 +214,9 @@ export const op = {
       (x, y, z) => {
         let d = f[0](x, y, z);
         for (let i = 1; i < f.length; i++) {
-          const e = f[i](x, y, z), h = Math.max(k - Math.abs(d - e), 0) / k;
-          d = Math.min(d, e) - h * h * k * 0.25;
+          const e = f[i](x, y, z);
+          if (k !== 0) { const h = Math.max(k - Math.abs(d - e), 0) / k; d = Math.min(d, e) - h * h * k * 0.25; }
+          else d = Math.min(d, e);
         }
         return d;
       },
@@ -218,7 +227,9 @@ export const op = {
     const ca = a?.[SDF] || { t: 'ext', fn: a, bb: null }, cb = b?.[SDF] || { t: 'ext', fn: b, bb: null };
     return tag(
       (x, y, z) => { // a with b scooped out (a mouth, a hole, a dent from a tool)
-        const d1 = a(x, y, z), d2 = -b(x, y, z), h = Math.max(k - Math.abs(d1 - d2), 0) / k;
+        const d1 = a(x, y, z), d2 = -b(x, y, z);
+        if (k === 0) return Math.max(d1, d2);
+        const h = Math.max(k - Math.abs(d1 - d2), 0) / k;
         return Math.max(d1, d2) + h * h * k * 0.25;
       },
       { t: 'carve', k, a: ca, b: cb, bb: ca.bb },
@@ -239,7 +250,9 @@ export const op = {
     const ca = base?.[SDF] || { t: 'ext', fn: base, bb: null }, cb = region?.[SDF] || { t: 'ext', fn: region, bb: null };
     return tag(
       (x, y, z) => {
-        const d1 = base(x, y, z) - thickness, d2 = region(x, y, z), h = Math.max(k - Math.abs(d1 - d2), 0) / k;
+        const d1 = base(x, y, z) - thickness, d2 = region(x, y, z);
+        if (k === 0) return Math.max(d1, d2);
+        const h = Math.max(k - Math.abs(d1 - d2), 0) / k;
         return Math.max(d1, d2) + h * h * k * 0.25;
       },
       { t: 'skin', a: ca, b: cb, thickness, k, bb: cb.bb },
@@ -280,6 +293,15 @@ export const op = {
         return f(x, y, z) - depth * (0.5 + 0.5 * Math.cos(u * Math.PI * 2)) ** 2;
       },
       { t: 'folds', ch, a, spacing, depth, seed, bb: null },
+    );
+  },
+  // Fine surface displacement by 3D value noise (moss cushions, rough stone, wool): pushes the surface out/in by
+  // `amount` at frequency `scale`. Compiled into the SDF AST so noisy pieces stay fast and parallel.
+  noise: (f, scale = 8, amount = 0.015, seed = 1) => {
+    const ch = f?.[SDF] || { t: 'ext', fn: f, bb: null };
+    return tag(
+      (x, y, z) => f(x, y, z) - amount * vnoise(x * scale, y * scale, z * scale, seed),
+      { t: 'noise', ch, scale, amount, seed, bb: aabbExpand(ch.bb, Math.abs(amount)) },
     );
   },
   // Squash a shape by bulging it sideways as it gets shorter (sy < 1 squashes, > 1 stretches) about the base y0.
@@ -355,15 +377,17 @@ export function handmade(f, { seed = 1, size = 0.35, amount = 0.012, dents = 0, 
       for (const c of cuts) {
         // The plane bends away past the thumb's reach, so it can't slice off another part of a curled shape.
         const ex = x - c.p[0], ey = y - c.p[1], ez = z - c.p[2];
-        let e = ex * c.n[0] + ey * c.n[1] + ez * c.n[2] + c.depth - 1.2 * Math.max(0, Math.hypot(ex, ey, ez) - c.reach);
+        let e = ex * c.n[0] + ey * c.n[1] + ez * c.n[2] + c.depth - 1.2 * Math.max(0, Math.sqrt(ex * ex + ey * ey + ez * ez) - c.reach);
         // nor go deeper than a thumb would where the surface bulges up beside it
         e = Math.min(e, d + c.depth * 1.5);
         if (e > d - c.k) { const h = Math.max(c.k - Math.abs(d - e), 0) / c.k; d = Math.max(d, e) + h * h * c.k * 0.25; }
       }
       d += amount * (vnoise(x * s, y * s, z * s, seed) * 0.75 + vnoise(x * s * 2.3, y * s * 2.3, z * s * 2.3, seed + 9) * 0.25);
+      const invDentSq = 1 / (dentSize * dentSize);
       for (const p of pres) {
-        const q = Math.hypot(x - p[0], y - p[1], z - p[2]) / dentSize;
-        if (q < 1) d += amount * 1.6 * (1 - q * q) * (1 - q * q);
+        const dx = x - p[0], dy = y - p[1], dz = z - p[2];
+        const q2 = (dx * dx + dy * dy + dz * dz) * invDentSq;
+        if (q2 < 1) d += amount * 1.6 * (1 - q2) * (1 - q2);
       }
       return d;
     },
@@ -379,20 +403,27 @@ export function handmade(f, { seed = 1, size = 0.35, amount = 0.012, dents = 0, 
 // Compile an SDF AST (and bounds clamp) into one flat monomorphic JS function with exact AABB pruning and hoisted
 // constants. Real JS functions (shared with Node workers via Function.prototype.toString()) avoid duplicated
 // stringified kernels. Validates every numeric literal before codegen, caps AST expansion, and falls back cleanly
-// when CSP disallows dynamic code generation. Keeps exact Math.hypot arithmetic so every vertex is bit-identical.
+// when CSP disallows dynamic code generation. Uses Math.sqrt arithmetic matching the uncompiled closures.
 function evalCoil(runs, x, y, z) {
   let d = Infinity;
   for (let ri = 0; ri < runs.length; ri++) {
     const r = runs[ri];
-    if (Math.hypot(x - r.c[0], y - r.c[1], z - r.c[2]) - r.bound >= d) continue;
+    const rLim = d + r.bound;
+    if (rLim <= 0) continue;
+    const rdx = x - r.c[0], rdy = y - r.c[1], rdz = z - r.c[2];
+    if (rdx * rdx + rdy * rdy + rdz * rdz >= rLim * rLim) continue;
     const segs = r.segs;
     for (let si = 0; si < segs.length; si++) {
       const s = segs[si];
-      if (Math.hypot(x - s.c[0], y - s.c[1], z - s.c[2]) - s.bound < d) {
+      const sLim = d + s.bound;
+      if (sLim <= 0) continue;
+      const sdx = x - s.c[0], sdy = y - s.c[1], sdz = z - s.c[2];
+      if (sdx * sdx + sdy * sdy + sdz * sdz < sLim * sLim) {
         const pax = x - s.ax, pay = y - s.ay, paz = z - s.az;
-        let h = (pax * s.bax + pay * s.bay + paz * s.baz) / s.bb2;
+        let h = s.bb2 > 0 ? (pax * s.bax + pay * s.bay + paz * s.baz) / s.bb2 : 0;
         if (h < 0) h = 0; else if (h > 1) h = 1;
-        const e = Math.hypot(pax - s.bax * h, pay - s.bay * h, paz - s.baz * h) - (s.ra + s.dr * h);
+        const ex = pax - s.bax * h, ey = pay - s.bay * h, ez = paz - s.baz * h;
+        const e = Math.sqrt(ex * ex + ey * ey + ez * ez) - (s.ra + s.dr * h);
         if (e < d) d = e;
       }
     }
@@ -423,51 +454,60 @@ function compileSDF(ast, bounds, extFns, vnoiseFn, evalCoilFn) {
     if (++nodes > 2000) throw new RangeError('SDF AST budget exceeded');
     const out = v();
     switch (n.t) {
-      case 'sphere':
-        lines.push(`const ${out} = Math.hypot(${vx} - ${N(n.cx)}, ${vy} - ${N(n.cy)}, ${vz} - ${N(n.cz)}) - ${N(n.r)};`);
+      case 'sphere': {
+        const dx = v(), dy = v(), dz = v();
+        lines.push(`const ${dx} = ${vx} - ${N(n.cx)}, ${dy} = ${vy} - ${N(n.cy)}, ${dz} = ${vz} - ${N(n.cz)}, ${out} = Math.sqrt(${dx} * ${dx} + ${dy} * ${dy} + ${dz} * ${dz}) - ${N(n.r)};`);
         return out;
+      }
       case 'ellipsoid': {
-        const px = v(), py = v(), pz = v(), k0 = v(), k1 = v(), mn = Math.min(n.rx, n.ry, n.rz);
+        const px = v(), py = v(), pz = v(), qx = v(), qy = v(), qz = v(), k0 = v(), k1 = v(), mn = Math.min(n.rx, n.ry, n.rz);
         lines.push(
           `const ${px} = (${vx} - ${N(n.cx)}) / ${N(n.rx)}, ${py} = (${vy} - ${N(n.cy)}) / ${N(n.ry)}, ${pz} = (${vz} - ${N(n.cz)}) / ${N(n.rz)};`,
-          `const ${k0} = Math.hypot(${px}, ${py}, ${pz}), ${k1} = Math.hypot(${px} / ${N(n.rx)}, ${py} / ${N(n.ry)}, ${pz} / ${N(n.rz)});`,
+          `const ${qx} = ${px} / ${N(n.rx)}, ${qy} = ${py} / ${N(n.ry)}, ${qz} = ${pz} / ${N(n.rz)};`,
+          `const ${k0} = Math.sqrt(${px} * ${px} + ${py} * ${py} + ${pz} * ${pz}), ${k1} = Math.sqrt(${qx} * ${qx} + ${qy} * ${qy} + ${qz} * ${qz});`,
           `const ${out} = ${k1} === 0 ? -${N(mn)} : (${k0} * (${k0} - 1)) / ${k1};`,
         );
         return out;
       }
       case 'capsule': {
-        const pax = v(), pay = v(), paz = v(), h = v();
+        const pax = v(), pay = v(), paz = v(), h = v(), dx = v(), dy = v(), dz = v();
         lines.push(
           `const ${pax} = ${vx} - ${N(n.ax)}, ${pay} = ${vy} - ${N(n.ay)}, ${paz} = ${vz} - ${N(n.az)};`,
-          `let ${h} = (${pax} * ${N(n.bax)} + ${pay} * ${N(n.bay)} + ${paz} * ${N(n.baz)}) / ${N(n.bb2)};`,
-          `if (${h} < 0) ${h} = 0; else if (${h} > 1) ${h} = 1;`,
-          `const ${out} = Math.hypot(${pax} - ${N(n.bax)} * ${h}, ${pay} - ${N(n.bay)} * ${h}, ${paz} - ${N(n.baz)} * ${h}) - (${N(n.ra)} + ${N(n.dr)} * ${h});`,
+          n.bb2 > 0
+            ? `let ${h} = (${pax} * ${N(n.bax)} + ${pay} * ${N(n.bay)} + ${paz} * ${N(n.baz)}) / ${N(n.bb2)}; if (${h} < 0) ${h} = 0; else if (${h} > 1) ${h} = 1;`
+            : `const ${h} = 0;`,
+          `const ${dx} = ${pax} - ${N(n.bax)} * ${h}, ${dy} = ${pay} - ${N(n.bay)} * ${h}, ${dz} = ${paz} - ${N(n.baz)} * ${h};`,
+          `const ${out} = Math.sqrt(${dx} * ${dx} + ${dy} * ${dy} + ${dz} * ${dz}) - (${N(n.ra)} + ${N(n.dr)} * ${h});`,
         );
         return out;
       }
       case 'box': {
-        const qx = v(), qy = v(), qz = v();
+        const qx = v(), qy = v(), qz = v(), mx = v(), my = v(), mz = v();
         lines.push(
           `const ${qx} = Math.abs(${vx} - ${N(n.cx)}) - ${N(n.hx)} + ${N(n.r)}, ${qy} = Math.abs(${vy} - ${N(n.cy)}) - ${N(n.hy)} + ${N(n.r)}, ${qz} = Math.abs(${vz} - ${N(n.cz)}) - ${N(n.hz)} + ${N(n.r)};`,
-          `const ${out} = Math.hypot(${qx} > 0 ? ${qx} : 0, ${qy} > 0 ? ${qy} : 0, ${qz} > 0 ? ${qz} : 0) + Math.min(Math.max(${qx}, ${qy}, ${qz}), 0) - ${N(n.r)};`,
+          `const ${mx} = ${qx} > 0 ? ${qx} : 0, ${my} = ${qy} > 0 ? ${qy} : 0, ${mz} = ${qz} > 0 ? ${qz} : 0;`,
+          `const ${out} = Math.sqrt(${mx} * ${mx} + ${my} * ${my} + ${mz} * ${mz}) + Math.min(Math.max(${qx}, ${qy}, ${qz}), 0) - ${N(n.r)};`,
         );
         return out;
       }
-      case 'torus':
-        lines.push(`const ${out} = Math.hypot(Math.hypot(${vx} - ${N(n.cx)}, ${vz} - ${N(n.cz)}) - ${N(n.R)}, ${vy} - ${N(n.cy)}) - ${N(n.r)};`);
+      case 'torus': {
+        const dx = v(), dy = v(), dz = v(), q = v();
+        lines.push(`const ${dx} = ${vx} - ${N(n.cx)}, ${dy} = ${vy} - ${N(n.cy)}, ${dz} = ${vz} - ${N(n.cz)}, ${q} = Math.sqrt(${dx} * ${dx} + ${dz} * ${dz}) - ${N(n.R)}, ${out} = Math.sqrt(${q} * ${q} + ${dy} * ${dy}) - ${N(n.r)};`);
         return out;
+      }
       case 'cylinder': {
-        const dx = v(), dy = v();
+        const rx = v(), rz = v(), dx = v(), dy = v(), mx = v(), my = v();
         lines.push(
-          `const ${dx} = Math.hypot(${vx} - ${N(n.cx)}, ${vz} - ${N(n.cz)}) - ${N(n.radius)} + ${N(n.r)}, ${dy} = Math.abs(${vy} - ${N(n.cy)}) - ${N(n.halfHeight)} + ${N(n.r)};`,
-          `const ${out} = Math.min(${dx} > ${dy} ? ${dx} : ${dy}, 0) + Math.hypot(${dx} > 0 ? ${dx} : 0, ${dy} > 0 ? ${dy} : 0) - ${N(n.r)};`,
+          `const ${rx} = ${vx} - ${N(n.cx)}, ${rz} = ${vz} - ${N(n.cz)}, ${dx} = Math.sqrt(${rx} * ${rx} + ${rz} * ${rz}) - ${N(n.radius)} + ${N(n.r)}, ${dy} = Math.abs(${vy} - ${N(n.cy)}) - ${N(n.halfHeight)} + ${N(n.r)};`,
+          `const ${mx} = ${dx} > 0 ? ${dx} : 0, ${my} = ${dy} > 0 ? ${dy} : 0;`,
+          `const ${out} = Math.min(${dx} > ${dy} ? ${dx} : ${dy}, 0) + Math.sqrt(${mx} * ${mx} + ${my} * ${my}) - ${N(n.r)};`,
         );
         return out;
       }
       case 'cone': {
-        const qx = v(), qy = v(), ax = v(), ay = v(), t = v(), bx = v(), by = v();
+        const rx = v(), rz = v(), qx = v(), qy = v(), ax = v(), ay = v(), t = v(), bx = v(), by = v();
         lines.push(
-          `const ${qx} = Math.hypot(${vx} - ${N(n.cx)}, ${vz} - ${N(n.cz)}), ${qy} = ${vy} - ${N(n.my)};`,
+          `const ${rx} = ${vx} - ${N(n.cx)}, ${rz} = ${vz} - ${N(n.cz)}, ${qx} = Math.sqrt(${rx} * ${rx} + ${rz} * ${rz}), ${qy} = ${vy} - ${N(n.my)};`,
           `const ${ax} = ${qx} - Math.min(${qx}, ${qy} < 0 ? ${N(n.r1)} : ${N(n.r2)}), ${ay} = Math.abs(${qy}) - ${N(n.hh)};`,
           `let ${t} = ((${N(n.r2)} - ${qx}) * ${N(n.k2x)} + (${N(n.hh)} - ${qy}) * ${N(n.k2y)}) / ${N(n.k2)};`,
           `if (${t} < 0) ${t} = 0; else if (${t} > 1) ${t} = 1;`,
@@ -482,12 +522,13 @@ function compileSDF(ast, bounds, extFns, vnoiseFn, evalCoilFn) {
         return out;
       }
       case 'spiral': {
-        const dx = v(), dy = v(), dz = v(), r = v(), th = v(), n0 = v(), k = v(), ang = v(), rr = v(), tmp = v();
+        const dx = v(), dy = v(), dz = v(), r = v(), th = v(), n0 = v(), k = v(), ang = v(), rr = v(), dr = v(), tmp = v(), ax = v(), az = v(), bx = v(), bz = v();
         lines.push(
-          `const ${dx} = ${vx} - ${N(n.cx)}, ${dy} = ${vy} - ${N(n.cy)}, ${dz} = ${vz} - ${N(n.cz)}, ${r} = Math.hypot(${dx}, ${dz}), ${th} = Math.atan2(${dz}, ${dx}) + 3.141592653589793;`,
+          `const ${dx} = ${vx} - ${N(n.cx)}, ${dy} = ${vy} - ${N(n.cy)}, ${dz} = ${vz} - ${N(n.cz)}, ${r} = Math.sqrt(${dx} * ${dx} + ${dz} * ${dz}), ${th} = Math.atan2(${dz}, ${dx}) + 3.141592653589793;`,
           `let ${out} = Infinity; const ${n0} = Math.floor((${r} / ${N(n.b)} - ${th}) / 6.283185307179586);`,
-          `for (let ${k} = ${n0} - 1; ${k} <= ${n0} + 1; ${k}++) { const ${ang} = ${th} + ${k} * 6.283185307179586, ${rr} = ${N(n.b)} * ${ang}; if (${rr} >= ${N(n.r0)} - 1e-6 && ${rr} <= ${N(n.r1)} + 1e-6) { const ${tmp} = Math.hypot(${r} - ${rr}, ${dy}) - ${N(n.tube)}; if (${tmp} < ${out}) ${out} = ${tmp}; } }`,
-          `${out} = Math.min(${out}, Math.hypot(${dx} - ${N(n.eax)}, ${dy}, ${dz} - ${N(n.eaz)}) - ${N(n.tube)}, Math.hypot(${dx} - ${N(n.ebx)}, ${dy}, ${dz} - ${N(n.ebz)}) - ${N(n.tube)});`,
+          `for (let ${k} = ${n0} - 1; ${k} <= ${n0} + 1; ${k}++) { const ${ang} = ${th} + ${k} * 6.283185307179586, ${rr} = ${N(n.b)} * ${ang}; if (${rr} >= ${N(n.r0)} - 1e-6 && ${rr} <= ${N(n.r1)} + 1e-6) { const ${dr} = ${r} - ${rr}, ${tmp} = Math.sqrt(${dr} * ${dr} + ${dy} * ${dy}) - ${N(n.tube)}; if (${tmp} < ${out}) ${out} = ${tmp}; } }`,
+          `const ${ax} = ${dx} - ${N(n.eax)}, ${az} = ${dz} - ${N(n.eaz)}, ${bx} = ${dx} - ${N(n.ebx)}, ${bz} = ${dz} - ${N(n.ebz)};`,
+          `${out} = Math.min(${out}, Math.sqrt(${ax} * ${ax} + ${dy} * ${dy} + ${az} * ${az}) - ${N(n.tube)}, Math.sqrt(${bx} * ${bx} + ${dy} * ${dy} + ${bz} * ${bz}) - ${N(n.tube)});`,
         );
         return out;
       }
@@ -517,7 +558,8 @@ function compileSDF(ast, bounds, extFns, vnoiseFn, evalCoilFn) {
             lines.push(`const ${h} = Math.max(${kS} - Math.abs(${out} - ${e}), 0) / ${kS}; ${out} = Math.min(${out}, ${e}) - ${h} * ${h} * ${kS} * 0.25; } }`);
           } else {
             const e = emit(c, vx, vy, vz);
-            lines.push(`{ const ${h} = Math.max(${kS} - Math.abs(${out} - ${e}), 0) / ${kS}; ${out} = Math.min(${out}, ${e}) - ${h} * ${h} * ${kS} * 0.25; }`);
+            if (n.k !== 0) lines.push(`{ const ${h} = Math.max(${kS} - Math.abs(${out} - ${e}), 0) / ${kS}; ${out} = Math.min(${out}, ${e}) - ${h} * ${h} * ${kS} * 0.25; }`);
+            else lines.push(`if (${e} < ${out}) ${out} = ${e};`);
           }
         }
         return out;
@@ -537,7 +579,8 @@ function compileSDF(ast, bounds, extFns, vnoiseFn, evalCoilFn) {
           lines.push(`const ${d2} = -${bv}, ${h} = Math.max(${kS} - Math.abs(${out} - ${d2}), 0) / ${kS}; ${out} = Math.max(${out}, ${d2}) + ${h} * ${h} * ${kS} * 0.25; } }`);
         } else {
           const bv = emit(n.b, vx, vy, vz), d2 = v(), h = v();
-          lines.push(`const ${d2} = -${bv}, ${h} = Math.max(${kS} - Math.abs(${out} - ${d2}), 0) / ${kS}; ${out} = Math.max(${out}, ${d2}) + ${h} * ${h} * ${kS} * 0.25;`);
+          if (n.k !== 0) lines.push(`const ${d2} = -${bv}, ${h} = Math.max(${kS} - Math.abs(${out} - ${d2}), 0) / ${kS}; ${out} = Math.max(${out}, ${d2}) + ${h} * ${h} * ${kS} * 0.25;`);
+          else lines.push(`const ${d2} = -${bv}; if (${d2} > ${out}) ${out} = ${d2};`);
         }
         return out;
       }
@@ -548,10 +591,14 @@ function compileSDF(ast, bounds, extFns, vnoiseFn, evalCoilFn) {
       }
       case 'skin': {
         const a = emit(n.a, vx, vy, vz), b = emit(n.b, vx, vy, vz), d1 = v(), h = v(), kS = N(n.k);
-        lines.push(
-          `const ${d1} = ${a} - ${N(n.thickness)}, ${h} = Math.max(${kS} - Math.abs(${d1} - ${b}), 0) / ${kS};`,
-          `const ${out} = Math.max(${d1}, ${b}) + ${h} * ${h} * ${kS} * 0.25;`,
-        );
+        if (n.k !== 0) {
+          lines.push(
+            `const ${d1} = ${a} - ${N(n.thickness)}, ${h} = Math.max(${kS} - Math.abs(${d1} - ${b}), 0) / ${kS};`,
+            `const ${out} = Math.max(${d1}, ${b}) + ${h} * ${h} * ${kS} * 0.25;`,
+          );
+        } else {
+          lines.push(`const ${d1} = ${a} - ${N(n.thickness)}, ${out} = Math.max(${d1}, ${b});`);
+        }
         return out;
       }
       case 'inflate': {
@@ -601,6 +648,11 @@ function compileSDF(ast, bounds, extFns, vnoiseFn, evalCoilFn) {
         );
         return out;
       }
+      case 'noise': {
+        const a = emit(n.ch, vx, vy, vz);
+        lines.push(`const ${out} = ${a} - ${N(n.amount)} * vnoise(${vx} * ${N(n.scale)}, ${vy} * ${N(n.scale)}, ${vz} * ${N(n.scale)}, ${N(n.seed)});`);
+        return out;
+      }
       case 'handmade': {
         nodes += n.cuts.length + n.pres.length;
         if (nodes > 2000) throw new RangeError('SDF AST budget exceeded');
@@ -610,15 +662,16 @@ function compileSDF(ast, bounds, extFns, vnoiseFn, evalCoilFn) {
           const ex = v(), ey = v(), ez = v(), e = v(), h = v(), ck = N(c.k);
           lines.push(
             `{ const ${ex} = ${vx} - ${N(c.p[0])}, ${ey} = ${vy} - ${N(c.p[1])}, ${ez} = ${vz} - ${N(c.p[2])};`,
-            `let ${e} = ${ex} * ${N(c.n[0])} + ${ey} * ${N(c.n[1])} + ${ez} * ${N(c.n[2])} + ${N(c.depth)} - 1.2 * Math.max(0, Math.hypot(${ex}, ${ey}, ${ez}) - ${N(c.reach)});`,
+            `let ${e} = ${ex} * ${N(c.n[0])} + ${ey} * ${N(c.n[1])} + ${ez} * ${N(c.n[2])} + ${N(c.depth)} - 1.2 * Math.max(0, Math.sqrt(${ex} * ${ex} + ${ey} * ${ey} + ${ez} * ${ez}) - ${N(c.reach)});`,
             `${e} = Math.min(${e}, ${out} + ${N(c.depth)} * 1.5);`,
             `if (${e} > ${out} - ${ck}) { const ${h} = Math.max(${ck} - Math.abs(${out} - ${e}), 0) / ${ck}; ${out} = Math.max(${out}, ${e}) + ${h} * ${h} * ${ck} * 0.25; } }`,
           );
         }
         lines.push(`${out} += ${N(n.amount)} * (vnoise(${vx} * ${N(n.s)}, ${vy} * ${N(n.s)}, ${vz} * ${N(n.s)}, ${N(n.seed)}) * 0.75 + vnoise(${vx} * ${N(n.s)} * 2.3, ${vy} * ${N(n.s)} * 2.3, ${vz} * ${N(n.s)} * 2.3, ${N(n.seed + 9)}) * 0.25);`);
+        const invDentSq = N(1 / (n.dentSize * n.dentSize));
         for (const p of n.pres) {
-          const q = v();
-          lines.push(`{ const ${q} = Math.hypot(${vx} - ${N(p[0])}, ${vy} - ${N(p[1])}, ${vz} - ${N(p[2])}) / ${N(n.dentSize)}; if (${q} < 1) ${out} += ${N(n.amount)} * 1.6 * (1 - ${q} * ${q}) * (1 - ${q} * ${q}); }`);
+          const dx = v(), dy = v(), dz = v(), q2 = v();
+          lines.push(`{ const ${dx} = ${vx} - ${N(p[0])}, ${dy} = ${vy} - ${N(p[1])}, ${dz} = ${vz} - ${N(p[2])}, ${q2} = (${dx} * ${dx} + ${dy} * ${dy} + ${dz} * ${dz}) * ${invDentSq}; if (${q2} < 1) ${out} += ${N(n.amount)} * 1.6 * (1 - ${q2}) * (1 - ${q2}); }`);
         }
         lines.push('}');
         return out;
@@ -704,9 +757,10 @@ function runVertsPhase(f, ctrl, field, activeSlab, activeRow, activeBlock, slabM
           }
           let px = x0 + (i + sx / n) * cell, py = y0 + (j + sy / n) * cell, pz = z0 + (k + sz / n) * cell;
           const e = cell * 0.25;
-          let gx = f(px + e, py, pz) - f(px - e, py, pz), gy = f(px, py + e, pz) - f(px, py - e, pz), gz = f(px, py, pz + e) - f(px, py, pz - e);
-          const gl = Math.hypot(gx, gy, gz) || 1; gx /= gl; gy /= gl; gz /= gl;
-          const d = f(px, py, pz);
+          const d0 = f(px + e, py - e, pz - e), d1 = f(px - e, py - e, pz + e), d2 = f(px - e, py + e, pz - e), d3 = f(px + e, py + e, pz + e);
+          let gx = d0 - d1 - d2 + d3, gy = d2 + d3 - d0 - d1, gz = d1 + d3 - d0 - d2;
+          const gl = Math.sqrt(gx * gx + gy * gy + gz * gz) || 1; gx /= gl; gy /= gl; gz /= gl;
+          const d = (d0 + d1 + d2 + d3) * 0.25;
           if (Math.abs(d) < cell) { px -= gx * d; py -= gy * d; pz -= gz * d; }
           if (wLen >= cap) { Atomics.store(ctrl, 9, 1); return; }
           const o3 = wLen * 3;
@@ -768,7 +822,7 @@ function getCarvePool() {
   try { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 1, 0); } catch { return (carvePool = false); }
   const envRaw = process.env.CLAY_SCULPT_THREADS;
   const envCap = envRaw != null && envRaw !== '' ? Number(envRaw) : NaN;
-  const maxExtra = Number.isInteger(envCap) && envCap >= 0 ? Math.max(0, envCap - 1) : 5;
+  const maxExtra = Number.isInteger(envCap) && envCap >= 0 ? Math.max(0, envCap - 1) : 7;
   const count = Math.min(Math.max(0, (os?.availableParallelism?.() ?? 4) - 1), maxExtra);
   if (count === 0) return (carvePool = false);
   const readyBuf = new SharedArrayBuffer(8), ready = new Int32Array(readyBuf);
@@ -880,6 +934,81 @@ export function sculpt(f, bounds, options = {}) {
   return g;
 }
 
+// Bounded opt-in content-addressed LRU cache for pure-AST sculpts (enabled by --serve / --watch via CLAY_SCULPT_CACHE=1).
+const sculptCache = new Map();
+let sculptCacheBytes = 0;
+const SCULPT_CACHE_MAX_BYTES = 64 * 1024 * 1024;
+const SCULPT_CACHE_MAX_ENTRIES = 256;
+function isPureAst(ast) {
+  let nodes = 0;
+  const walk = (n, depth) => {
+    if (!n || typeof n !== 'object' || depth > 128 || ++nodes > 2000 || n.t === 'ext') return false;
+    switch (n.t) {
+      case 'union': case 'blend':
+        return Array.isArray(n.ch) && n.ch.length > 0 && n.ch.every((c) => walk(c, depth + 1));
+      case 'carve': case 'intersect': case 'skin':
+        return walk(n.a, depth + 1) && walk(n.b, depth + 1);
+      case 'handmade':
+        if (Array.isArray(n.cuts)) nodes += n.cuts.length;
+        if (Array.isArray(n.pres)) nodes += n.pres.length;
+        return nodes <= 2000 && walk(n.ch, depth + 1);
+      case 'inflate': case 'move': case 'rotX': case 'rotY': case 'rotZ':
+      case 'scale': case 'squash': case 'folds': case 'noise':
+        return walk(n.ch, depth + 1);
+      default:
+        return typeof n.t === 'string';
+    }
+  };
+  return walk(ast, 0);
+}
+const finiteKeyReplacer = (_k, v) => {
+  if (typeof v === 'number') {
+    if (!Number.isFinite(v)) throw new TypeError('non-finite cache key');
+    return Object.is(v, -0) ? 0 : v;
+  }
+  return v;
+};
+function finishGeometry(posArr, nrmArr, colArr, idxArr, bounds, cell, started) {
+  const [b0, b1, b2, b3, b4, b5] = bounds;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nrmArr, 3));
+  if (colArr) g.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+  g.setIndex(new THREE.BufferAttribute(idxArr, 1));
+  // Single-pass bounding box + cut detection (replaces 5 separate full-array passes + Three.js Box3 loop).
+  let minX = Infinity, minY = Infinity, minZ = Infinity, maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  let c0 = 0, c1 = 0, c2 = 0, c3 = 0, c4 = 0;
+  const eps = cell * 0.05;
+  for (let i = 0; i < posArr.length; i += 3) {
+    const x = posArr[i], y = posArr[i + 1], z = posArr[i + 2];
+    if (x < minX) minX = x; if (x > maxX) maxX = x;
+    if (y < minY) minY = y; if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+    if (nrmArr[i] < -0.98 && Math.abs(x - b0) < eps) c0++;
+    if (nrmArr[i] > 0.98 && Math.abs(x - b3) < eps) c1++;
+    if (nrmArr[i + 1] > 0.98 && Math.abs(y - b4) < eps) c2++;
+    if (nrmArr[i + 2] < -0.98 && Math.abs(z - b2) < eps) c3++;
+    if (nrmArr[i + 2] > 0.98 && Math.abs(z - b5) < eps) c4++;
+  }
+  if (posArr.length === 0) {
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 0);
+  } else {
+    const cx = (minX + maxX) * 0.5, cy = (minY + maxY) * 0.5, cz = (minZ + maxZ) * 0.5;
+    let maxR2 = 0;
+    for (let i = 0; i < posArr.length; i += 3) {
+      const dx = posArr[i] - cx, dy = posArr[i + 1] - cy, dz = posArr[i + 2] - cz;
+      const r2 = dx * dx + dy * dy + dz * dz;
+      if (r2 > maxR2) maxR2 = r2;
+    }
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, cy, cz), Math.sqrt(maxR2));
+  }
+  const cut = [];
+  if (c0 > 12) cut.push('left'); if (c1 > 12) cut.push('right'); if (c2 > 12) cut.push('top'); if (c3 > 12) cut.push('back'); if (c4 > 12) cut.push('front');
+  const cost = { ms: performance.now() - started, cell, triangles: idxArr.length / 3, ...(cut.length && { cut, stack: new Error().stack }) };
+  costs.set(g, cost);
+  return { g, cut, cost };
+}
+
 function carve(f0, bounds, { detail = 48, maxSamples = 3e6, ao = 1, aoReach = 0.25, floor = null } = {}) {
   const started = performance.now();
   const [b0, b1, b2, b3, b4, b5] = bounds;
@@ -890,16 +1019,66 @@ function carve(f0, bounds, { detail = 48, maxSamples = 3e6, ao = 1, aoReach = 0.
   // shadow when the piece lifts off the floor, a missing base seen from below. The grid is a cell and a half wider than
   // the bounds on every side, so the closing face is always sampled.
   const ast = f0?.[SDF] || null;
-  const extFns = [];
-  let f = ast ? tryCompileSDF(ast, bounds, extFns) : null;
-  const compiledPure = Boolean(f) && extFns.length === 0;
-  if (!f) f = (x, y, z) => Math.max(f0(x, y, z), b0 - x, x - b3, b1 - y, y - b4, b2 - z, z - b5);
+  const useCache = typeof process !== 'undefined' && process.env?.CLAY_SCULPT_CACHE === '1';
+  const wasmDisabled = typeof process !== 'undefined' && process.env?.CLAY_SCULPT_WASM === '0';
+  const pure = Boolean(ast) && isPureAst(ast);
+  let cacheKey = null;
+  if (useCache && pure) {
+    try { cacheKey = (wasmDisabled ? 'j:' : 'w:') + JSON.stringify([ast, bounds, detail, maxSamples, ao, aoReach, floor], finiteKeyReplacer); } catch {}
+    if (cacheKey) {
+      const hit = sculptCache.get(cacheKey);
+      if (hit) {
+        sculptCache.delete(cacheKey); sculptCache.set(cacheKey, hit); // LRU touch
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(hit.pos.slice(), 3));
+        g.setAttribute('normal', new THREE.BufferAttribute(hit.nrm.slice(), 3));
+        if (hit.col) g.setAttribute('color', new THREE.BufferAttribute(hit.col.slice(), 3));
+        g.setIndex(new THREE.BufferAttribute(hit.idx.slice(), 1));
+        g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...hit.sphere), hit.sphere[3]);
+        costs.set(g, { ms: performance.now() - started, cell: hit.cell, triangles: hit.idx.length / 3, ...(hit.cut.length && { cut: hit.cut.slice(), stack: new Error().stack }) });
+        return g;
+      }
+    }
+  }
+  const cacheStore = (posArr, nrmArr, colArr, idxArr, g, cut) => {
+    if (!cacheKey) return;
+    const bytes = posArr.byteLength + nrmArr.byteLength + (colArr ? colArr.byteLength : 0) + idxArr.byteLength;
+    if (bytes > SCULPT_CACHE_MAX_BYTES / 2) return;
+    while (sculptCache.size >= SCULPT_CACHE_MAX_ENTRIES || sculptCacheBytes + bytes > SCULPT_CACHE_MAX_BYTES) {
+      const first = sculptCache.keys().next().value;
+      if (first === undefined) break;
+      sculptCacheBytes -= sculptCache.get(first).bytes;
+      sculptCache.delete(first);
+    }
+    const { center, radius } = g.boundingSphere;
+    sculptCache.set(cacheKey, {
+      pos: posArr.slice(), nrm: nrmArr.slice(), col: colArr ? colArr.slice() : null, idx: idxArr.slice(),
+      sphere: [center.x, center.y, center.z, radius], cell, cut: cut.slice(), bytes,
+    });
+    sculptCacheBytes += bytes;
+  };
+
   const pad = cell * 1.5;
   const x0 = b0 - pad, y0 = b1 - pad, z0 = b2 - pad, x1 = b3 + pad, y1 = b4 + pad, z1 = b5 + pad;
   const nx = Math.ceil((x1 - x0) / cell) + 1, ny = Math.ceil((y1 - y0) / cell) + 1, nz = Math.ceil((z1 - z0) / cell) + 1;
   // Coarse pass every S cells; fine samples are only taken near the surface (distance fields can't jump).
   const S = 4, cx = Math.ceil((nx - 1) / S) + 1, cy = Math.ceil((ny - 1) / S) + 1, cz = Math.ceil((nz - 1) / S) + 1;
   const far = cell * S * 1.2;
+
+  // Fast path: in-memory WebAssembly SIMD128 (f32x4) for pure ASTs (parallel on >= 70k cells in Node, 1-core in browsers).
+  if (pure && !wasmDisabled) {
+    const wasmRes = carveWasm(ast, bounds, { x0, y0, z0, cell, nx, ny, nz, cx, cy, cz, far, ao, aoReach, floor });
+    if (wasmRes) {
+      const { g, cut } = finishGeometry(wasmRes.posArr, wasmRes.nrmArr, wasmRes.colArr, wasmRes.idxArr, bounds, cell, started);
+      cacheStore(wasmRes.posArr, wasmRes.nrmArr, wasmRes.colArr, wasmRes.idxArr, g, cut);
+      return g;
+    }
+  }
+
+  const extFns = [];
+  let f = ast ? tryCompileSDF(ast, bounds, extFns) : null;
+  const compiledPure = Boolean(f) && extFns.length === 0;
+  if (!f) f = (x, y, z) => Math.max(f0(x, y, z), b0 - x, x - b3, b1 - y, y - b4, b2 - z, z - b5);
   const bx = cx - 1, by = cy - 1, bz = cz - 1;
   const CX = [0, 1, 0, 1, 0, 1, 0, 1], CY = [0, 0, 1, 1, 0, 0, 1, 1], CZ = [0, 0, 0, 0, 1, 1, 1, 1];
   const off = CX.map((x, c) => x + nx * (CY[c] + ny * CZ[c]));
@@ -967,7 +1146,7 @@ function carve(f0, bounds, { detail = 48, maxSamples = 3e6, ao = 1, aoReach = 0.
       for (let j = 0; j < ny; j++) nj[j] = Math.round(j / S) * cx;
       for (let k = 0; k < nz; k++) nk[k] = Math.round(k / S) * cx * cy;
       const slabMetaBuf = arena.ensure('slabMetaBuf', (nz - 1) * 3 * 4), slabMeta = new Int32Array(slabMetaBuf, 0, (nz - 1) * 3);
-      const estCap = Math.min(Math.max(4096, Math.ceil((nx * ny + ny * nz + nx * nz) / totalWorkers) + 4096), 131072);
+      const estCap = Math.min(Math.max(8192, Math.ceil(((nx * ny + ny * nz + nx * nz) * 2.5) / totalWorkers) + 16384), 262144);
       if (arena.wCap < estCap) {
         const pbs = [], nbs = [], cbs = [], pvs = [], nvs = [], cvs = [];
         for (let w = 0; w < totalWorkers; w++) {
@@ -980,7 +1159,7 @@ function carve(f0, bounds, { detail = 48, maxSamples = 3e6, ao = 1, aoReach = 0.
         arena.wCap = estCap;
       }
       const { wPosBufs, wNrmBufs, wCellBufs, wPosViews, wNrmViews, wCellViews } = arena;
-      const maxOccV = Math.min(arena.wCap * totalWorkers, 262144);
+      const maxOccV = Math.min(arena.wCap * totalWorkers, 524288);
       if (ao > 0 && arena.occCap < maxOccV) {
         const opb = new SharedArrayBuffer(maxOccV * 24), onb = new SharedArrayBuffer(maxOccV * 24), oob = new SharedArrayBuffer(maxOccV * 12);
         arena.occPosBuf = opb; arena.occNrmBuf = onb; arena.occOutBuf = oob;
@@ -1102,11 +1281,17 @@ function carve(f0, bounds, { detail = 48, maxSamples = 3e6, ao = 1, aoReach = 0.
   }
 
   // Quads across every grid edge that crosses the surface, iterating only active cells in exact (k, j, i) order.
-  const idx = [];
+  let idxBuf = new Uint32Array(Math.max(64, activeCount * 7)), idxLen = 0;
   const quad = (inside, a, b, c, d) => {
     a = vid[a]; b = vid[b]; c = vid[c]; d = vid[d];
-    if (a < 0 || b < 0 || c < 0 || d < 0) return;
-    if (inside) idx.push(a, b, c, a, c, d); else idx.push(a, c, b, a, d, c);
+    if ((a | b | c | d) < 0) return;
+    if (idxLen + 6 > idxBuf.length) {
+      const grown = new Uint32Array(idxBuf.length * 2);
+      grown.set(idxBuf); idxBuf = grown;
+    }
+    if (inside) { idxBuf[idxLen] = a; idxBuf[idxLen + 1] = b; idxBuf[idxLen + 2] = c; idxBuf[idxLen + 3] = a; idxBuf[idxLen + 4] = c; idxBuf[idxLen + 5] = d; }
+    else { idxBuf[idxLen] = a; idxBuf[idxLen + 1] = c; idxBuf[idxLen + 2] = b; idxBuf[idxLen + 3] = a; idxBuf[idxLen + 4] = d; idxBuf[idxLen + 5] = c; }
+    idxLen += 6;
   };
   const nxy = nx * ny;
   for (let m = 0; m < activeCount; m++) {
@@ -1119,15 +1304,10 @@ function carve(f0, bounds, { detail = 48, maxSamples = 3e6, ao = 1, aoReach = 0.
     if (inside !== (field[here + nx] < 0)) quad(inside, cell0 - 1 - mxy, cell0 - 1, cell0, cell0 - mxy);
     if (inside !== (field[here + nxy] < 0)) quad(inside, cell0 - 1 - mx, cell0 - mx, cell0, cell0 - 1);
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(nrmArr, 3));
-  if (colArr) g.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
-  g.setIndex(idx);
-  g.computeBoundingSphere();
-  // Cut by its box anywhere but underneath, where pieces are pressed flat on purpose? Say where, for the playground.
-  const cut = ['left', 'right', 'top', 'back', 'front'].filter((_, s) => { const [a, at, way] = [[0, b0, -1], [0, b3, 1], [1, b4, 1], [2, b2, -1], [2, b5, 1]][s]; let n = 0; for (let i = a; i < posArr.length; i += 3) if (nrmArr[i] * way > 0.98 && Math.abs(posArr[i] - at) < cell * 0.05) n++; return n > 12; });
-  costs.set(g, { ms: performance.now() - started, cell, triangles: idx.length / 3, ...(cut.length && { cut, stack: new Error().stack }) });
+  const idxArr = posArr.length / 3 <= 65535 ? new Uint16Array(idxLen) : new Uint32Array(idxLen);
+  idxArr.set(idxBuf.subarray(0, idxLen));
+  const { g, cut } = finishGeometry(posArr, nrmArr, colArr, idxArr, bounds, cell, started);
+  cacheStore(posArr, nrmArr, colArr, idxArr, g, cut);
   return g;
 }
 
@@ -1160,9 +1340,10 @@ function extractVertsSerial(f, field, activeSlab, activeRow, activeBlock, x0, y0
           }
           let px = x0 + (i + sx / n) * cell, py = y0 + (j + sy / n) * cell, pz = z0 + (k + sz / n) * cell;
           const e = cell * 0.25;
-          let gx = f(px + e, py, pz) - f(px - e, py, pz), gy = f(px, py + e, pz) - f(px, py - e, pz), gz = f(px, py, pz + e) - f(px, py, pz - e);
-          const gl = Math.hypot(gx, gy, gz) || 1; gx /= gl; gy /= gl; gz /= gl;
-          const d = f(px, py, pz);
+          const d0 = f(px + e, py - e, pz - e), d1 = f(px - e, py - e, pz + e), d2 = f(px - e, py + e, pz - e), d3 = f(px + e, py + e, pz + e);
+          let gx = d0 - d1 - d2 + d3, gy = d2 + d3 - d0 - d1, gz = d1 + d3 - d0 - d2;
+          const gl = Math.sqrt(gx * gx + gy * gy + gz * gz) || 1; gx /= gl; gy /= gl; gz /= gl;
+          const d = (d0 + d1 + d2 + d3) * 0.25;
           if (Math.abs(d) < cell) { px -= gx * d; py -= gy * d; pz -= gz * d; }
           const cId = i + cellRow;
           vid[cId] = pos.length / 3;
@@ -1360,6 +1541,19 @@ float clayShadow(sampler2D map, vec2 size, ${/shadowIntensity/.test(chunk) ? 'fl
 `);
 
 const allClay = new Set();
+const clayRefs = typeof WeakRef === 'function' ? new WeakMap() : null;
+const clayFin = typeof FinalizationRegistry === 'function' ? new FinalizationRegistry((r) => allClay.delete(r)) : null;
+const trackClay = (m) => {
+  if (!clayRefs) { allClay.add(m); return; }
+  let r = clayRefs.get(m);
+  if (!r) { r = new WeakRef(m); clayRefs.set(m, r); clayFin?.register(m, r); }
+  allClay.add(r);
+};
+const untrackClay = (m) => {
+  if (!clayRefs) { allClay.delete(m); return; }
+  const r = clayRefs.get(m);
+  if (r) allClay.delete(r);
+};
 
 // color: any three color. Options:
 //   detail   depth of the finger marks (0 for a perfectly smooth piece, 1 is normal, 2 is rough hand-rolled)
@@ -1392,7 +1586,7 @@ export function clay(color, { detail = 1, prints = 0.6, scale = 4, boil = 0.004,
   if (rest) m.defines = { ...m.defines, CLAY_REST: '' };
   m.userData.clay = u;
   m.onBeforeCompile = (s) => {
-    allClay.add(m);
+    trackClay(m);
     Object.assign(s.uniforms, u);
     const soft = glslShadow(THREE.ShaderChunk.shadowmap_pars_fragment);
     s.vertexShader = s.vertexShader
@@ -1467,13 +1661,21 @@ sheenSpecularDirect = min(sheenSpecularDirect, vec3(1.0));
 #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'clay3' + (vertexColors ? 'v' : '') + (rest ? 'r' : '') + (hand ? 'h' : '');
-  allClay.add(m);
-  m.addEventListener('dispose', () => allClay.delete(m));   // onBeforeCompile puts it back if it is used again
+  trackClay(m);
+  m.addEventListener('dispose', () => untrackClay(m));   // onBeforeCompile puts it back if it is used again
   return m;
 }
 
 // The boil: every clay surface shifts very slightly on each new stop-motion frame, as if re-touched by hand.
-export function boil(frame) { for (const m of allClay) m.userData.clay.uClaySeed.value = frame % 997; }
+export function boil(frame) {
+  const seed = frame % 997;
+  if (!clayRefs) { for (const m of allClay) m.userData.clay.uClaySeed.value = seed; return; }
+  for (const r of allClay) {
+    const m = r.deref();
+    if (m) m.userData.clay.uClaySeed.value = seed;
+    else allClay.delete(r);
+  }
+}
 
 // Light you can see: a lighthouse beam, a torch cone, a halo round a lamp, the glow over a fire, a magic aura.
 // Added on top of what is behind it and brightest where you look straight through the shape, fading to nothing
