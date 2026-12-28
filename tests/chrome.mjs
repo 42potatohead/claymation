@@ -13,6 +13,7 @@ export function serve(dir, { delay = 0, fail = () => false } = {}) {
     r.writeHead(200, { 'content-type': types[f.split('.').pop()] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
   }).listen(0);
   server.delay = delay; server.fail = fail; server.hits = hits;
+  const close = server.close.bind(server); server.close = (...a) => { server.closeAllConnections?.(); return close(...a); };
   return new Promise((ok) => server.once('listening', () => ok(server)));
 }
 export const findChrome = () => [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find((f) => f && fs.existsSync(f));
@@ -22,16 +23,17 @@ export async function launch({ chrome = findChrome(), extra = [] } = {}) {
   // shell wants --no-zygote --in-process-gpu).
   const own = (process.env.CHROME_FLAGS || '').split(' ').filter(Boolean);
   const proc = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, '--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-first-run', '--no-default-browser-check', '--mute-audio', '--autoplay-policy=no-user-gesture-required', ...own, ...extra, 'about:blank'], { stdio: 'ignore' });
-  let ver; for (let i = 0; i < 100 && !ver; i++) { await wait(100); ver = await fetch(`http://127.0.0.1:${port}/json/version`).then((r) => r.json()).catch(() => null); }
+  let ver; for (let i = 0; i < 100 && !ver; i++) { await wait(100); ver = await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(5000) }).then((r) => r.json()).catch(() => null); }
   if (!ver) throw new Error('Chrome did not start');
   return { port, close: () => { proc.kill('SIGKILL'); setTimeout(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }), 500).unref?.(); }, open: () => openTab(port) };
 }
 async function openTab(port) {
-  const t = await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' }).then((r) => r.json());
-  const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise((r, no) => { ws.onopen = r; ws.onerror = no; });
+  const t = await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT', signal: AbortSignal.timeout(20000) }).then((r) => r.json());
+  const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise((r, no) => { ws.onopen = r; ws.onerror = no; setTimeout(() => no(new Error('the tab did not answer')), 20000).unref?.(); });
   let id = 0; const pend = new Map(), on = {}, logs = [];
   ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) { const p = pend.get(d.id); pend.delete(d.id); d.error ? p[1](new Error(`${d.error.message}`)) : p[0](d.result); } else (on[d.method] || []).forEach((f) => f(d.params)); };
-  const send = (method, params = {}) => new Promise((a, b) => { pend.set(++id, [a, b]); ws.send(JSON.stringify({ id, method, params })); });
+  // Every call gives up after a minute, so that a page that hangs fails its test instead of holding the run open.
+  const send = (method, params = {}) => new Promise((a, b) => { const n = ++id, timer = setTimeout(() => { pend.delete(n); b(new Error(`${method} got no answer`)); }, 60000); timer.unref?.(); pend.set(n, [(v) => { clearTimeout(timer); a(v); }, (e) => { clearTimeout(timer); b(e); }]); ws.send(JSON.stringify({ id: n, method, params })); });
   const listen = (m, f) => (on[m] ||= []).push(f);
   await Promise.all(['Page.enable', 'Runtime.enable', 'Log.enable', 'Network.enable'].map((m) => send(m)));
   listen('Runtime.exceptionThrown', (p) => logs.push(['exception', p.exceptionDetails.exception?.description ?? p.exceptionDetails.text]));
