@@ -121,7 +121,7 @@ export function Clay({ scene = island }) {
 }
 ```
 
-[Using the kit in your own code](docs/library.md) covers clay letters and logos, drawings, and exporting.
+[Using the kit in your own code](docs/library.md) covers Vue, clay letters and logos, drawings, and exporting.
 
 ## What makes it look like clay
 

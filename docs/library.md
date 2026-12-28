@@ -55,6 +55,31 @@ await mountStage({ scene: hello, canvas: document.querySelector('#hero') });
 
 `clear: true` leaves out the paper behind the set, so the scene floats on the page's own colour. It suits things that stand on nothing, such as the balloon island: a shadow on the paper goes with the paper.
 
+In Vue, with a bundler (`npm install claymation three`):
+
+```vue
+<script setup>
+import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { mountStage } from 'claymation/mount';
+import * as island from 'claymation/scenes/balloon-hill.js';
+
+const props = defineProps({ scene: { type: Object, default: () => island } });
+const canvas = ref(null);
+let stage;
+
+onMounted(() => {
+  stage = mountStage({ scene: props.scene, canvas: canvas.value, clear: true });
+});
+onBeforeUnmount(() => stage.then((s) => s.dispose()));
+</script>
+
+<template>
+  <canvas ref="canvas" style="display: block; width: 100%; aspect-ratio: 16 / 9"></canvas>
+</template>
+```
+
+The scene is read once, when the component mounts. To swap scenes, give the component a different `:key`.
+
 The pieces are there on their own too, for a three.js app of your own: `piece()`, `clay()`, `claySet()` and the rest from `claymation/kit`, the lens from `claymation/post`, and `createStage()` from `claymation/stage`. Types are included (add `@types/three@0.162` for three's own).
 
 ## Drawings that come alive
