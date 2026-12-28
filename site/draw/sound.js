@@ -1,7 +1,10 @@
 // Two small sounds made from noise and a falling tone: a finger going into clay, and clay coming off a finger.
-// Nothing sounds until the visitor touches something, and the page has a switch.
-let ctx = null, on = true;
-export const setSound = (v) => { on = v; };
+// Nothing sounds until the visitor touches something, and the page has a switch, which is remembered.
+const KEY = 'drawing-muted';
+const muted = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
+let ctx = null, on = !muted();
+export const soundOn = () => on;
+export const setSound = (v) => { on = v; try { localStorage.setItem(KEY, v ? '0' : '1'); } catch { /* private mode, a full quota: the choice holds until the page is left */ } };
 const start = () => { if (!on) return null; ctx ??= new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); return ctx; };
 function burst({ from, to, time, tone, gain }) {
   const c = start(); if (!c) return;
