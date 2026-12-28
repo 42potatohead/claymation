@@ -62,13 +62,14 @@
     #veil { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; transition: opacity .35s; }
     #veil span { background: #fff8f0e6; padding: 10px 18px; border-radius: 10px; font-weight: 700; color: var(--soft); }
     #veil.gone { opacity: 0; }
-    #controls { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+    #controls { display: flex; align-items: center; gap: 6px; padding: 8px; border-top: 1px solid var(--line); flex-wrap: wrap; }
     #controls .icon { width: 36px; height: 36px; padding: 0; justify-content: center; font-size: 13px; }
+    #controls #back, #controls #next { width: 28px; font-size: 20px; }
     #glb { height: 36px; padding: 0 12px; font-size: 13px; }
     #glb[disabled] { opacity: .55; cursor: progress; }
     #scrub { flex: 1; min-width: 70px; accent-color: var(--red); }
     #clock { font: 600 12px var(--mono); color: var(--soft); min-width: 9.5ch; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-    #controls select { padding-top: 7px; padding-bottom: 7px; }
+    #controls select { padding: 7px 24px 7px 10px; }
 
     #toast { position: fixed; left: 50%; bottom: 64px; transform: translate(-50%, 160px); background: var(--ink); color: var(--cream); padding: 10px 18px;
              border-radius: 999px; font-weight: 700; transition: transform .25s; z-index: 10; pointer-events: none; }
@@ -132,6 +133,8 @@
       <div id="stagebox"><div id="veil"><span>Rolling the clay…</span></div></div>
       <div id="controls">
         <button class="btn icon" id="play" type="button" aria-label="Pause">❚❚</button>
+        <button class="btn icon" id="back" type="button" aria-label="One frame back" title="One frame back">‹</button>
+        <button class="btn icon" id="next" type="button" aria-label="One frame forward" title="One frame forward">›</button>
         <input id="scrub" type="range" min="0" max="1" step="0.001" value="0" aria-label="Scene time">
         <span id="clock">0.00s f0</span>
         <select id="light" aria-label="Light">
