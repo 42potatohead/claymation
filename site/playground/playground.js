@@ -376,6 +376,7 @@ $('download').onclick = () => {
 const split = (pct) => {
   pct = Math.min(75, Math.max(25, pct));
   document.documentElement.style.setProperty('--split', pct + '%');
+  $('splitter').setAttribute('aria-valuenow', String(Math.round(pct)));
   store.set('split', String(pct));
 };
 if (store.get('split')) split(Number(store.get('split')));
@@ -390,6 +391,8 @@ $('splitter').onkeydown = (e) => {
   const now = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--split')) || 50;
   if (e.key === 'ArrowLeft') split(now - 4);
   if (e.key === 'ArrowRight') split(now + 4);
+  if (e.key === 'Home') split(25);
+  if (e.key === 'End') split(75);
 };
 
 // Opening a different link (pasted into the address bar, or the back button) loads that scene.
