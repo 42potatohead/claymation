@@ -129,24 +129,48 @@ const SURFACE = { detail: 1, prints: 0.25, boil: 0, shine: 0.45, tint: 0.7, grip
 // The sculpt is coarse enough to be quick; its edge would show as short straight lines on a sharp screen. Split every
 // triangle in four and lift the new points onto the curve their normals describe. Crumbs left in thin tips go too.
 function refine(g) {
-  const names = ['position', 'normal', 'color'].filter((k) => g.attributes[k]), src = names.map((k) => g.attributes[k].array), old = g.index.array, n = src[0].length / 3;
+  const srcPos = g.attributes.position.array, srcNrm = g.attributes.normal.array, srcCol = g.attributes.color?.array;
+  const old = g.index.array, n = srcPos.length / 3;
   const up = Int32Array.from({ length: n }, (_, i) => i), root = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
   for (let i = 0; i < old.length; i += 3) { const a = root(old[i]); up[root(old[i + 1])] = a; up[root(old[i + 2])] = a; }
   const count = new Int32Array(n); for (let i = 0; i < n; i++) count[root(i)]++;
-  const most = count.reduce((a, v) => max(a, v), 0), out = src.map((a) => Array.from(a)), idx = [], mids = new Map(), [p, m] = out;
+  let most = 0; for (let i = 0; i < n; i++) if (count[i] > most) most = count[i];
+  const threshold = most * 0.2, triCount = old.length / 3, hasCol = Boolean(srcCol);
+  // Upper bound on vertices is n + 3*triCount (actual ~ n + 1.5*triCount); pre-allocate TypedArrays to avoid boxing.
+  const maxVerts = n + triCount * 3;
+  const p = new Float32Array(maxVerts * 3), m = new Float32Array(maxVerts * 3), cArr = hasCol ? new Float32Array(maxVerts * 3) : null;
+  p.set(srcPos); m.set(srcNrm); if (hasCol) cArr.set(srcCol);
+  const idx = new Uint32Array(old.length * 4), mids = new Map();
+  let vLen = n, iLen = 0;
   const mid = (a, b) => {
     const key = a < b ? a * n + b : b * n + a; let k = mids.get(key); if (k !== undefined) return k;
-    k = p.length / 3; mids.set(key, k); let da = 0, db = 0; const q = [0, 1, 2].map((c) => (p[a * 3 + c] + p[b * 3 + c]) / 2), v = [0, 1, 2].map((c) => m[a * 3 + c] + m[b * 3 + c]), l = hypot(...v) || 1;
-    for (let c = 0; c < 3; c++) { da += (q[c] - p[a * 3 + c]) * m[a * 3 + c]; db += (q[c] - p[b * 3 + c]) * m[b * 3 + c]; }
-    p.push(...q.map((x, c) => x - 0.375 * (da * m[a * 3 + c] + db * m[b * 3 + c]))); m.push(...v.map((x) => x / l));
-    if (out[2]) for (let c = 0; c < 3; c++) out[2].push((out[2][a * 3 + c] + out[2][b * 3 + c]) / 2);
+    k = vLen++; mids.set(key, k);
+    const a3 = a * 3, b3 = b * 3, k3 = k * 3;
+    const pa0 = p[a3], pa1 = p[a3 + 1], pa2 = p[a3 + 2], pb0 = p[b3], pb1 = p[b3 + 1], pb2 = p[b3 + 2];
+    const ma0 = m[a3], ma1 = m[a3 + 1], ma2 = m[a3 + 2], mb0 = m[b3], mb1 = m[b3 + 1], mb2 = m[b3 + 2];
+    const q0 = (pa0 + pb0) / 2, q1 = (pa1 + pb1) / 2, q2 = (pa2 + pb2) / 2;
+    const vx = ma0 + mb0, vy = ma1 + mb1, vz = ma2 + mb2, l = hypot(vx, vy, vz) || 1;
+    const da = (q0 - pa0) * ma0 + (q1 - pa1) * ma1 + (q2 - pa2) * ma2;
+    const db = (q0 - pb0) * mb0 + (q1 - pb1) * mb1 + (q2 - pb2) * mb2;
+    p[k3] = q0 - 0.375 * (da * ma0 + db * mb0); p[k3 + 1] = q1 - 0.375 * (da * ma1 + db * mb1); p[k3 + 2] = q2 - 0.375 * (da * ma2 + db * mb2);
+    m[k3] = vx / l; m[k3 + 1] = vy / l; m[k3 + 2] = vz / l;
+    if (hasCol) { cArr[k3] = (cArr[a3] + cArr[b3]) / 2; cArr[k3 + 1] = (cArr[a3 + 1] + cArr[b3 + 1]) / 2; cArr[k3 + 2] = (cArr[a3 + 2] + cArr[b3 + 2]) / 2; }
     return k;
   };
   for (let i = 0; i < old.length; i += 3) {
-    const a = old[i], b = old[i + 1], c = old[i + 2]; if (count[root(a)] < most * 0.2) continue;
-    const x = mid(a, b), y = mid(b, c), z = mid(c, a); idx.push(a, x, z, x, b, y, z, y, c, x, y, z);
+    const a = old[i], b = old[i + 1], c = old[i + 2]; if (count[root(a)] < threshold) continue;
+    const x = mid(a, b), y = mid(b, c), z = mid(c, a);
+    idx[iLen++] = a; idx[iLen++] = x; idx[iLen++] = z;
+    idx[iLen++] = x; idx[iLen++] = b; idx[iLen++] = y;
+    idx[iLen++] = z; idx[iLen++] = y; idx[iLen++] = c;
+    idx[iLen++] = x; idx[iLen++] = y; idx[iLen++] = z;
   }
-  const fine = new THREE.BufferGeometry(); names.forEach((k, i) => fine.setAttribute(k, new THREE.Float32BufferAttribute(out[i], 3))); fine.setIndex(idx); g.dispose();
+  const fine = new THREE.BufferGeometry();
+  fine.setAttribute('position', new THREE.BufferAttribute(p.slice(0, vLen * 3), 3));
+  fine.setAttribute('normal', new THREE.BufferAttribute(m.slice(0, vLen * 3), 3));
+  if (hasCol) fine.setAttribute('color', new THREE.BufferAttribute(cArr.slice(0, vLen * 3), 3));
+  fine.setIndex(new THREE.BufferAttribute(vLen <= 65535 ? new Uint16Array(idx.subarray(0, iLen)) : idx.slice(0, iLen), 1));
+  g.dispose();
   const ends = new Uint32Array(mids.size * 2); for (const [key, k] of mids) { ends[(k - n) * 2] = Math.floor(key / n); ends[(k - n) * 2 + 1] = key % n; }
   fine.split = { from: n, ends };                           // the new points and the two each lies between, for bending
   return fine;

@@ -15,44 +15,99 @@ import * as THREE from 'three';
 
 // ---------------------------------------------------------------------------------------------------------------
 // 1. Shapes: signed distance functions. A shape is a function (x, y, z) -> distance, negative inside.
+//    Built-in shapes and operators carry a non-enumerable AST descriptor so sculpt() can compile the tree into one
+//    monomorphic function with exact AABB pruning and parallel evaluation while keeping the plain-function API.
+
+const SDF = Symbol('sdf');
+const tag = (fn, ast) => { fn[SDF] = ast; return fn; };
+const aabbUnion = (boxes) => {
+  if (!boxes.length) return null;
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  for (const b of boxes) {
+    if (!b) return null;
+    if (b[0] < x0) x0 = b[0]; if (b[1] < y0) y0 = b[1]; if (b[2] < z0) z0 = b[2];
+    if (b[3] > x1) x1 = b[3]; if (b[4] > y1) y1 = b[4]; if (b[5] > z1) z1 = b[5];
+  }
+  return [x0, y0, z0, x1, y1, z1];
+};
+const aabbExpand = (b, r) => b ? [b[0] - r, b[1] - r, b[2] - r, b[3] + r, b[4] + r, b[5] + r] : null;
+const aabbShift = (b, dx, dy, dz) => b ? [b[0] + dx, b[1] + dy, b[2] + dz, b[3] + dx, b[4] + dy, b[5] + dz] : null;
+const aabbRotate = (b, axis, a) => {
+  if (!b) return null;
+  const c = Math.cos(a), s = Math.sin(a);
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  for (let m = 0; m < 8; m++) {
+    const x = m & 1 ? b[3] : b[0], y = m & 2 ? b[4] : b[1], z = m & 4 ? b[5] : b[2];
+    let rx = x, ry = y, rz = z;
+    if (axis === 'x') { ry = c * y - s * z; rz = s * y + c * z; }
+    else if (axis === 'y') { rx = c * x + s * z; rz = -s * x + c * z; }
+    else { rx = c * x - s * y; ry = s * x + c * y; }
+    if (rx < x0) x0 = rx; if (ry < y0) y0 = ry; if (rz < z0) z0 = rz;
+    if (rx > x1) x1 = rx; if (ry > y1) y1 = ry; if (rz > z1) z1 = rz;
+  }
+  return [x0, y0, z0, x1, y1, z1];
+};
 
 export const sd = {
-  sphere: (cx, cy, cz, r) => (x, y, z) => Math.hypot(x - cx, y - cy, z - cz) - r,
+  sphere: (cx, cy, cz, r) => tag(
+    (x, y, z) => Math.hypot(x - cx, y - cy, z - cz) - r,
+    { t: 'sphere', cx, cy, cz, r, bb: [cx - r, cy - r, cz - r, cx + r, cy + r, cz + r] },
+  ),
 
-  ellipsoid: (cx, cy, cz, rx, ry, rz) => (x, y, z) => {
-    const px = (x - cx) / rx, py = (y - cy) / ry, pz = (z - cz) / rz;
-    const k0 = Math.hypot(px, py, pz);
-    const k1 = Math.hypot(px / rx, py / ry, pz / rz);
-    return k1 === 0 ? -Math.min(rx, ry, rz) : (k0 * (k0 - 1)) / k1;
+  ellipsoid: (cx, cy, cz, rx, ry, rz) => {
+    const rMin = Math.min(rx, ry, rz);
+    return tag(
+      (x, y, z) => {
+        const px = (x - cx) / rx, py = (y - cy) / ry, pz = (z - cz) / rz;
+        const k0 = Math.hypot(px, py, pz);
+        const k1 = Math.hypot(px / rx, py / ry, pz / rz);
+        return k1 === 0 ? -rMin : (k0 * (k0 - 1)) / k1;
+      },
+      { t: 'ellipsoid', cx, cy, cz, rx, ry, rz, rMin, bb: null },
+    );
   },
 
   // A coil or limb: a capsule from a to b, radius ra at a and rb at b.
-  capsule: (a, b, ra, rb = ra) => (x, y, z) => {
-    const bax = b[0] - a[0], bay = b[1] - a[1], baz = b[2] - a[2];
-    const pax = x - a[0], pay = y - a[1], paz = z - a[2];
-    const h = Math.max(0, Math.min(1, (pax * bax + pay * bay + paz * baz) / (bax * bax + bay * bay + baz * baz)));
-    const dx = pax - bax * h, dy = pay - bay * h, dz = paz - baz * h;
-    return Math.hypot(dx, dy, dz) - (ra + (rb - ra) * h);
+  capsule: (a, b, ra, rb = ra) => {
+    const ax = a[0], ay = a[1], az = a[2], bax = b[0] - ax, bay = b[1] - ay, baz = b[2] - az;
+    const bb = bax * bax + bay * bay + baz * baz, dr = rb - ra, mr = Math.max(ra, rb);
+    return tag(
+      (x, y, z) => {
+        const pax = x - ax, pay = y - ay, paz = z - az;
+        const h = Math.max(0, Math.min(1, (pax * bax + pay * bay + paz * baz) / bb));
+        return Math.hypot(pax - bax * h, pay - bay * h, paz - baz * h) - (ra + dr * h);
+      },
+      { t: 'capsule', ax, ay, az, bax, bay, baz, bb2: bb, ra, dr, bb: [Math.min(ax, b[0]) - mr, Math.min(ay, b[1]) - mr, Math.min(az, b[2]) - mr, Math.max(ax, b[0]) + mr, Math.max(ay, b[1]) + mr, Math.max(az, b[2]) + mr] },
+    );
   },
 
   // A slab, block or brick with rounded edges. r is the corner radius: clay never has a sharp edge, keep r > 0.
-  box: (cx, cy, cz, hx, hy, hz, r) => (x, y, z) => {
-    const qx = Math.abs(x - cx) - hx + r, qy = Math.abs(y - cy) - hy + r, qz = Math.abs(z - cz) - hz + r;
-    const o = Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0));
-    return o + Math.min(Math.max(qx, qy, qz), 0) - r;
-  },
+  box: (cx, cy, cz, hx, hy, hz, r) => tag(
+    (x, y, z) => {
+      const qx = Math.abs(x - cx) - hx + r, qy = Math.abs(y - cy) - hy + r, qz = Math.abs(z - cz) - hz + r;
+      const o = Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0));
+      return o + Math.min(Math.max(qx, qy, qz), 0) - r;
+    },
+    { t: 'box', cx, cy, cz, hx, hy, hz, r, bb: [cx - hx, cy - hy, cz - hz, cx + hx, cy + hy, cz + hz] },
+  ),
 
   // A ring or donut lying flat (in xz), major radius R, tube radius r.
-  torus: (cx, cy, cz, R, r) => (x, y, z) => {
-    const q = Math.hypot(x - cx, z - cz) - R;
-    return Math.hypot(q, y - cy) - r;
-  },
+  torus: (cx, cy, cz, R, r) => tag(
+    (x, y, z) => {
+      const q = Math.hypot(x - cx, z - cz) - R;
+      return Math.hypot(q, y - cy) - r;
+    },
+    { t: 'torus', cx, cy, cz, R, r, bb: [cx - R - r, cy - r, cz - R - r, cx + R + r, cy + r, cz + R + r] },
+  ),
 
   // A rounded cylinder standing on y: a puck, a plate, a stem, a tower.
-  cylinder: (cx, cy, cz, radius, halfHeight, r) => (x, y, z) => {
-    const dx = Math.hypot(x - cx, z - cz) - radius + r, dy = Math.abs(y - cy) - halfHeight + r;
-    return Math.min(Math.max(dx, dy), 0) + Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) - r;
-  },
+  cylinder: (cx, cy, cz, radius, halfHeight, r) => tag(
+    (x, y, z) => {
+      const dx = Math.hypot(x - cx, z - cz) - radius + r, dy = Math.abs(y - cy) - halfHeight + r;
+      return Math.min(Math.max(dx, dy), 0) + Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) - r;
+    },
+    { t: 'cylinder', cx, cy, cz, radius, halfHeight, r, bb: [cx - radius, cy - halfHeight, cz - radius, cx + radius, cy + halfHeight, cz + radius] },
+  ),
 
   // A cone standing on y: a flat base of radius rb at y = cy, narrowing to radius rt at y = cy + h, every edge
   // rounded by r (rt = 0 gives a soft point of radius r). It stays inside its base and its height, so it sits
@@ -60,15 +115,19 @@ export const sd = {
   cone: (cx, cy, cz, rb, rt, h, r = Math.min(rb, h) * 0.2) => {
     r = Math.max(1e-4, Math.min(r, rb, h / 2));
     const hh = h / 2 - r, r1 = rb - r, r2 = Math.max(rt - r, 0), my = cy + h / 2;
-    const k2x = r2 - r1, k2y = 2 * hh, k2 = k2x * k2x + k2y * k2y;
-    return (x, y, z) => {
-      const qx = Math.hypot(x - cx, z - cz), qy = y - my;
-      const ax = qx - Math.min(qx, qy < 0 ? r1 : r2), ay = Math.abs(qy) - hh;
-      const t = Math.max(0, Math.min(1, ((r2 - qx) * k2x + (hh - qy) * k2y) / k2));
-      const bx = qx - r2 + k2x * t, by = qy - hh + k2y * t;
-      const s = bx < 0 && ay < 0 ? -1 : 1;
-      return s * Math.sqrt(Math.min(ax * ax + ay * ay, bx * bx + by * by)) - r;
-    };
+    const k2x = r2 - r1, k2y = 2 * hh, k2 = k2x * k2x + k2y * k2y, mr = Math.max(rb, rt, r);
+    const yLo = Math.min(cy, my - Math.abs(hh) - r), yHi = Math.max(cy + h, my + Math.abs(hh) + r);
+    return tag(
+      (x, y, z) => {
+        const qx = Math.hypot(x - cx, z - cz), qy = y - my;
+        const ax = qx - Math.min(qx, qy < 0 ? r1 : r2), ay = Math.abs(qy) - hh;
+        const t = Math.max(0, Math.min(1, ((r2 - qx) * k2x + (hh - qy) * k2y) / k2));
+        const bx = qx - r2 + k2x * t, by = qy - hh + k2y * t;
+        const s = bx < 0 && ay < 0 ? -1 : 1;
+        return s * Math.sqrt(Math.min(ax * ax + ay * ay, bx * bx + by * by)) - r;
+      },
+      { t: 'cone', cx, cy, cz, r, hh, r1, r2, my, k2x, k2y, k2, bb: [cx - mr, yLo, cz - mr, cx + mr, yHi, cz + mr] },
+    );
   },
 
   // A soft blob that tapers to a tip: a ball of radius rb sitting about y = cy, drawn up to a round tip of radius
@@ -79,99 +138,155 @@ export const sd = {
   // A coil along a path of points (a snake, a hose, a tail, a rope, a handle, steam): one capsule per segment.
   // Segments far from the point are skipped, so long coils stay fast.
   coil: (points, r0, r1 = r0) => {
-    const n = points.length - 1, segs = [];
+    const n = points.length - 1, segs = [], boxes = [];
     for (let i = 0; i < n; i++) {
-      const a = points[i], b = points[i + 1], ra = r0 + (r1 - r0) * (i / n), rb = r0 + (r1 - r0) * ((i + 1) / n);
+      const a = points[i], b = points[i + 1], ra = r0 + (r1 - r0) * (i / n), rb = r0 + (r1 - r0) * ((i + 1) / n), rm = Math.max(ra, rb);
       const c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
-      const bound = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 2 + Math.max(ra, rb);
-      segs.push({ f: sd.capsule(a, b, ra, rb), c, bound });
+      const bound = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 2 + rm;
+      const bax = b[0] - a[0], bay = b[1] - a[1], baz = b[2] - a[2];
+      segs.push({ c, bound, ax: a[0], ay: a[1], az: a[2], bax, bay, baz, bb2: bax * bax + bay * bay + baz * baz, ra, dr: rb - ra });
+      boxes.push([Math.min(a[0], b[0]) - rm, Math.min(a[1], b[1]) - rm, Math.min(a[2], b[2]) - rm, Math.max(a[0], b[0]) + rm, Math.max(a[1], b[1]) + rm, Math.max(a[2], b[2]) + rm]);
     }
     // Runs of eight neighbouring segments share one bound, so a long coil (a pond rim, a mat, a rope) skips most
     // of itself with one distance each instead of testing every segment for every sample.
     const runs = [];
     for (let i = 0; i < n; i += 8) {
       const run = segs.slice(i, i + 8), c = [0, 1, 2].map((k) => run.reduce((sum, g) => sum + g.c[k], 0) / run.length);
-      runs.push({ run, c, bound: Math.max(...run.map((g) => Math.hypot(g.c[0] - c[0], g.c[1] - c[1], g.c[2] - c[2]) + g.bound)) });
+      runs.push({
+        c,
+        bound: Math.max(...run.map((g) => Math.hypot(g.c[0] - c[0], g.c[1] - c[1], g.c[2] - c[2]) + g.bound)),
+        segs: run,
+      });
     }
-    return (x, y, z) => {
-      let d = Infinity;
-      for (const r of runs) {
-        if (Math.hypot(x - r.c[0], y - r.c[1], z - r.c[2]) - r.bound >= d) continue;
-        for (const s of r.run) {
-          const lower = Math.hypot(x - s.c[0], y - s.c[1], z - s.c[2]) - s.bound;
-          if (lower < d) d = Math.min(d, s.f(x, y, z));
-        }
-      }
-      return d;
-    };
+    const bb = aabbUnion(boxes);
+    return tag((x, y, z) => evalCoil(runs, x, y, z), { t: 'coil', runs, bb });
   },
 
   // A flat spiral of rolled clay lying on y = cy (a coiled mat, a pot base, a cinnamon roll, a snail shell seen
   // from above): turns wound from radius r0 out to r1, each turn a tube of radius tube touching the last.
   spiral: (cx, cy, cz, r0, r1, tube, gap = 0) => {
     const b = (2 * tube + gap) / (Math.PI * 2);
-    return (x, y, z) => {
-      const dx = x - cx, dz = z - cz, r = Math.hypot(dx, dz), th = Math.atan2(dz, dx) + Math.PI;
-      let best = Infinity;
-      const n0 = Math.floor((r / b - th) / (Math.PI * 2));
-      for (let n = n0 - 1; n <= n0 + 1; n++) {
-        const ang = th + n * Math.PI * 2, rr = b * ang;
-        if (rr < r0 - 1e-6 || rr > r1 + 1e-6) continue;
-        best = Math.min(best, Math.hypot(r - rr, y - cy) - tube);
-      }
-      // the two ends: round caps
-      const capA = r0 / b, capB = r1 / b;
-      for (const ang of [capA, capB]) {
-        const ex = Math.cos(ang - Math.PI) * b * ang, ez = Math.sin(ang - Math.PI) * b * ang;
-        best = Math.min(best, Math.hypot(dx - ex, y - cy, dz - ez) - tube);
-      }
-      return best;
-    };
+    const capA = r0 / b, capB = r1 / b, mr = Math.max(r0, r1);
+    const eax = Math.cos(capA - Math.PI) * b * capA, eaz = Math.sin(capA - Math.PI) * b * capA;
+    const ebx = Math.cos(capB - Math.PI) * b * capB, ebz = Math.sin(capB - Math.PI) * b * capB;
+    return tag(
+      (x, y, z) => {
+        const dx = x - cx, dy = y - cy, dz = z - cz, r = Math.hypot(dx, dz), th = Math.atan2(dz, dx) + Math.PI;
+        let best = Infinity;
+        const n0 = Math.floor((r / b - th) / (Math.PI * 2));
+        for (let n = n0 - 1; n <= n0 + 1; n++) {
+          const ang = th + n * Math.PI * 2, rr = b * ang;
+          if (rr < r0 - 1e-6 || rr > r1 + 1e-6) continue;
+          best = Math.min(best, Math.hypot(r - rr, dy) - tube);
+        }
+        best = Math.min(best, Math.hypot(dx - eax, dy, dz - eaz) - tube);
+        best = Math.min(best, Math.hypot(dx - ebx, dy, dz - ebz) - tube);
+        return best;
+      },
+      { t: 'spiral', cx, cy, cz, r0, r1, tube, b, eax, eaz, ebx, ebz, bb: [cx - mr - tube - 1e-6, cy - tube, cz - mr - tube - 1e-6, cx + mr + tube + 1e-6, cy + tube, cz + mr + tube + 1e-6] },
+    );
   },
 };
 
 // Operators. k is how far two pieces melt into each other, in world units: 0 is a hard seam,
 // a quarter of the smaller piece is a thumb-smoothed join.
 export const op = {
-  union: (...f) => (x, y, z) => { let d = Infinity; for (const g of f) d = Math.min(d, g(x, y, z)); return d; },
-  blend: (k, ...f) => (x, y, z) => {
-    let d = f[0](x, y, z);
-    for (let i = 1; i < f.length; i++) {
-      const e = f[i](x, y, z), h = Math.max(k - Math.abs(d - e), 0) / k;
-      d = Math.min(d, e) - h * h * k * 0.25;
-    }
-    return d;
+  union: (...f) => {
+    const flat = [];
+    for (const g of f) { const a = g?.[SDF]; if (a?.t === 'union') flat.push(...a.ch); else flat.push(a || { t: 'ext', fn: g, bb: null }); }
+    return tag(
+      (x, y, z) => { let d = Infinity; for (const g of f) d = Math.min(d, g(x, y, z)); return d; },
+      { t: 'union', ch: flat, bb: aabbUnion(flat.map((c) => c.bb)) },
+    );
   },
-  carve: (k, a, b) => (x, y, z) => { // a with b scooped out (a mouth, a hole, a dent from a tool)
-    const d1 = a(x, y, z), d2 = -b(x, y, z), h = Math.max(k - Math.abs(d1 - d2), 0) / k;
-    return Math.max(d1, d2) + h * h * k * 0.25;
+  blend: (k, ...f) => {
+    const ch = f.map((g) => g?.[SDF] || { t: 'ext', fn: g, bb: null });
+    const raw = aabbUnion(ch.map((c) => c.bb));
+    return tag(
+      (x, y, z) => {
+        let d = f[0](x, y, z);
+        for (let i = 1; i < f.length; i++) {
+          const e = f[i](x, y, z), h = Math.max(k - Math.abs(d - e), 0) / k;
+          d = Math.min(d, e) - h * h * k * 0.25;
+        }
+        return d;
+      },
+      { t: 'blend', k, ch, bb: k >= 0 ? aabbExpand(raw, k * 0.25 * Math.max(0, ch.length - 1)) : null },
+    );
   },
-  intersect: (a, b) => (x, y, z) => Math.max(a(x, y, z), b(x, y, z)),
+  carve: (k, a, b) => {
+    const ca = a?.[SDF] || { t: 'ext', fn: a, bb: null }, cb = b?.[SDF] || { t: 'ext', fn: b, bb: null };
+    return tag(
+      (x, y, z) => { // a with b scooped out (a mouth, a hole, a dent from a tool)
+        const d1 = a(x, y, z), d2 = -b(x, y, z), h = Math.max(k - Math.abs(d1 - d2), 0) / k;
+        return Math.max(d1, d2) + h * h * k * 0.25;
+      },
+      { t: 'carve', k, a: ca, b: cb, bb: ca.bb },
+    );
+  },
+  intersect: (a, b) => {
+    const ca = a?.[SDF] || { t: 'ext', fn: a, bb: null }, cb = b?.[SDF] || { t: 'ext', fn: b, bb: null };
+    // Keep one child's AABB (smaller volume) rather than intersecting boxes: max(a, b) >= dist_L2(p, ca.bb)
+    // stays rotation-invariant under op.rotate*, whereas bb_a ∩ bb_b only holds in L_inf.
+    const vol = (q) => (q[3] - q[0]) * (q[4] - q[1]) * (q[5] - q[2]);
+    const bb = ca.bb && cb.bb ? (vol(ca.bb) <= vol(cb.bb) ? ca.bb : cb.bb) : (ca.bb || cb.bb);
+    return tag((x, y, z) => Math.max(a(x, y, z), b(x, y, z)), { t: 'intersect', a: ca, b: cb, bb });
+  },
   // A patch pressed onto another piece (a belly, a cheek, a stripe, a label, icing): it follows the base surface
   // exactly, thickness proud of it, cut to the region shape with a rolled edge of radius k. Give it the base's
   // own shape so the two never fight; make thickness more than the base's lumps (0.03 to 0.06 at body size).
-  skin: (base, region, thickness = 0.04, k = 0.03) => (x, y, z) => {
-    const d1 = base(x, y, z) - thickness, d2 = region(x, y, z), h = Math.max(k - Math.abs(d1 - d2), 0) / k;
-    return Math.max(d1, d2) + h * h * k * 0.25;
+  skin: (base, region, thickness = 0.04, k = 0.03) => {
+    const ca = base?.[SDF] || { t: 'ext', fn: base, bb: null }, cb = region?.[SDF] || { t: 'ext', fn: region, bb: null };
+    return tag(
+      (x, y, z) => {
+        const d1 = base(x, y, z) - thickness, d2 = region(x, y, z), h = Math.max(k - Math.abs(d1 - d2), 0) / k;
+        return Math.max(d1, d2) + h * h * k * 0.25;
+      },
+      { t: 'skin', a: ca, b: cb, thickness, k, bb: cb.bb },
+    );
   },
-  inflate: (f, r) => (x, y, z) => f(x, y, z) - r,
-  move: (f, dx, dy, dz) => (x, y, z) => f(x - dx, y - dy, z - dz),
-  rotateY: (f, a) => { const c = Math.cos(-a), s = Math.sin(-a); return (x, y, z) => f(c * x + s * z, y, -s * x + c * z); },
-  rotateX: (f, a) => { const c = Math.cos(-a), s = Math.sin(-a); return (x, y, z) => f(x, c * y - s * z, s * y + c * z); },
-  rotateZ: (f, a) => { const c = Math.cos(-a), s = Math.sin(-a); return (x, y, z) => f(c * x - s * y, s * x + c * y, z); },
+  inflate: (f, r) => {
+    const ch = f?.[SDF] || { t: 'ext', fn: f, bb: null };
+    return tag((x, y, z) => f(x, y, z) - r, { t: 'inflate', ch, r, bb: aabbExpand(ch.bb, Math.max(r, 0)) });
+  },
+  move: (f, dx, dy, dz) => {
+    const ch = f?.[SDF] || { t: 'ext', fn: f, bb: null };
+    return tag((x, y, z) => f(x - dx, y - dy, z - dz), { t: 'move', ch, dx, dy, dz, bb: aabbShift(ch.bb, dx, dy, dz) });
+  },
+  rotateY: (f, a) => {
+    const c = Math.cos(-a), s = Math.sin(-a), ch = f?.[SDF] || { t: 'ext', fn: f, bb: null };
+    return tag((x, y, z) => f(c * x + s * z, y, -s * x + c * z), { t: 'rotY', ch, c, s, bb: aabbRotate(ch.bb, 'y', a) });
+  },
+  rotateX: (f, a) => {
+    const c = Math.cos(-a), s = Math.sin(-a), ch = f?.[SDF] || { t: 'ext', fn: f, bb: null };
+    return tag((x, y, z) => f(x, c * y - s * z, s * y + c * z), { t: 'rotX', ch, c, s, bb: aabbRotate(ch.bb, 'x', a) });
+  },
+  rotateZ: (f, a) => {
+    const c = Math.cos(-a), s = Math.sin(-a), ch = f?.[SDF] || { t: 'ext', fn: f, bb: null };
+    return tag((x, y, z) => f(c * x - s * y, s * x + c * y, z), { t: 'rotZ', ch, c, s, bb: aabbRotate(ch.bb, 'z', a) });
+  },
   // Stretch a shape along each axis about the origin (a flattened ball is scale(sphere, 1, 0.6, 1)).
-  scale: (f, sx, sy, sz) => { const m = Math.min(sx, sy, sz); return (x, y, z) => f(x / sx, y / sy, z / sz) * m; },
-  // Squash a shape by bulging it sideways as it gets shorter (sy < 1 squashes, > 1 stretches) about the base y0.
+  scale: (f, sx, sy, sz) => {
+    const m = Math.min(sx, sy, sz), ch = f?.[SDF] || { t: 'ext', fn: f, bb: null };
+    return tag((x, y, z) => f(x / sx, y / sy, z / sz) * m, { t: 'scale', ch, sx, sy, sz, m, bb: null });
+  },
   // Soft folds in cloth or slack fabric (a curtain, a sack, a tent wall, a balloon lying half filled): ridges
   // `spacing` apart across direction `across`, `depth` deep, wandering a little so they don't look machined.
   folds: (f, across = [0, 0, 1], spacing = 0.12, depth = 0.02, seed = 1) => {
-    const l = Math.hypot(...across) || 1, a = across.map((v) => v / l);
-    return (x, y, z) => {
-      const u = (x * a[0] + y * a[1] + z * a[2]) / spacing + 0.6 * vnoise(x * 2.5, y * 2.5, z * 2.5, seed);
-      return f(x, y, z) - depth * (0.5 + 0.5 * Math.cos(u * Math.PI * 2)) ** 2;
-    };
+    const l = Math.hypot(...across) || 1, a = across.map((v) => v / l), ch = f?.[SDF] || { t: 'ext', fn: f, bb: null };
+    return tag(
+      (x, y, z) => {
+        const u = (x * a[0] + y * a[1] + z * a[2]) / spacing + 0.6 * vnoise(x * 2.5, y * 2.5, z * 2.5, seed);
+        return f(x, y, z) - depth * (0.5 + 0.5 * Math.cos(u * Math.PI * 2)) ** 2;
+      },
+      { t: 'folds', ch, a, spacing, depth, seed, bb: null },
+    );
   },
-  squash: (f, sy, y0 = 0) => { const sx = 1 / Math.sqrt(sy); return (x, y, z) => f(x / sx, y0 + (y - y0) / sy, z / sx) * Math.min(sx, sy); },
+  // Squash a shape by bulging it sideways as it gets shorter (sy < 1 squashes, > 1 stretches) about the base y0.
+  squash: (f, sy, y0 = 0) => {
+    const sx = 1 / Math.sqrt(sy), m = Math.min(sx, sy), ch = f?.[SDF] || { t: 'ext', fn: f, bb: null };
+    return tag((x, y, z) => f(x / sx, y0 + (y - y0) / sy, z / sx) * m, { t: 'squash', ch, sx, sy, y0, m, bb: null });
+  },
 };
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -188,10 +303,16 @@ function vnoise(x, y, z, seed) {
   const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
   const xf = x - xi, yf = y - yi, zf = z - zi;
   const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), w = zf * zf * (3 - 2 * zf);
-  const c000 = hash3(xi, yi, zi, seed), c100 = hash3(xi + 1, yi, zi, seed);
-  const c010 = hash3(xi, yi + 1, zi, seed), c110 = hash3(xi + 1, yi + 1, zi, seed);
-  const c001 = hash3(xi, yi, zi + 1, seed), c101 = hash3(xi + 1, yi, zi + 1, seed);
-  const c011 = hash3(xi, yi + 1, zi + 1, seed), c111 = hash3(xi + 1, yi + 1, zi + 1, seed);
+  const h000 = (xi * 374761393 + yi * 668265263 + zi * 2147483647 + seed * 1442695041) | 0;
+  let h;
+  h = Math.imul(h000 ^ (h000 >>> 13), 1274126177); const c000 = ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+  const h100 = (h000 + 374761393) | 0; h = Math.imul(h100 ^ (h100 >>> 13), 1274126177); const c100 = ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+  const h010 = (h000 + 668265263) | 0; h = Math.imul(h010 ^ (h010 >>> 13), 1274126177); const c010 = ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+  const h110 = (h010 + 374761393) | 0; h = Math.imul(h110 ^ (h110 >>> 13), 1274126177); const c110 = ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+  const h001 = (h000 + 2147483647) | 0; h = Math.imul(h001 ^ (h001 >>> 13), 1274126177); const c001 = ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+  const h101 = (h001 + 374761393) | 0; h = Math.imul(h101 ^ (h101 >>> 13), 1274126177); const c101 = ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+  const h011 = (h001 + 668265263) | 0; h = Math.imul(h011 ^ (h011 >>> 13), 1274126177); const c011 = ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+  const h111 = (h011 + 374761393) | 0; h = Math.imul(h111 ^ (h111 >>> 13), 1274126177); const c111 = ((h ^ (h >>> 16)) >>> 0) / 4294967295;
   const a0 = c000 + (c100 - c000) * u, b0 = c010 + (c110 - c010) * u;
   const a1 = c001 + (c101 - c001) * u, b1 = c011 + (c111 - c011) * u;
   const p0 = a0 + (b0 - a0) * v, p1 = a1 + (b1 - a1) * v;
@@ -226,31 +347,498 @@ export function handmade(f, { seed = 1, size = 0.35, amount = 0.012, dents = 0, 
       if (Math.abs(f(p[0], p[1], p[2])) < dentSize * 0.5) pres.push(p);
     }
   }
-  const s = 1 / size;
-  return (x, y, z) => {
-    let d = f(x, y, z);
-    if (d > amount * 4 + 0.02) return d;
-    for (const c of cuts) {
-      // The plane bends away past the thumb's reach, so it can't slice off another part of a curled shape.
-      const ex = x - c.p[0], ey = y - c.p[1], ez = z - c.p[2];
-      let e = ex * c.n[0] + ey * c.n[1] + ez * c.n[2] + c.depth - 1.2 * Math.max(0, Math.hypot(ex, ey, ez) - c.reach);
-      // nor go deeper than a thumb would where the surface bulges up beside it
-      e = Math.min(e, d + c.depth * 1.5);
-      if (e > d - c.k) { const h = Math.max(c.k - Math.abs(d - e), 0) / c.k; d = Math.max(d, e) + h * h * c.k * 0.25; }
-    }
-    d += amount * (vnoise(x * s, y * s, z * s, seed) * 0.75 + vnoise(x * s * 2.3, y * s * 2.3, z * s * 2.3, seed + 9) * 0.25);
-    for (const p of pres) {
-      const q = Math.hypot(x - p[0], y - p[1], z - p[2]) / dentSize;
-      if (q < 1) d += amount * 1.6 * (1 - q * q) * (1 - q * q);
-    }
-    return d;
-  };
+  const s = 1 / size, ch = f?.[SDF] || { t: 'ext', fn: f, bb: null };
+  return tag(
+    (x, y, z) => {
+      let d = f(x, y, z);
+      if (d > amount * 4 + 0.02) return d;
+      for (const c of cuts) {
+        // The plane bends away past the thumb's reach, so it can't slice off another part of a curled shape.
+        const ex = x - c.p[0], ey = y - c.p[1], ez = z - c.p[2];
+        let e = ex * c.n[0] + ey * c.n[1] + ez * c.n[2] + c.depth - 1.2 * Math.max(0, Math.hypot(ex, ey, ez) - c.reach);
+        // nor go deeper than a thumb would where the surface bulges up beside it
+        e = Math.min(e, d + c.depth * 1.5);
+        if (e > d - c.k) { const h = Math.max(c.k - Math.abs(d - e), 0) / c.k; d = Math.max(d, e) + h * h * c.k * 0.25; }
+      }
+      d += amount * (vnoise(x * s, y * s, z * s, seed) * 0.75 + vnoise(x * s * 2.3, y * s * 2.3, z * s * 2.3, seed + 9) * 0.25);
+      for (const p of pres) {
+        const q = Math.hypot(x - p[0], y - p[1], z - p[2]) / dentSize;
+        if (q < 1) d += amount * 1.6 * (1 - q * q) * (1 - q * q);
+      }
+      return d;
+    },
+    { t: 'handmade', ch, s, amount, seed, dentSize, cuts, pres, bb: null },
+  );
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // 3. sculpt(): a shape -> a mesh. Surface nets over a grid; normals from the field, so pieces melt smoothly.
 //    bounds = [x0, y0, z0, x1, y1, z1] must hold the whole shape with a little air. detail = cells per world unit:
 //    a part needs at least 4 cells across its thinnest limb, so raise detail for small or thin pieces.
+
+// Compile an SDF AST (and bounds clamp) into one flat monomorphic JS function with exact AABB pruning and hoisted
+// constants. Real JS functions (shared with Node workers via Function.prototype.toString()) avoid duplicated
+// stringified kernels. Validates every numeric literal before codegen, caps AST expansion, and falls back cleanly
+// when CSP disallows dynamic code generation. Keeps exact Math.hypot arithmetic so every vertex is bit-identical.
+function evalCoil(runs, x, y, z) {
+  let d = Infinity;
+  for (let ri = 0; ri < runs.length; ri++) {
+    const r = runs[ri];
+    if (Math.hypot(x - r.c[0], y - r.c[1], z - r.c[2]) - r.bound >= d) continue;
+    const segs = r.segs;
+    for (let si = 0; si < segs.length; si++) {
+      const s = segs[si];
+      if (Math.hypot(x - s.c[0], y - s.c[1], z - s.c[2]) - s.bound < d) {
+        const pax = x - s.ax, pay = y - s.ay, paz = z - s.az;
+        let h = (pax * s.bax + pay * s.bay + paz * s.baz) / s.bb2;
+        if (h < 0) h = 0; else if (h > 1) h = 1;
+        const e = Math.hypot(pax - s.bax * h, pay - s.bay * h, paz - s.baz * h) - (s.ra + s.dr * h);
+        if (e < d) d = e;
+      }
+    }
+  }
+  return d;
+}
+
+function compileSDF(ast, bounds, extFns, vnoiseFn, evalCoilFn) {
+  const data = [], lines = [];
+  let seq = 0, nodes = 0;
+  const v = () => 'v' + (seq++);
+  const N = (val) => {
+    if (typeof val !== 'number' || !Number.isFinite(val)) throw new TypeError('non-finite SDF parameter');
+    return '(' + val + ')';
+  };
+  const bbSkip = (c, vx, vy, vz, lim) => {
+    if (c.bb) {
+      const b = c.bb;
+      return `(${lim} > 0 && (${vx} < ${N(b[0])} - ${lim} || ${vx} > ${N(b[3])} + ${lim} || ${vy} < ${N(b[1])} - ${lim} || ${vy} > ${N(b[4])} + ${lim} || ${vz} < ${N(b[2])} - ${lim} || ${vz} > ${N(b[5])} + ${lim}))`;
+    }
+    if (c.t === 'ellipsoid' && c.rMin > 0) {
+      const inv = 1 / c.rMin;
+      return `(${lim} > 0 && (Math.abs(${vx} - ${N(c.cx)}) > ${N(c.rx)} * (1 + ${lim} * ${N(inv)}) || Math.abs(${vy} - ${N(c.cy)}) > ${N(c.ry)} * (1 + ${lim} * ${N(inv)}) || Math.abs(${vz} - ${N(c.cz)}) > ${N(c.rz)} * (1 + ${lim} * ${N(inv)})))`;
+    }
+    return null;
+  };
+  function emit(n, vx, vy, vz) {
+    if (++nodes > 2000) throw new RangeError('SDF AST budget exceeded');
+    const out = v();
+    switch (n.t) {
+      case 'sphere':
+        lines.push(`const ${out} = Math.hypot(${vx} - ${N(n.cx)}, ${vy} - ${N(n.cy)}, ${vz} - ${N(n.cz)}) - ${N(n.r)};`);
+        return out;
+      case 'ellipsoid': {
+        const px = v(), py = v(), pz = v(), k0 = v(), k1 = v(), mn = Math.min(n.rx, n.ry, n.rz);
+        lines.push(
+          `const ${px} = (${vx} - ${N(n.cx)}) / ${N(n.rx)}, ${py} = (${vy} - ${N(n.cy)}) / ${N(n.ry)}, ${pz} = (${vz} - ${N(n.cz)}) / ${N(n.rz)};`,
+          `const ${k0} = Math.hypot(${px}, ${py}, ${pz}), ${k1} = Math.hypot(${px} / ${N(n.rx)}, ${py} / ${N(n.ry)}, ${pz} / ${N(n.rz)});`,
+          `const ${out} = ${k1} === 0 ? -${N(mn)} : (${k0} * (${k0} - 1)) / ${k1};`,
+        );
+        return out;
+      }
+      case 'capsule': {
+        const pax = v(), pay = v(), paz = v(), h = v();
+        lines.push(
+          `const ${pax} = ${vx} - ${N(n.ax)}, ${pay} = ${vy} - ${N(n.ay)}, ${paz} = ${vz} - ${N(n.az)};`,
+          `let ${h} = (${pax} * ${N(n.bax)} + ${pay} * ${N(n.bay)} + ${paz} * ${N(n.baz)}) / ${N(n.bb2)};`,
+          `if (${h} < 0) ${h} = 0; else if (${h} > 1) ${h} = 1;`,
+          `const ${out} = Math.hypot(${pax} - ${N(n.bax)} * ${h}, ${pay} - ${N(n.bay)} * ${h}, ${paz} - ${N(n.baz)} * ${h}) - (${N(n.ra)} + ${N(n.dr)} * ${h});`,
+        );
+        return out;
+      }
+      case 'box': {
+        const qx = v(), qy = v(), qz = v();
+        lines.push(
+          `const ${qx} = Math.abs(${vx} - ${N(n.cx)}) - ${N(n.hx)} + ${N(n.r)}, ${qy} = Math.abs(${vy} - ${N(n.cy)}) - ${N(n.hy)} + ${N(n.r)}, ${qz} = Math.abs(${vz} - ${N(n.cz)}) - ${N(n.hz)} + ${N(n.r)};`,
+          `const ${out} = Math.hypot(${qx} > 0 ? ${qx} : 0, ${qy} > 0 ? ${qy} : 0, ${qz} > 0 ? ${qz} : 0) + Math.min(Math.max(${qx}, ${qy}, ${qz}), 0) - ${N(n.r)};`,
+        );
+        return out;
+      }
+      case 'torus':
+        lines.push(`const ${out} = Math.hypot(Math.hypot(${vx} - ${N(n.cx)}, ${vz} - ${N(n.cz)}) - ${N(n.R)}, ${vy} - ${N(n.cy)}) - ${N(n.r)};`);
+        return out;
+      case 'cylinder': {
+        const dx = v(), dy = v();
+        lines.push(
+          `const ${dx} = Math.hypot(${vx} - ${N(n.cx)}, ${vz} - ${N(n.cz)}) - ${N(n.radius)} + ${N(n.r)}, ${dy} = Math.abs(${vy} - ${N(n.cy)}) - ${N(n.halfHeight)} + ${N(n.r)};`,
+          `const ${out} = Math.min(${dx} > ${dy} ? ${dx} : ${dy}, 0) + Math.hypot(${dx} > 0 ? ${dx} : 0, ${dy} > 0 ? ${dy} : 0) - ${N(n.r)};`,
+        );
+        return out;
+      }
+      case 'cone': {
+        const qx = v(), qy = v(), ax = v(), ay = v(), t = v(), bx = v(), by = v();
+        lines.push(
+          `const ${qx} = Math.hypot(${vx} - ${N(n.cx)}, ${vz} - ${N(n.cz)}), ${qy} = ${vy} - ${N(n.my)};`,
+          `const ${ax} = ${qx} - Math.min(${qx}, ${qy} < 0 ? ${N(n.r1)} : ${N(n.r2)}), ${ay} = Math.abs(${qy}) - ${N(n.hh)};`,
+          `let ${t} = ((${N(n.r2)} - ${qx}) * ${N(n.k2x)} + (${N(n.hh)} - ${qy}) * ${N(n.k2y)}) / ${N(n.k2)};`,
+          `if (${t} < 0) ${t} = 0; else if (${t} > 1) ${t} = 1;`,
+          `const ${bx} = ${qx} - ${N(n.r2)} + ${N(n.k2x)} * ${t}, ${by} = ${qy} - ${N(n.hh)} + ${N(n.k2y)} * ${t};`,
+          `const ${out} = (${bx} < 0 && ${ay} < 0 ? -1 : 1) * Math.sqrt(Math.min(${ax} * ${ax} + ${ay} * ${ay}, ${bx} * ${bx} + ${by} * ${by})) - ${N(n.r)};`,
+        );
+        return out;
+      }
+      case 'coil': {
+        const idx = data.push(n.runs) - 1;
+        lines.push(`const ${out} = evalCoil(D[${idx}], ${vx}, ${vy}, ${vz});`);
+        return out;
+      }
+      case 'spiral': {
+        const dx = v(), dy = v(), dz = v(), r = v(), th = v(), n0 = v(), k = v(), ang = v(), rr = v(), tmp = v();
+        lines.push(
+          `const ${dx} = ${vx} - ${N(n.cx)}, ${dy} = ${vy} - ${N(n.cy)}, ${dz} = ${vz} - ${N(n.cz)}, ${r} = Math.hypot(${dx}, ${dz}), ${th} = Math.atan2(${dz}, ${dx}) + 3.141592653589793;`,
+          `let ${out} = Infinity; const ${n0} = Math.floor((${r} / ${N(n.b)} - ${th}) / 6.283185307179586);`,
+          `for (let ${k} = ${n0} - 1; ${k} <= ${n0} + 1; ${k}++) { const ${ang} = ${th} + ${k} * 6.283185307179586, ${rr} = ${N(n.b)} * ${ang}; if (${rr} >= ${N(n.r0)} - 1e-6 && ${rr} <= ${N(n.r1)} + 1e-6) { const ${tmp} = Math.hypot(${r} - ${rr}, ${dy}) - ${N(n.tube)}; if (${tmp} < ${out}) ${out} = ${tmp}; } }`,
+          `${out} = Math.min(${out}, Math.hypot(${dx} - ${N(n.eax)}, ${dy}, ${dz} - ${N(n.eaz)}) - ${N(n.tube)}, Math.hypot(${dx} - ${N(n.ebx)}, ${dy}, ${dz} - ${N(n.ebz)}) - ${N(n.tube)});`,
+        );
+        return out;
+      }
+      case 'union': {
+        lines.push(`let ${out} = Infinity;`);
+        for (const c of n.ch) {
+          const skip = bbSkip(c, vx, vy, vz, out);
+          if (skip) {
+            lines.push(`if (!${skip}) {`);
+            const e = emit(c, vx, vy, vz);
+            lines.push(`if (${e} < ${out}) ${out} = ${e}; }`);
+          } else {
+            const e = emit(c, vx, vy, vz);
+            lines.push(`if (${e} < ${out}) ${out} = ${e};`);
+          }
+        }
+        return out;
+      }
+      case 'blend': {
+        const d0 = emit(n.ch[0], vx, vy, vz), kS = N(n.k);
+        lines.push(`let ${out} = ${d0};`);
+        for (let i = 1; i < n.ch.length; i++) {
+          const c = n.ch[i], lim = v(), h = v(), skip = n.k > 0 ? bbSkip(c, vx, vy, vz, lim) : null;
+          if (skip) {
+            lines.push(`{ const ${lim} = ${out} + ${kS}; if (!${skip}) {`);
+            const e = emit(c, vx, vy, vz);
+            lines.push(`const ${h} = Math.max(${kS} - Math.abs(${out} - ${e}), 0) / ${kS}; ${out} = Math.min(${out}, ${e}) - ${h} * ${h} * ${kS} * 0.25; } }`);
+          } else {
+            const e = emit(c, vx, vy, vz);
+            lines.push(`{ const ${h} = Math.max(${kS} - Math.abs(${out} - ${e}), 0) / ${kS}; ${out} = Math.min(${out}, ${e}) - ${h} * ${h} * ${kS} * 0.25; }`);
+          }
+        }
+        return out;
+      }
+      case 'carve': {
+        const d1 = emit(n.a, vx, vy, vz), kS = N(n.k);
+        lines.push(`let ${out} = ${d1};`);
+        if (n.k > 0 && n.b.bb) {
+          const lim = v(), b = n.b.bb, h = v(), d2 = v();
+          lines.push(`{ const ${lim} = ${kS} - ${out}; if (${lim} > 0 ? !${bbSkip(n.b, vx, vy, vz, lim)} : !(${vx} < ${N(b[0])} || ${vx} > ${N(b[3])} || ${vy} < ${N(b[1])} || ${vy} > ${N(b[4])} || ${vz} < ${N(b[2])} || ${vz} > ${N(b[5])})) {`);
+          const bv = emit(n.b, vx, vy, vz);
+          lines.push(`const ${d2} = -${bv}, ${h} = Math.max(${kS} - Math.abs(${out} - ${d2}), 0) / ${kS}; ${out} = Math.max(${out}, ${d2}) + ${h} * ${h} * ${kS} * 0.25; } }`);
+        } else if (n.k > 0 && n.b.t === 'ellipsoid' && n.b.rMin > 0) {
+          const lim = v(), limS = v(), h = v(), d2 = v(), inv = 1 / n.b.rMin;
+          lines.push(`{ const ${lim} = ${kS} - ${out}, ${limS} = ${lim} > 0 ? 1 + ${lim} * ${N(inv)} : 1; if (!(Math.abs(${vx} - ${N(n.b.cx)}) > ${N(n.b.rx)} * ${limS} || Math.abs(${vy} - ${N(n.b.cy)}) > ${N(n.b.ry)} * ${limS} || Math.abs(${vz} - ${N(n.b.cz)}) > ${N(n.b.rz)} * ${limS})) {`);
+          const bv = emit(n.b, vx, vy, vz);
+          lines.push(`const ${d2} = -${bv}, ${h} = Math.max(${kS} - Math.abs(${out} - ${d2}), 0) / ${kS}; ${out} = Math.max(${out}, ${d2}) + ${h} * ${h} * ${kS} * 0.25; } }`);
+        } else {
+          const bv = emit(n.b, vx, vy, vz), d2 = v(), h = v();
+          lines.push(`const ${d2} = -${bv}, ${h} = Math.max(${kS} - Math.abs(${out} - ${d2}), 0) / ${kS}; ${out} = Math.max(${out}, ${d2}) + ${h} * ${h} * ${kS} * 0.25;`);
+        }
+        return out;
+      }
+      case 'intersect': {
+        const a = emit(n.a, vx, vy, vz), b = emit(n.b, vx, vy, vz);
+        lines.push(`const ${out} = Math.max(${a}, ${b});`);
+        return out;
+      }
+      case 'skin': {
+        const a = emit(n.a, vx, vy, vz), b = emit(n.b, vx, vy, vz), d1 = v(), h = v(), kS = N(n.k);
+        lines.push(
+          `const ${d1} = ${a} - ${N(n.thickness)}, ${h} = Math.max(${kS} - Math.abs(${d1} - ${b}), 0) / ${kS};`,
+          `const ${out} = Math.max(${d1}, ${b}) + ${h} * ${h} * ${kS} * 0.25;`,
+        );
+        return out;
+      }
+      case 'inflate': {
+        const a = emit(n.ch, vx, vy, vz);
+        lines.push(`const ${out} = ${a} - ${N(n.r)};`);
+        return out;
+      }
+      case 'move': {
+        const nx = v(), ny = v(), nz = v();
+        lines.push(`const ${nx} = ${vx} - ${N(n.dx)}, ${ny} = ${vy} - ${N(n.dy)}, ${nz} = ${vz} - ${N(n.dz)};`);
+        return emit(n.ch, nx, ny, nz);
+      }
+      case 'rotY': {
+        const nx = v(), nz = v();
+        lines.push(`const ${nx} = ${N(n.c)} * ${vx} + ${N(n.s)} * ${vz}, ${nz} = -${N(n.s)} * ${vx} + ${N(n.c)} * ${vz};`);
+        return emit(n.ch, nx, vy, nz);
+      }
+      case 'rotX': {
+        const ny = v(), nz = v();
+        lines.push(`const ${ny} = ${N(n.c)} * ${vy} - ${N(n.s)} * ${vz}, ${nz} = ${N(n.s)} * ${vy} + ${N(n.c)} * ${vz};`);
+        return emit(n.ch, vx, ny, nz);
+      }
+      case 'rotZ': {
+        const nx = v(), ny = v();
+        lines.push(`const ${nx} = ${N(n.c)} * ${vx} - ${N(n.s)} * ${vy}, ${ny} = ${N(n.s)} * ${vx} + ${N(n.c)} * ${vy};`);
+        return emit(n.ch, nx, ny, vz);
+      }
+      case 'scale': {
+        const nx = v(), ny = v(), nz = v();
+        lines.push(`const ${nx} = ${vx} / ${N(n.sx)}, ${ny} = ${vy} / ${N(n.sy)}, ${nz} = ${vz} / ${N(n.sz)};`);
+        const a = emit(n.ch, nx, ny, nz);
+        lines.push(`const ${out} = ${a} * ${N(n.m)};`);
+        return out;
+      }
+      case 'squash': {
+        const nx = v(), ny = v(), nz = v();
+        lines.push(`const ${nx} = ${vx} / ${N(n.sx)}, ${ny} = ${N(n.y0)} + (${vy} - ${N(n.y0)}) / ${N(n.sy)}, ${nz} = ${vz} / ${N(n.sx)};`);
+        const a = emit(n.ch, nx, ny, nz);
+        lines.push(`const ${out} = ${a} * ${N(n.m)};`);
+        return out;
+      }
+      case 'folds': {
+        const a = emit(n.ch, vx, vy, vz), u = v();
+        lines.push(
+          `const ${u} = (${vx} * ${N(n.a[0])} + ${vy} * ${N(n.a[1])} + ${vz} * ${N(n.a[2])}) / ${N(n.spacing)} + 0.6 * vnoise(${vx} * 2.5, ${vy} * 2.5, ${vz} * 2.5, ${N(n.seed)});`,
+          `const ${out} = ${a} - ${N(n.depth)} * (0.5 + 0.5 * Math.cos(${u} * 6.283185307179586)) ** 2;`,
+        );
+        return out;
+      }
+      case 'handmade': {
+        nodes += n.cuts.length + n.pres.length;
+        if (nodes > 2000) throw new RangeError('SDF AST budget exceeded');
+        const a = emit(n.ch, vx, vy, vz), cutLimit = N(n.amount * 4 + 0.02);
+        lines.push(`let ${out} = ${a}; if (${out} <= ${cutLimit}) {`);
+        for (const c of n.cuts) {
+          const ex = v(), ey = v(), ez = v(), e = v(), h = v(), ck = N(c.k);
+          lines.push(
+            `{ const ${ex} = ${vx} - ${N(c.p[0])}, ${ey} = ${vy} - ${N(c.p[1])}, ${ez} = ${vz} - ${N(c.p[2])};`,
+            `let ${e} = ${ex} * ${N(c.n[0])} + ${ey} * ${N(c.n[1])} + ${ez} * ${N(c.n[2])} + ${N(c.depth)} - 1.2 * Math.max(0, Math.hypot(${ex}, ${ey}, ${ez}) - ${N(c.reach)});`,
+            `${e} = Math.min(${e}, ${out} + ${N(c.depth)} * 1.5);`,
+            `if (${e} > ${out} - ${ck}) { const ${h} = Math.max(${ck} - Math.abs(${out} - ${e}), 0) / ${ck}; ${out} = Math.max(${out}, ${e}) + ${h} * ${h} * ${ck} * 0.25; } }`,
+          );
+        }
+        lines.push(`${out} += ${N(n.amount)} * (vnoise(${vx} * ${N(n.s)}, ${vy} * ${N(n.s)}, ${vz} * ${N(n.s)}, ${N(n.seed)}) * 0.75 + vnoise(${vx} * ${N(n.s)} * 2.3, ${vy} * ${N(n.s)} * 2.3, ${vz} * ${N(n.s)} * 2.3, ${N(n.seed + 9)}) * 0.25);`);
+        for (const p of n.pres) {
+          const q = v();
+          lines.push(`{ const ${q} = Math.hypot(${vx} - ${N(p[0])}, ${vy} - ${N(p[1])}, ${vz} - ${N(p[2])}) / ${N(n.dentSize)}; if (${q} < 1) ${out} += ${N(n.amount)} * 1.6 * (1 - ${q} * ${q}) * (1 - ${q} * ${q}); }`);
+        }
+        lines.push('}');
+        return out;
+      }
+      case 'ext': {
+        const idx = extFns.push(n.fn) - 1;
+        lines.push(`const ${out} = F[${idx}](${vx}, ${vy}, ${vz});`);
+        return out;
+      }
+    }
+  }
+  const res = emit(ast, 'x', 'y', 'z');
+  const [b0, b1, b2, b3, b4, b5] = bounds;
+  lines.push(`return Math.max(${res}, ${N(b0)} - x, x - ${N(b3)}, ${N(b1)} - y, y - ${N(b4)}, ${N(b2)} - z, z - ${N(b5)});`);
+  let factory;
+  try { factory = new Function('D', 'F', 'vnoise', 'evalCoil', `return function(x, y, z) {\n${lines.join('\n')}\n};`); }
+  catch (e) { const err = new EvalError(e?.message || 'dynamic codegen blocked'); err.cause = e; throw err; }
+  return factory(data, extFns, vnoiseFn, evalCoilFn);
+}
+
+function runCoarsePhase(f, ctrl, coarse, x0, y0, z0, cell, cx, cy, cz) {
+  for (;;) {
+    if (Atomics.load(ctrl, 11)) return;
+    const k = Atomics.add(ctrl, 1, 1); if (k >= cz) return;
+    const z = z0 + k * 4 * cell, kOff = cx * cy * k;
+    for (let j = 0; j < cy; j++) {
+      const y = y0 + j * 4 * cell, row = kOff + cx * j;
+      for (let i = 0; i < cx; i++) coarse[row + i] = f(x0 + i * 4 * cell, y, z);
+    }
+  }
+}
+function runFinePhase(f, ctrl, coarse, field, activeSlab, ni, nj, nk, x0, y0, z0, cell, nx, ny, nz, cz, far) {
+  for (;;) {
+    if (Atomics.load(ctrl, 11)) return;
+    const k = Atomics.add(ctrl, 3, 1); if (k >= nz) return;
+    const bk = k >> 2, z = z0 + k * cell, kFine = nx * ny * k, kCoarse = nk[k], kAligned = (k & 3) === 0;
+    if (bk < cz - 1 && !activeSlab[bk] && (bk === 0 || !activeSlab[bk - 1])) {
+      for (let j = 0; j < ny; j++) {
+        const rC = nj[j] + kCoarse, rF = kFine + nx * j;
+        for (let i = 0; i < nx; i++) field[rF + i] = coarse[ni[i] + rC];
+      }
+      continue;
+    }
+    for (let j = 0; j < ny; j++) {
+      const y = y0 + j * cell, rC = nj[j] + kCoarse, rF = kFine + nx * j, kjAligned = kAligned && (j & 3) === 0;
+      for (let i = 0; i < nx; i++) {
+        const c = coarse[ni[i] + rC];
+        field[rF + i] = Math.abs(c) > far ? c : (kjAligned && (i & 3) === 0 ? c : f(x0 + i * cell, y, z));
+      }
+    }
+  }
+}
+function runVertsPhase(f, ctrl, field, activeSlab, activeRow, activeBlock, slabMeta, wPos, wNrm, wCell, wid, x0, y0, z0, cell, nx, ny, nz, bx, by) {
+  const CX = [0, 1, 0, 1, 0, 1, 0, 1], CY = [0, 0, 1, 1, 0, 0, 1, 1], CZ = [0, 0, 0, 0, 1, 1, 1, 1];
+  const EA = [0, 2, 4, 6, 0, 1, 4, 5, 0, 1, 2, 3], EB = [1, 3, 5, 7, 2, 3, 6, 7, 4, 5, 6, 7];
+  const off = CX.map((x, c) => x + nx * (CY[c] + ny * CZ[c]));
+  const mx = nx - 1, mxy = mx * (ny - 1), cap = wCell.length, v8 = new Float32Array(8);
+  let wLen = 0;
+  for (;;) {
+    if (Atomics.load(ctrl, 11) || Atomics.load(ctrl, 9)) return;
+    const k = Atomics.add(ctrl, 5, 1); if (k >= nz - 1) return;
+    const bk = k >> 2;
+    if (!activeSlab[bk]) { slabMeta[k * 3 + 2] = 0; continue; }
+    const start = wLen;
+    for (let j = 0; j < ny - 1; j++) {
+      const bj = j >> 2;
+      if (!activeRow[bj + by * bk]) continue;
+      const baseRow = nx * (j + ny * k), cellRow = mx * j + mxy * k;
+      for (let bi = 0; bi < bx; bi++) {
+        if (!activeBlock[bi + bx * (bj + by * bk)]) continue;
+        const iEnd = Math.min(nx - 1, (bi + 1) << 2);
+        for (let i = bi << 2; i < iEnd; i++) {
+          const base = i + baseRow;
+          let mask = 0;
+          for (let c = 0; c < 8; c++) { const val = field[base + off[c]]; v8[c] = val; if (val < 0) mask |= 1 << c; }
+          if (mask === 0 || mask === 255) continue;
+          let sx = 0, sy = 0, sz = 0, n = 0;
+          for (let q = 0; q < 12; q++) {
+            const a = EA[q], b = EB[q];
+            if ((v8[a] < 0) === (v8[b] < 0)) continue;
+            const t = v8[a] / (v8[a] - v8[b]);
+            sx += CX[a] + (CX[b] - CX[a]) * t; sy += CY[a] + (CY[b] - CY[a]) * t; sz += CZ[a] + (CZ[b] - CZ[a]) * t; n++;
+          }
+          let px = x0 + (i + sx / n) * cell, py = y0 + (j + sy / n) * cell, pz = z0 + (k + sz / n) * cell;
+          const e = cell * 0.25;
+          let gx = f(px + e, py, pz) - f(px - e, py, pz), gy = f(px, py + e, pz) - f(px, py - e, pz), gz = f(px, py, pz + e) - f(px, py, pz - e);
+          const gl = Math.hypot(gx, gy, gz) || 1; gx /= gl; gy /= gl; gz /= gl;
+          const d = f(px, py, pz);
+          if (Math.abs(d) < cell) { px -= gx * d; py -= gy * d; pz -= gz * d; }
+          if (wLen >= cap) { Atomics.store(ctrl, 9, 1); return; }
+          const o3 = wLen * 3;
+          wPos[o3] = px; wPos[o3 + 1] = py; wPos[o3 + 2] = pz;
+          wNrm[o3] = gx; wNrm[o3 + 1] = gy; wNrm[o3 + 2] = gz;
+          wCell[wLen] = i + cellRow;
+          wLen++;
+        }
+      }
+    }
+    slabMeta[k * 3] = wid; slabMeta[k * 3 + 1] = start; slabMeta[k * 3 + 2] = wLen - start;
+  }
+}
+function runOccPhase(f, ctrl, pos, nrm, out, totalV, ao, aoReach, floor) {
+  const hasFloor = floor != null, chunk = 512;
+  for (;;) {
+    if (Atomics.load(ctrl, 11)) return;
+    const s = Atomics.add(ctrl, 7, chunk); if (s >= totalV) return;
+    const end = Math.min(totalV, s + chunk);
+    for (let vi = s; vi < end; vi++) {
+      const v = vi * 3; let occ = 0, w = 1;
+      for (let i = 1; i <= 5; i++) {
+        const h = aoReach * i / 5, px = pos[v] + nrm[v] * h, py = pos[v + 1] + nrm[v + 1] * h, pz = pos[v + 2] + nrm[v + 2] * h;
+        let fd = f(px, py, pz); if (hasFloor && py - floor < fd) fd = py - floor;
+        occ += w * Math.max(0, h - fd) / aoReach; w *= 0.62;
+      }
+      const a = Math.max(0.25, 1 - ao * occ * 1.35);
+      out[v] = a; out[v + 1] = a * 0.985 + 0.01 * (1 - a); out[v + 2] = a * 0.97;
+    }
+  }
+}
+
+let sdfCompileBlocked = false;
+function tryCompileSDF(ast, bounds, extFns) {
+  if (sdfCompileBlocked) return null;
+  try { return compileSDF(ast, bounds, extFns, vnoise, evalCoil); } catch (e) {
+    if (e instanceof EvalError) sdfCompileBlocked = true;
+    return null;
+  }
+}
+
+// Persistent Node worker pool for synchronous parallel sculpt() via SharedArrayBuffer + Atomics.wait().
+// Tears itself down automatically after 1.5 s idle so long-lived processes do not retain worker memory.
+let carvePool = null;
+function killCarvePool(p, permanent = true) {
+  if (!p) return;
+  if (p.idleTimer) { clearTimeout(p.idleTimer); p.idleTimer = null; }
+  p.broken = true;
+  for (const w of p.workers) { try { w.terminate(); } catch {} }
+  if (carvePool === p) carvePool = permanent ? false : null;
+}
+function getCarvePool() {
+  if (carvePool !== null) return carvePool;
+  if (sdfCompileBlocked) return (carvePool = false);
+  const builtin = typeof process !== 'undefined' && process.versions?.node ? process.getBuiltinModule?.bind(process) : null;
+  if (!builtin) return (carvePool = false);
+  const wt = builtin('node:worker_threads'), os = builtin('node:os');
+  if (!wt || !wt.isMainThread) return (carvePool = false);
+  try { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 1, 0); } catch { return (carvePool = false); }
+  const envRaw = process.env.CLAY_SCULPT_THREADS;
+  const envCap = envRaw != null && envRaw !== '' ? Number(envRaw) : NaN;
+  const maxExtra = Number.isInteger(envCap) && envCap >= 0 ? Math.max(0, envCap - 1) : 5;
+  const count = Math.min(Math.max(0, (os?.availableParallelism?.() ?? 4) - 1), maxExtra);
+  if (count === 0) return (carvePool = false);
+  const readyBuf = new SharedArrayBuffer(8), ready = new Int32Array(readyBuf);
+  const workerSrc = `
+const { parentPort, workerData } = process.getBuiltinModule('node:worker_threads');
+const ready = new Int32Array(workerData.readyBuf);
+try {
+${[vnoise, evalCoil, compileSDF, runCoarsePhase, runFinePhase, runVertsPhase, runOccPhase].map((fn) => fn.toString()).join('\n')}
+parentPort.on('message', (j) => {
+  const ctrl = new Int32Array(j.ctrlBuf);
+  const waitPhase = (p) => { let cur; while ((cur = Atomics.load(ctrl, 0)) < p) { if (Atomics.load(ctrl, 11) || Atomics.load(ready, 1)) return false; Atomics.wait(ctrl, 0, cur, 50); } return !Atomics.load(ctrl, 11) && !Atomics.load(ready, 1); };
+  const finishPhase = (slot) => { if (Atomics.add(ctrl, slot, 1) + 1 === j.totalWorkers) Atomics.notify(ctrl, slot); };
+  try {
+    const f = ${compileSDF.name}(j.ast, j.bounds, [], ${vnoise.name}, ${evalCoil.name});
+    const coarse = new Float32Array(j.coarseBuf), field = new Float32Array(j.fieldBuf);
+    const activeSlab = new Uint8Array(j.activeSlabBuf), activeRow = new Uint8Array(j.activeRowBuf), activeBlock = new Uint8Array(j.activeBlockBuf);
+    const ni = new Int32Array(j.niBuf), nj = new Int32Array(j.njBuf), nk = new Int32Array(j.nkBuf);
+    const slabMeta = new Int32Array(j.slabMetaBuf);
+    const wPos = new Float64Array(j.wPosBuf), wNrm = new Float64Array(j.wNrmBuf), wCell = new Int32Array(j.wCellBuf);
+    ${runCoarsePhase.name}(f, ctrl, coarse, j.x0, j.y0, j.z0, j.cell, j.cx, j.cy, j.cz);
+    finishPhase(2); if (!waitPhase(2)) return;
+    ${runFinePhase.name}(f, ctrl, coarse, field, activeSlab, ni, nj, nk, j.x0, j.y0, j.z0, j.cell, j.nx, j.ny, j.nz, j.cz, j.far);
+    finishPhase(4); if (!waitPhase(3)) return;
+    ${runVertsPhase.name}(f, ctrl, field, activeSlab, activeRow, activeBlock, slabMeta, wPos, wNrm, wCell, j.wid, j.x0, j.y0, j.z0, j.cell, j.nx, j.ny, j.nz, j.cx - 1, j.cy - 1);
+    finishPhase(6);
+    if (j.ao > 0) {
+      if (!waitPhase(4)) return;
+      if (!Atomics.load(ctrl, 9)) {
+        const totalV = Atomics.load(ctrl, 10);
+        ${runOccPhase.name}(f, ctrl, new Float64Array(j.occPosBuf, 0, totalV * 3), new Float64Array(j.occNrmBuf, 0, totalV * 3), new Float32Array(j.occOutBuf, 0, totalV * 3), totalV, j.ao, j.aoReach, j.floor);
+      }
+      finishPhase(8);
+    }
+  } catch {
+    Atomics.store(ctrl, 11, 1);
+    for (const s of [0, 2, 4, 6, 8]) Atomics.notify(ctrl, s);
+  }
+});
+parentPort.on('messageerror', () => { Atomics.store(ready, 1, 1); process.exit(1); });
+Atomics.add(ready, 0, 1);
+} catch {
+  Atomics.store(ready, 1, 1);
+  process.exit(1);
+}
+`;
+  const workers = [];
+  const poolObj = {
+    workers, ready, broken: false, busy: false, idleTimer: null,
+    arena: {
+      coarseBuf: null, fieldBuf: null, activeSlabBuf: null, activeRowBuf: null, activeBlockBuf: null,
+      niBuf: null, njBuf: null, nkBuf: null, slabMetaBuf: null,
+      wCap: 0, wPosBufs: [], wNrmBufs: [], wCellBufs: [], wPosViews: [], wNrmViews: [], wCellViews: [],
+      occCap: 0, occPosBuf: null, occNrmBuf: null, occOutBuf: null,
+      ensure(key, bytes) { if (!this[key] || this[key].byteLength < bytes) this[key] = new SharedArrayBuffer((Math.ceil(bytes * 1.25) + 7) & ~7); return this[key]; },
+    },
+  };
+  try {
+    for (let i = 0; i < count; i++) {
+      const w = new wt.Worker(workerSrc, { eval: true, workerData: { readyBuf } });
+      w.on('error', () => killCarvePool(poolObj, true));
+      w.on('exit', () => { if (!poolObj.broken) killCarvePool(poolObj, true); });
+      w.unref();
+      workers.push(w);
+    }
+  } catch {
+    killCarvePool(poolObj, true);
+    return (carvePool = false);
+  }
+  return (carvePool = poolObj);
+}
 
 // What each sculpt cost, for render.mjs --stats: geometry -> { ms, cell, triangles }. Kept beside the geometry,
 // not in its userData, so a model export carries none of it.
@@ -260,23 +848,35 @@ export const sculptCost = (geometry) => costs.get(geometry) ?? null;
 // A page stands still while it sculpts, but a worker can do the sculpting for it. Run a build inside sculpted() there,
 // send the list over, and run the same build inside sculpted() on the page: its pieces come off the list in the order
 // they were made. A list that turns out to be of something else is put aside, and the page sculpts for itself.
-let list = null;
+// In Node, AsyncLocalStorage isolates overlapping async sculpted() calls cleanly without leaking module-global state.
+const AsyncLocalStorage = typeof process !== 'undefined' && process.versions?.node ? process.getBuiltinModule?.('node:async_hooks')?.AsyncLocalStorage : null;
+const listStore = AsyncLocalStorage ? new AsyncLocalStorage() : null;
+const listStack = [];
+const currentList = () => listStore ? listStore.getStore() ?? null : (listStack[listStack.length - 1] ?? null);
 export function sculpted(work, run) {
-  const outer = list; list = work; work.pieces ??= [];
-  try { return run(); } finally { list = outer; }
+  work.pieces ??= [];
+  if (listStore) return listStore.run(work, run);
+  listStack.push(work);
+  const pop = () => { const i = listStack.lastIndexOf(work); if (i >= 0) listStack.splice(i, 1); };
+  let res;
+  try { res = run(); } catch (e) { pop(); throw e; }
+  if (res && typeof res.then === 'function') return Promise.resolve(res).finally(pop);
+  pop();
+  return res;
 }
 export function sculpt(f, bounds, options = {}) {
-  if (!list) return carve(f, bounds, options);
-  const key = JSON.stringify([bounds, options]), ready = list.from?.[list.pieces.length];
+  const active = currentList();
+  if (!active) return carve(f, bounds, options);
+  const key = JSON.stringify([bounds, options]), ready = active.from?.[active.pieces.length];
   if (ready?.key === key) {
-    list.pieces.push(ready); const g = new THREE.BufferGeometry();
+    active.pieces.push(ready); const g = new THREE.BufferGeometry();
     for (const [name, a] of Object.entries(ready.attributes)) g.setAttribute(name, new THREE.BufferAttribute(a.slice(), 3));
     g.setIndex(new THREE.BufferAttribute(ready.index.slice(), 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...ready.sphere), ready.sphere[3]);
     costs.set(g, { ...ready.cost }); return g;
   }
-  list.from = null;
+  active.from = null;
   const g = carve(f, bounds, options), { center, radius } = g.boundingSphere;           // copies: a scene may go on to bend what it was given
-  list.pieces.push({ key, attributes: Object.fromEntries(Object.entries(g.attributes).map(([name, a]) => [name, a.array.slice()])), index: g.index.array.slice(), sphere: [...center, radius], cost: costs.get(g) });
+  active.pieces.push({ key, attributes: Object.fromEntries(Object.entries(g.attributes).map(([name, a]) => [name, a.array.slice()])), index: g.index.array.slice(), sphere: [...center, radius], cost: costs.get(g) });
   return g;
 }
 
@@ -289,88 +889,290 @@ function carve(f0, bounds, { detail = 48, maxSamples = 3e6, ao = 1, aoReach = 0.
   // with a flat face along the bounds instead of leaving it open. An open mesh shows as a hole: a ring in the
   // shadow when the piece lifts off the floor, a missing base seen from below. The grid is a cell and a half wider than
   // the bounds on every side, so the closing face is always sampled.
-  const f = (x, y, z) => Math.max(f0(x, y, z), b0 - x, x - b3, b1 - y, y - b4, b2 - z, z - b5);
+  const ast = f0?.[SDF] || null;
+  const extFns = [];
+  let f = ast ? tryCompileSDF(ast, bounds, extFns) : null;
+  const compiledPure = Boolean(f) && extFns.length === 0;
+  if (!f) f = (x, y, z) => Math.max(f0(x, y, z), b0 - x, x - b3, b1 - y, y - b4, b2 - z, z - b5);
   const pad = cell * 1.5;
   const x0 = b0 - pad, y0 = b1 - pad, z0 = b2 - pad, x1 = b3 + pad, y1 = b4 + pad, z1 = b5 + pad;
   const nx = Math.ceil((x1 - x0) / cell) + 1, ny = Math.ceil((y1 - y0) / cell) + 1, nz = Math.ceil((z1 - z0) / cell) + 1;
-  const field = new Float32Array(nx * ny * nz);
   // Coarse pass every S cells; fine samples are only taken near the surface (distance fields can't jump).
   const S = 4, cx = Math.ceil((nx - 1) / S) + 1, cy = Math.ceil((ny - 1) / S) + 1, cz = Math.ceil((nz - 1) / S) + 1;
-  const coarse = new Float32Array(cx * cy * cz);
-  for (let k = 0; k < cz; k++) for (let j = 0; j < cy; j++) for (let i = 0; i < cx; i++)
-    coarse[i + cx * (j + cy * k)] = f(x0 + i * S * cell, y0 + j * S * cell, z0 + k * S * cell);
   const far = cell * S * 1.2;
-  // The nearest coarse sample of each fine index, worked out once per axis instead of three roundings per sample.
-  const near = (n, stride) => Int32Array.from({ length: n }, (_, i) => Math.round(i / S) * stride);
-  const ni = near(nx, 1), nj = near(ny, cx), nk = near(nz, cx * cy);
-  let w = 0;
-  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) {
-    const row = nj[j] + nk[k];
-    for (let i = 0; i < nx; i++, w++) {
-      const c = coarse[ni[i] + row];
-      field[w] = Math.abs(c) > far ? c : f(x0 + i * cell, y0 + j * cell, z0 + k * cell);
-    }
-  }
-
-  const vid = new Int32Array((nx - 1) * (ny - 1) * (nz - 1)).fill(-1);
-  const mx = nx - 1, mxy = (nx - 1) * (ny - 1);
-  const pos = [], nrm = [], idx = [];
-  // Corner c of a cell sits at (c & 1, c >> 1 & 1, c >> 2) and at field offset off[c]. Flat tables instead of
-  // nested arrays: these loops visit every cell of the grid, most of them nowhere near the surface.
+  const bx = cx - 1, by = cy - 1, bz = cz - 1;
   const CX = [0, 1, 0, 1, 0, 1, 0, 1], CY = [0, 0, 1, 1, 0, 0, 1, 1], CZ = [0, 0, 0, 0, 1, 1, 1, 1];
   const off = CX.map((x, c) => x + nx * (CY[c] + ny * CZ[c]));
   const EA = [0, 2, 4, 6, 0, 1, 4, 5, 0, 1, 2, 3], EB = [1, 3, 5, 7, 2, 3, 6, 7, 4, 5, 6, 7];
-  const v = new Float32Array(8);
-  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
-    const base = i + nx * (j + ny * k);
-    let mask = 0;
-    for (let c = 0; c < 8; c++) { v[c] = field[base + off[c]]; if (v[c] < 0) mask |= 1 << c; }
-    if (mask === 0 || mask === 255) continue;
-    let sx = 0, sy = 0, sz = 0, n = 0;
-    for (let q = 0; q < 12; q++) {
-      const a = EA[q], b = EB[q];
-      if ((v[a] < 0) === (v[b] < 0)) continue;
-      const t = v[a] / (v[a] - v[b]);
-      sx += CX[a] + (CX[b] - CX[a]) * t;
-      sy += CY[a] + (CY[b] - CY[a]) * t;
-      sz += CZ[a] + (CZ[b] - CZ[a]) * t;
-      n++;
+  const mx = nx - 1, mxy = (nx - 1) * (ny - 1);
+  const pool = compiledPure && nx * ny * nz >= 150000 ? getCarvePool() : false;
+
+  const markActive = (coarse, activeSlab, activeRow, activeBlock) => {
+    const cxy = cx * cy;
+    for (let bk = 0; bk < bz; bk++) {
+      const ck = bk * cxy;
+      let slabOn = 0;
+      for (let bj = 0; bj < by; bj++) {
+        const cj = ck + bj * cx;
+        let rowOn = 0;
+        for (let bi = 0; bi < bx; bi++) {
+          const p = cj + bi;
+          const v0 = coarse[p], v1 = coarse[p + 1], v2 = coarse[p + cx], v3 = coarse[p + cx + 1];
+          const v4 = coarse[p + cxy], v5 = coarse[p + cxy + 1], v6 = coarse[p + cxy + cx], v7 = coarse[p + cxy + cx + 1];
+          const nearSurf = Math.abs(v0) <= far || Math.abs(v1) <= far || Math.abs(v2) <= far || Math.abs(v3) <= far
+            || Math.abs(v4) <= far || Math.abs(v5) <= far || Math.abs(v6) <= far || Math.abs(v7) <= far;
+          const neg = (v0 < 0) | ((v1 < 0) << 1) | ((v2 < 0) << 2) | ((v3 < 0) << 3) | ((v4 < 0) << 4) | ((v5 < 0) << 5) | ((v6 < 0) << 6) | ((v7 < 0) << 7);
+          if (nearSurf || (neg !== 0 && neg !== 255)) { activeBlock[bi + bx * (bj + by * bk)] = 1; rowOn = 1; slabOn = 1; }
+        }
+        if (rowOn) activeRow[bj + by * bk] = 1;
+      }
+      if (slabOn) activeSlab[bk] = 1;
     }
-    let px = x0 + (i + sx / n) * cell, py = y0 + (j + sy / n) * cell, pz = z0 + (k + sz / n) * cell;
-    // One Newton step onto the true surface: rounder silhouettes at the same grid size.
-    const e = cell * 0.25;
-    let gx = f(px + e, py, pz) - f(px - e, py, pz), gy = f(px, py + e, pz) - f(px, py - e, pz), gz = f(px, py, pz + e) - f(px, py, pz - e);
-    let gl = Math.hypot(gx, gy, gz) || 1; gx /= gl; gy /= gl; gz /= gl;
-    const d = f(px, py, pz);
-    if (Math.abs(d) < cell) { px -= gx * d; py -= gy * d; pz -= gz * d; }
-    vid[i + mx * j + mxy * k] = pos.length / 3;
-    pos.push(px, py, pz); nrm.push(gx, gy, gz);
+  };
+
+  let field, posArr, nrmArr, colArr = null, vid, activeCells, activeCount, ranParallel = false;
+  if (pool && !pool.broken) {
+    if (pool.idleTimer) { clearTimeout(pool.idleTimer); pool.idleTimer = null; }
+    pool.busy = true;
+    const { workers, ready, arena } = pool;
+    const totalWorkers = workers.length + 1;
+    let ctrl = null;
+    const abortParallel = () => {
+      if (ctrl) { Atomics.store(ctrl, 11, 1); for (const s of [0, 2, 4, 6, 8]) Atomics.notify(ctrl, s); }
+      killCarvePool(pool, true);
+    };
+    const waitDone = (slot, progressSlot) => {
+      if (Atomics.add(ctrl, slot, 1) + 1 >= totalWorkers) return !Atomics.load(ctrl, 11) && !Atomics.load(ready, 1);
+      let lastProg = Atomics.load(ctrl, progressSlot), lastDone = Atomics.load(ctrl, slot), stallSince = performance.now();
+      for (;;) {
+        const cur = Atomics.load(ctrl, slot);
+        if (cur >= totalWorkers) return !Atomics.load(ctrl, 11) && !Atomics.load(ready, 1);
+        if (Atomics.load(ctrl, 11) || Atomics.load(ready, 1)) return false;
+        const prog = Atomics.load(ctrl, progressSlot);
+        if (prog !== lastProg || cur !== lastDone) { lastProg = prog; lastDone = cur; stallSince = performance.now(); }
+        else if (performance.now() - stallSince > (Atomics.load(ready, 0) < workers.length ? 2000 : 15000)) return false;
+        Atomics.wait(ctrl, slot, cur, 50);
+      }
+    };
+    try {
+      const ctrlBuf = new SharedArrayBuffer(64); ctrl = new Int32Array(ctrlBuf);
+      const coarseBuf = arena.ensure('coarseBuf', cx * cy * cz * 4), coarse = new Float32Array(coarseBuf, 0, cx * cy * cz);
+      const fieldBuf = arena.ensure('fieldBuf', nx * ny * nz * 4); field = new Float32Array(fieldBuf, 0, nx * ny * nz);
+      const activeSlabBuf = arena.ensure('activeSlabBuf', bz), activeSlab = new Uint8Array(activeSlabBuf, 0, bz); activeSlab.fill(0);
+      const activeRowBuf = arena.ensure('activeRowBuf', by * bz), activeRow = new Uint8Array(activeRowBuf, 0, by * bz); activeRow.fill(0);
+      const activeBlockBuf = arena.ensure('activeBlockBuf', bx * by * bz), activeBlock = new Uint8Array(activeBlockBuf, 0, bx * by * bz); activeBlock.fill(0);
+      const niBuf = arena.ensure('niBuf', nx * 4), njBuf = arena.ensure('njBuf', ny * 4), nkBuf = arena.ensure('nkBuf', nz * 4);
+      const ni = new Int32Array(niBuf, 0, nx), nj = new Int32Array(njBuf, 0, ny), nk = new Int32Array(nkBuf, 0, nz);
+      for (let i = 0; i < nx; i++) ni[i] = Math.round(i / S);
+      for (let j = 0; j < ny; j++) nj[j] = Math.round(j / S) * cx;
+      for (let k = 0; k < nz; k++) nk[k] = Math.round(k / S) * cx * cy;
+      const slabMetaBuf = arena.ensure('slabMetaBuf', (nz - 1) * 3 * 4), slabMeta = new Int32Array(slabMetaBuf, 0, (nz - 1) * 3);
+      const estCap = Math.min(Math.max(4096, Math.ceil((nx * ny + ny * nz + nx * nz) / totalWorkers) + 4096), 131072);
+      if (arena.wCap < estCap) {
+        const pbs = [], nbs = [], cbs = [], pvs = [], nvs = [], cvs = [];
+        for (let w = 0; w < totalWorkers; w++) {
+          const pb = new SharedArrayBuffer(estCap * 24), nb = new SharedArrayBuffer(estCap * 24), cb = new SharedArrayBuffer(estCap * 4);
+          pbs.push(pb); nbs.push(nb); cbs.push(cb);
+          pvs.push(new Float64Array(pb)); nvs.push(new Float64Array(nb)); cvs.push(new Int32Array(cb));
+        }
+        arena.wPosBufs = pbs; arena.wNrmBufs = nbs; arena.wCellBufs = cbs;
+        arena.wPosViews = pvs; arena.wNrmViews = nvs; arena.wCellViews = cvs;
+        arena.wCap = estCap;
+      }
+      const { wPosBufs, wNrmBufs, wCellBufs, wPosViews, wNrmViews, wCellViews } = arena;
+      const maxOccV = Math.min(arena.wCap * totalWorkers, 262144);
+      if (ao > 0 && arena.occCap < maxOccV) {
+        const opb = new SharedArrayBuffer(maxOccV * 24), onb = new SharedArrayBuffer(maxOccV * 24), oob = new SharedArrayBuffer(maxOccV * 12);
+        arena.occPosBuf = opb; arena.occNrmBuf = onb; arena.occOutBuf = oob;
+        arena.occCap = maxOccV;
+      }
+      const occPosBuf = ao > 0 ? arena.occPosBuf : null;
+      const occNrmBuf = ao > 0 ? arena.occNrmBuf : null;
+      const occOutBuf = ao > 0 ? arena.occOutBuf : null;
+      Atomics.store(ctrl, 0, 1);
+      for (let w = 0; w < workers.length; w++) {
+        workers[w].postMessage({
+          ast, bounds, ctrlBuf, coarseBuf, fieldBuf, activeSlabBuf, activeRowBuf, activeBlockBuf,
+          niBuf, njBuf, nkBuf, slabMetaBuf, wPosBuf: wPosBufs[w + 1], wNrmBuf: wNrmBufs[w + 1], wCellBuf: wCellBufs[w + 1],
+          occPosBuf, occNrmBuf, occOutBuf,
+          x0, y0, z0, cell, nx, ny, nz, cx, cy, cz, far, wid: w + 1, totalWorkers, ao, aoReach, floor,
+        });
+      }
+      runCoarsePhase(f, ctrl, coarse, x0, y0, z0, cell, cx, cy, cz);
+      if (!waitDone(2, 1)) throw 0;
+      markActive(coarse, activeSlab, activeRow, activeBlock);
+      Atomics.store(ctrl, 0, 2); Atomics.notify(ctrl, 0);
+      runFinePhase(f, ctrl, coarse, field, activeSlab, ni, nj, nk, x0, y0, z0, cell, nx, ny, nz, cz, far);
+      if (!waitDone(4, 3)) throw 0;
+      Atomics.store(ctrl, 0, 3); Atomics.notify(ctrl, 0);
+      runVertsPhase(f, ctrl, field, activeSlab, activeRow, activeBlock, slabMeta, wPosViews[0], wNrmViews[0], wCellViews[0], 0, x0, y0, z0, cell, nx, ny, nz, bx, by);
+      if (!waitDone(6, 5)) throw 0;
+
+      const overflow = Atomics.load(ctrl, 9) !== 0;
+      let totalV = 0;
+      if (!overflow) for (let k = 0; k < nz - 1; k++) totalV += slabMeta[k * 3 + 2];
+      if (overflow || (ao > 0 && totalV > arena.occCap)) {
+        if (ao > 0) { Atomics.store(ctrl, 9, 1); Atomics.store(ctrl, 0, 4); Atomics.notify(ctrl, 0); if (!waitDone(8, 7)) throw 0; }
+        const ser = extractVertsSerial(f, field, activeSlab, activeRow, activeBlock, x0, y0, z0, cell, nx, ny, nz, bx, by, off, CX, CY, CZ, EA, EB);
+        ({ vid, activeCells, activeCount } = ser);
+        posArr = new Float32Array(ser.pos); nrmArr = new Float32Array(ser.nrm);
+        if (ao > 0) colArr = occlusion(f, ser.pos, ser.nrm, { strength: ao, reach: aoReach, floor });
+      } else {
+        vid = new Int32Array(mx * (ny - 1) * (nz - 1)).fill(-1);
+        const pos64 = ao > 0 ? new Float64Array(occPosBuf, 0, totalV * 3) : null;
+        const nrm64 = ao > 0 ? new Float64Array(occNrmBuf, 0, totalV * 3) : null;
+        posArr = new Float32Array(totalV * 3);
+        nrmArr = new Float32Array(totalV * 3);
+        activeCells = new Int32Array(totalV);
+        activeCount = 0;
+        let dst = 0;
+        for (let k = 0; k < nz - 1; k++) {
+          const cnt = slabMeta[k * 3 + 2];
+          if (!cnt) continue;
+          const wid = slabMeta[k * 3], st = slabMeta[k * 3 + 1];
+          const pSub = wPosViews[wid].subarray(st * 3, (st + cnt) * 3);
+          const nSub = wNrmViews[wid].subarray(st * 3, (st + cnt) * 3);
+          if (pos64) { pos64.set(pSub, dst * 3); nrm64.set(nSub, dst * 3); }
+          posArr.set(pSub, dst * 3);
+          nrmArr.set(nSub, dst * 3);
+          const cells = wCellViews[wid];
+          for (let m = 0; m < cnt; m++) {
+            const cId = cells[st + m];
+            vid[cId] = dst + m;
+            activeCells[activeCount++] = cId;
+          }
+          dst += cnt;
+        }
+        if (ao > 0) {
+          const occOut = new Float32Array(occOutBuf, 0, totalV * 3);
+          Atomics.store(ctrl, 10, totalV);
+          Atomics.store(ctrl, 0, 4); Atomics.notify(ctrl, 0);
+          runOccPhase(f, ctrl, pos64, nrm64, occOut, totalV, ao, aoReach, floor);
+          if (!waitDone(8, 7)) throw 0;
+          colArr = new Float32Array(totalV * 3);
+          colArr.set(occOut);
+        }
+      }
+      ranParallel = true;
+    } catch {
+      abortParallel();
+    } finally {
+      pool.busy = false;
+      if (!pool.broken && carvePool === pool) {
+        pool.idleTimer = setTimeout(() => { if (!pool.busy && carvePool === pool) killCarvePool(pool, false); }, 1500);
+        pool.idleTimer.unref?.();
+      }
+    }
   }
-  // Quads across every grid edge that crosses the surface, along x, then y, then z, as before; nothing is
-  // allocated per cell.
+  if (!ranParallel) {
+    field = new Float32Array(nx * ny * nz);
+    const coarse = new Float32Array(cx * cy * cz);
+    for (let k = 0; k < cz; k++) {
+      const z = z0 + k * S * cell, kOff = cx * cy * k;
+      for (let j = 0; j < cy; j++) {
+        const y = y0 + j * S * cell, row = kOff + cx * j;
+        for (let i = 0; i < cx; i++) coarse[row + i] = f(x0 + i * S * cell, y, z);
+      }
+    }
+    const activeSlab = new Uint8Array(bz), activeRow = new Uint8Array(by * bz), activeBlock = new Uint8Array(bx * by * bz);
+    markActive(coarse, activeSlab, activeRow, activeBlock);
+    const near = (n, stride) => Int32Array.from({ length: n }, (_, i) => Math.round(i / S) * stride);
+    const ni = near(nx, 1), nj = near(ny, cx), nk = near(nz, cx * cy);
+    let w = 0;
+    for (let k = 0; k < nz; k++) {
+      const bk = k >> 2, z = z0 + k * cell, kAligned = (k & 3) === 0;
+      const skipSlab = bk < bz && !activeSlab[bk] && (bk === 0 || !activeSlab[bk - 1]);
+      for (let j = 0; j < ny; j++) {
+        const row = nj[j] + nk[k];
+        if (skipSlab) {
+          for (let i = 0; i < nx; i++, w++) field[w] = coarse[ni[i] + row];
+          continue;
+        }
+        const y = y0 + j * cell, kjAligned = kAligned && (j & 3) === 0;
+        for (let i = 0; i < nx; i++, w++) {
+          const c = coarse[ni[i] + row];
+          field[w] = Math.abs(c) > far ? c : (kjAligned && (i & 3) === 0 ? c : f(x0 + i * cell, y, z));
+        }
+      }
+    }
+    const ser = extractVertsSerial(f, field, activeSlab, activeRow, activeBlock, x0, y0, z0, cell, nx, ny, nz, bx, by, off, CX, CY, CZ, EA, EB);
+    ({ vid, activeCells, activeCount } = ser);
+    posArr = new Float32Array(ser.pos); nrmArr = new Float32Array(ser.nrm);
+    if (ao > 0) colArr = occlusion(f, ser.pos, ser.nrm, { strength: ao, reach: aoReach, floor });
+  }
+
+  // Quads across every grid edge that crosses the surface, iterating only active cells in exact (k, j, i) order.
+  const idx = [];
   const quad = (inside, a, b, c, d) => {
     a = vid[a]; b = vid[b]; c = vid[c]; d = vid[d];
     if (a < 0 || b < 0 || c < 0 || d < 0) return;
     if (inside) idx.push(a, b, c, a, c, d); else idx.push(a, c, b, a, d, c);
   };
-  for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+  const nxy = nx * ny;
+  for (let m = 0; m < activeCount; m++) {
+    const cell0 = activeCells[m];
+    const k = (cell0 / mxy) | 0, rem = cell0 - k * mxy, j = (rem / mx) | 0, i = rem - j * mx;
+    if (i === 0 || j === 0 || k === 0) continue;
     const here = i + nx * (j + ny * k);
     const inside = field[here] < 0;
-    const cell0 = i + mx * j + mxy * k;
     if (inside !== (field[here + 1] < 0)) quad(inside, cell0 - mx - mxy, cell0 - mxy, cell0, cell0 - mx);
     if (inside !== (field[here + nx] < 0)) quad(inside, cell0 - 1 - mxy, cell0 - 1, cell0, cell0 - mxy);
-    if (inside !== (field[here + nx * ny] < 0)) quad(inside, cell0 - 1 - mx, cell0 - mx, cell0, cell0 - 1);
+    if (inside !== (field[here + nxy] < 0)) quad(inside, cell0 - 1 - mx, cell0 - mx, cell0, cell0 - 1);
   }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
-  if (ao > 0) g.setAttribute('color', new THREE.Float32BufferAttribute(occlusion(f, pos, nrm, { strength: ao, reach: aoReach, floor }), 3));
+  g.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nrmArr, 3));
+  if (colArr) g.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
   g.setIndex(idx);
   g.computeBoundingSphere();
   // Cut by its box anywhere but underneath, where pieces are pressed flat on purpose? Say where, for the playground.
-  const cut = ['left', 'right', 'top', 'back', 'front'].filter((_, s) => { const [a, at, way] = [[0, b0, -1], [0, b3, 1], [1, b4, 1], [2, b2, -1], [2, b5, 1]][s]; let n = 0; for (let i = a; i < pos.length; i += 3) if (nrm[i] * way > 0.98 && Math.abs(pos[i] - at) < cell * 0.05) n++; return n > 12; });
+  const cut = ['left', 'right', 'top', 'back', 'front'].filter((_, s) => { const [a, at, way] = [[0, b0, -1], [0, b3, 1], [1, b4, 1], [2, b2, -1], [2, b5, 1]][s]; let n = 0; for (let i = a; i < posArr.length; i += 3) if (nrmArr[i] * way > 0.98 && Math.abs(posArr[i] - at) < cell * 0.05) n++; return n > 12; });
   costs.set(g, { ms: performance.now() - started, cell, triangles: idx.length / 3, ...(cut.length && { cut, stack: new Error().stack }) });
   return g;
+}
+
+function extractVertsSerial(f, field, activeSlab, activeRow, activeBlock, x0, y0, z0, cell, nx, ny, nz, bx, by, off, CX, CY, CZ, EA, EB) {
+  const mx = nx - 1, mxy = (nx - 1) * (ny - 1);
+  const vid = new Int32Array(mx * (ny - 1) * (nz - 1)).fill(-1);
+  const pos = [], nrm = [], cells = [];
+  const v = new Float32Array(8);
+  for (let k = 0; k < nz - 1; k++) {
+    const bk = k >> 2;
+    if (!activeSlab[bk]) continue;
+    for (let j = 0; j < ny - 1; j++) {
+      const bj = j >> 2;
+      if (!activeRow[bj + by * bk]) continue;
+      const baseRow = nx * (j + ny * k), cellRow = mx * j + mxy * k;
+      for (let bi = 0; bi < bx; bi++) {
+        if (!activeBlock[bi + bx * (bj + by * bk)]) continue;
+        const iEnd = Math.min(nx - 1, (bi + 1) << 2);
+        for (let i = bi << 2; i < iEnd; i++) {
+          const base = i + baseRow;
+          let mask = 0;
+          for (let c = 0; c < 8; c++) { v[c] = field[base + off[c]]; if (v[c] < 0) mask |= 1 << c; }
+          if (mask === 0 || mask === 255) continue;
+          let sx = 0, sy = 0, sz = 0, n = 0;
+          for (let q = 0; q < 12; q++) {
+            const a = EA[q], b = EB[q];
+            if ((v[a] < 0) === (v[b] < 0)) continue;
+            const t = v[a] / (v[a] - v[b]);
+            sx += CX[a] + (CX[b] - CX[a]) * t; sy += CY[a] + (CY[b] - CY[a]) * t; sz += CZ[a] + (CZ[b] - CZ[a]) * t; n++;
+          }
+          let px = x0 + (i + sx / n) * cell, py = y0 + (j + sy / n) * cell, pz = z0 + (k + sz / n) * cell;
+          const e = cell * 0.25;
+          let gx = f(px + e, py, pz) - f(px - e, py, pz), gy = f(px, py + e, pz) - f(px, py - e, pz), gz = f(px, py, pz + e) - f(px, py, pz - e);
+          const gl = Math.hypot(gx, gy, gz) || 1; gx /= gl; gy /= gl; gz /= gl;
+          const d = f(px, py, pz);
+          if (Math.abs(d) < cell) { px -= gx * d; py -= gy * d; pz -= gz * d; }
+          const cId = i + cellRow;
+          vid[cId] = pos.length / 3;
+          cells.push(cId);
+          pos.push(px, py, pz); nrm.push(gx, gy, gz);
+        }
+      }
+    }
+  }
+  return { pos, nrm, vid, activeCells: new Int32Array(cells), activeCount: cells.length };
 }
 
 // Ambient occlusion from the distance field: creases where pieces meet, under arms, where a piece sits on the
@@ -414,21 +1216,33 @@ vec3 claySlope; float clayFine;
 // fine is the drag and the prints, too small to matter to anything but the light.
 float clayDabs(vec3 p, float pixel, out vec3 slope, out float fine){
   vec3 c = floor(p - 0.5); float sum = 0.0, best = 9.0, next = 9.0; vec3 id = vec3(0.0), q = vec3(0.0); slope = vec3(0.0); fine = 0.0;
-  for (int i = 0; i < 8; i++) {
-    vec3 g = c + vec3(mod(float(i), 2.0), mod(floor(float(i) / 2.0), 2.0), floor(float(i) / 4.0));
+  for (int k = 0; k < 2; k++) for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) {
+    vec3 g = c + vec3(float(i), float(j), float(k));
     vec3 o = vec3(clayHash(g + 3.1), clayHash(g + 31.7), clayHash(g + 57.3)) * 0.6 + 0.2, d = p - g - o; float l = dot(d, d);
-    float w = max(0.0, 1.0 - l / 0.49), k = w * w * (0.25 + 1.5 * clayHash(g + 77.1));   // gone by 0.7, the nearest a dab that is not looked at can be
-    sum += w * k; slope -= d * k;
+    float w = max(0.0, 1.0 - l / 0.49), kW = w * w * (0.25 + 1.5 * clayHash(g + 77.1));   // gone by 0.7, the nearest a dab that is not looked at can be
+    sum += w * kW; slope -= d * kW;
     if (l < best) { next = best; best = l; id = g; q = d; } else next = min(next, l);
   }
   slope *= -1.5 * 6.0 / 0.49 / 8.0 / (sum + 0.2);
   if (pixel * 17.0 < 0.4) {
-    float a = clayHash(id + 5.1) * 6.2831, b = clayHash(id + 9.7) * 2.0 - 1.0; vec3 along = normalize(vec3(cos(a), b * 0.7, sin(a))), over = normalize(cross(along, vec3(0.31, 0.9, 0.17)));
     float mid = smoothstep(0.0, 0.25, next - best);
-    float drag = clayNoise(vec3(dot(q, over) * 17.0, dot(q, along) * 1.6, id.x + id.y * 3.0 + id.z * 7.0)) * (1.0 - smoothstep(0.12, 0.4, pixel * 17.0));
-    float whorl = length(vec2(dot(q, over), dot(q, along) * 0.55 + 0.35)) + 0.03 * clayNoise(p * 4.0);
-    float print = sin(whorl * 95.0) * (1.0 - smoothstep(0.12, 0.42, pixel * 95.0 / 6.2831)) * step(0.86, clayHash(id + 11.3)) * smoothstep(-0.1, 0.5, clayNoise(p * 2.3 + 8.0)) * (1.0 - smoothstep(0.08, 0.2, best)) * mid;
-    fine = mid * smoothstep(0.35, 0.8, clayHash(id + 17.9)) * drag * 0.03 + print * 0.045;
+    if (mid > 0.0) {
+      float dragW = smoothstep(0.35, 0.8, clayHash(id + 17.9));
+      bool hasPrint = best < 0.2 && pixel * 95.0 / 6.2831 < 0.42 && clayHash(id + 11.3) >= 0.86;
+      if (dragW > 0.0 || hasPrint) {
+        float a = clayHash(id + 5.1) * 6.2831, b = clayHash(id + 9.7) * 2.0 - 1.0; vec3 along = normalize(vec3(cos(a), b * 0.7, sin(a))), over = normalize(cross(along, vec3(0.31, 0.9, 0.17)));
+        float qOver = dot(q, over), qAlong = dot(q, along);
+        if (dragW > 0.0) {
+          float drag = clayNoise(vec3(qOver * 17.0, qAlong * 1.6, id.x + id.y * 3.0 + id.z * 7.0)) * (1.0 - smoothstep(0.12, 0.4, pixel * 17.0));
+          fine += mid * dragW * drag * 0.03;
+        }
+        if (hasPrint) {
+          float whorl = length(vec2(qOver, qAlong * 0.55 + 0.35)) + 0.03 * clayNoise(p * 4.0);
+          float print = sin(whorl * 95.0) * (1.0 - smoothstep(0.12, 0.42, pixel * 95.0 / 6.2831)) * smoothstep(-0.1, 0.5, clayNoise(p * 2.3 + 8.0)) * (1.0 - smoothstep(0.08, 0.2, best)) * mid;
+          fine += print * 0.045;
+        }
+      }
+    }
   }
   return -log(sum + 0.2) / 8.0 * 1.5;
 }
@@ -451,21 +1265,23 @@ float clayPrints(vec3 p){
   // they have faded out completely, or a piece has no prints, skip the search below: it is the costliest part.
   float perPixel = length(fwidth(p)) * 1.8 * 74.0 / 6.2831;
   if (uClayPrints <= 0.0 || perPixel >= 0.42) return 0.0;
-  vec3 c = floor(p); vec3 f = fract(p); float best = 9.0; vec3 bestCell = vec3(0.0); vec3 bestD = vec3(0.0);
-  for (int k = -1; k <= 1; k++) for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-    vec3 g = vec3(float(i), float(j), float(k));
-    vec3 o = vec3(clayHash(c + g), clayHash(c + g + 31.7), clayHash(c + g + 57.3));
-    vec3 d = g + o - f; float l = length(d);
-    if (l < best) { best = l; bestCell = c + g; bestD = d; }
+  // Prints vanish by distance 0.42 < 0.5, so any cell outside the nearest 2x2x2 octant is guaranteed >= 0.5 away.
+  vec3 c = floor(p - 0.5); float bestSq = 9.0; vec3 bestCell = vec3(0.0); vec3 bestD = vec3(0.0);
+  for (int k = 0; k < 2; k++) for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) {
+    vec3 cell = c + vec3(float(i), float(j), float(k));
+    vec3 o = vec3(clayHash(cell), clayHash(cell + 31.7), clayHash(cell + 57.3));
+    vec3 d = cell + o - p; float l2 = dot(d, d);
+    if (l2 < bestSq) { bestSq = l2; bestCell = cell; bestD = d; }
   }
-  float present = step(0.62, clayHash(bestCell + 11.3));
+  if (bestSq >= 0.1764 || clayHash(bestCell + 11.3) < 0.62) return 0.0;
+  float best = sqrt(bestSq);
   float a = clayHash(bestCell + 5.1) * 6.2831;
   vec3 ax = vec3(cos(a), sin(a) * 0.6, sin(a));
   vec3 q = bestD + ax * dot(bestD, ax) * 0.8;                 // stretch one way: loops, not targets
   float whorl = length(q) + 0.05 * clayNoise(p * 5.0) + 0.02 * clayNoise(p * 13.0);
   float ridge = (0.5 + 0.5 * sin(whorl * 74.0)) * (1.0 - smoothstep(0.2, 0.42, perPixel));
   float breakup = smoothstep(-0.25, 0.45, clayNoise(p * 7.0 + 2.0));
-  return ridge * breakup * present * (1.0 - smoothstep(0.16, 0.42, best)) * 0.6;
+  return ridge * breakup * (1.0 - smoothstep(0.16, 0.42, best)) * 0.6;
 }
 float clayHeight(vec3 p){
   vec3 o = p + uClayOff;
@@ -521,17 +1337,22 @@ float clayShadow(sampler2D map, vec2 size, ${/shadowIntensity/.test(chunk) ? 'fl
   // how the lit surface itself slopes under the samples, or a wide search would find the table shading the table
   vec3 px = dFdx(c), py = dFdy(c); float det = px.x * py.y - px.y * py.x;
   vec2 tilt = abs(det) < 1e-12 ? vec2(0.0) : clamp(vec2(py.y * px.z - px.y * py.z, px.x * py.z - py.x * px.z) / det, -2.5, 2.5);
+  const mat2 goldenRot = mat2(-0.73736888, 0.67549029, -0.67549029, -0.73736888);
+  vec2 dir0 = vec2(cos(turn), sin(turn)), dir = dir0;
+  float rClose = 3.0 / size.x;
   for (int i = 0; i < 12; i++) {
-    float a = turn + float(i) * 2.39996; vec2 o = vec2(cos(a), sin(a)) * (i < 4 ? 3.0 / size.x : sqrt((float(i) - 3.5) / 8.0) * uClayLamp.y);   // the first four look close by, for contact
+    float rad = i < 4 ? rClose : sqrt((float(i) - 3.5) / 8.0) * uClayLamp.y;   // the first four look close by, for contact
+    vec2 o = dir * rad; dir = goldenRot * dir;
     float d = unpackRGBAToDepth(texture2D(map, c.xy + o));
-    if (d < c.z + dot(tilt, o) - length(o) * 0.12) { depth += d; n += 1.0; }
+    if (d < c.z + dot(tilt, o) - rad * 0.12) { depth += d; n += 1.0; }
   }
   if (n < 0.5) return 1.0;
   float spread = clamp((c.z - depth / n) * uClayLamp.x, 1.2 / size.x, uClayLamp.y), lit = 0.0;
+  dir = dir0;
   for (int i = 0; i < 20; i++) {
-    float a = turn + float(i) * 2.39996;
-    vec2 o = vec2(cos(a), sin(a)) * sqrt((float(i) + 0.5) / 20.0) * spread;
-    lit += step(c.z + dot(tilt, o) - length(o) * 0.12, unpackRGBAToDepth(texture2D(map, c.xy + o)));
+    float rad = sqrt((float(i) + 0.5) / 20.0) * spread;
+    vec2 o = dir * rad; dir = goldenRot * dir;
+    lit += step(c.z + dot(tilt, o) - rad * 0.12, unpackRGBAToDepth(texture2D(map, c.xy + o)));
   }
   return lit / 20.0;
 }
@@ -586,7 +1407,7 @@ vClayPos = position;
 #ifdef CLAY_REST
 vClayPos = rest;
 #endif
-transformed += normal * uClayBoil * clayNoise(position * 9.0 + vec3(uClaySeed * 3.17, uClaySeed * 1.91, uClaySeed * 2.53));`);
+if (uClayBoil > 0.0) transformed += normal * uClayBoil * clayNoise(position * 9.0 + vec3(uClaySeed * 3.17, uClaySeed * 1.91, uClaySeed * 2.53));`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform float uClayDetail; uniform float uClayPrints; uniform float uClayScale; uniform float uClayTint; uniform float uClayWax; uniform float uClayGrip; uniform float uClayOff; varying vec3 vClayPos;
@@ -596,19 +1417,26 @@ ${GLSL_HAND}
 #endif
 ${GLSL_DETAIL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-diffuseColor.rgb *= 1.0 + uClayTint * (0.10 * clayFbm(vClayPos * uClayScale * 0.6 + 4.0) - 0.03 * smoothstep(0.3, 0.9, clayNoise(vClayPos * uClayScale * 3.0)));
+if (uClayTint > 0.0) diffuseColor.rgb *= 1.0 + uClayTint * (0.10 * clayFbm(vClayPos * uClayScale * 0.6 + 4.0) - 0.03 * smoothstep(0.3, 0.9, clayNoise(vClayPos * uClayScale * 3.0)));
 float clayH;
 #ifdef CLAY_HAND
 clayH = clayHandHeight(vClayPos, length(dFdx(vClayPos)) + length(dFdy(vClayPos)), claySlope, clayFine);
 // traces of other clay left on the fingers, dragged out thin
-vec3 claySm = (vClayPos + uClayOff) * uClayScale;
-float claySmear = smoothstep(0.42, 0.75, clayNoise(vec3(claySm.x * 0.5 + clayNoise(claySm * 0.7) * 0.9, claySm.y * 1.5 + claySm.x * 0.8 + clayNoise(claySm * 0.6 + 5.0), claySm.z * 0.5) + 60.0)) * smoothstep(0.0, 0.5, clayNoise(claySm * 0.5 + 80.0));
-diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.95, 0.9, 0.82), diffuseColor.rgb, 0.45), claySmear * 0.2 * uClayHand * (0.6 + 0.4 * clayNoise(claySm * vec3(9.0, 3.0, 3.0))));
+if (uClayHand > 0.0) {
+  vec3 claySm = (vClayPos + uClayOff) * uClayScale;
+  float claySmMask = smoothstep(0.0, 0.5, clayNoise(claySm * 0.5 + 80.0));
+  if (claySmMask > 0.0) {
+    float claySmear = smoothstep(0.42, 0.75, clayNoise(vec3(claySm.x * 0.5 + clayNoise(claySm * 0.7) * 0.9, claySm.y * 1.5 + claySm.x * 0.8 + clayNoise(claySm * 0.6 + 5.0), claySm.z * 0.5) + 60.0)) * claySmMask;
+    if (claySmear > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.95, 0.9, 0.82), diffuseColor.rgb, 0.45), claySmear * 0.2 * uClayHand * (0.6 + 0.4 * clayNoise(claySm * vec3(9.0, 3.0, 3.0))));
+  }
+}
 #else
 clayH = clayHeight(vClayPos);
 #endif
-float clayTone = clayH / max(uClayDetail, 1e-5);
-diffuseColor.rgb *= 1.0 - uClayGrip * 0.42 * (1.0 - smoothstep(-0.9, 1.1, clayTone));`)
+if (uClayGrip > 0.0) {
+  float clayTone = clayH / max(uClayDetail, 1e-5);
+  diffuseColor.rgb *= 1.0 - uClayGrip * 0.42 * (1.0 - smoothstep(-0.9, 1.1, clayTone));
+}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor = clamp(roughnessFactor + 0.14 * clayFbm(vClayPos * uClayScale * 0.7 + 1.3), 0.08, 1.0);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -633,7 +1461,8 @@ sheenSpecularDirect = min(sheenSpecularDirect, vec3(1.0));
   float shade = 1.0 - smoothstep(0.02, 0.55, lum);
   outgoingLight = max(mix(vec3(lum), outgoingLight, 1.0 + 0.3 * uClayWax * shade), 0.0);
   float nv = saturate(dot(normal, normalize(vViewPosition)));
-  outgoingLight += uClayWax * 0.10 * diffuseColor.rgb * diffuseColor.rgb * pow(1.0 - nv, 2.0) * (0.4 + lum);
+  float fres = 1.0 - nv;
+  outgoingLight += uClayWax * 0.10 * diffuseColor.rgb * diffuseColor.rgb * (fres * fres) * (0.4 + lum);
 }
 #include <opaque_fragment>`);
   };
@@ -984,40 +1813,52 @@ export function sea({ width = 12, depth = 10, spacing = 0.07, loop = 4, cycles =
     grain[i] = vnoise(x * 5.5, 2, z * 5.5, seed + 11) * 0.65 + vnoise(x * 13, 3, z * 13, seed + 13) * 0.35;
   }
   const hgt = new Float32Array(n);
+  // Precompute static horizontal distance from each vertex to each shore (avoids n * shores Math.hypot per frame).
+  const shoreDists = shores.map((S) => {
+    const arr = new Float64Array(n);
+    for (let i = 0; i < n; i++) arr[i] = Math.hypot(base[i * 3] - S.x, base[i * 3 + 2] - S.z) - S.r;
+    return arr;
+  });
   let shoreLift = shores.map(() => 0);
   const mesh = new THREE.Mesh(geo, clay(0xffffff, { shine: 0.75, scale: 2.5, prints: 0.15, wax: 0.4, ...material, vertexColors: true }));
   mesh.receiveShadow = true;
-  const tmp = new THREE.Color();
+  const dr = deep.r, dg = deep.g, db = deep.b, mr = mid.r, mg = mid.g, mb = mid.b;
+  const cr = crest.r, cg = crest.g, cb = crest.b, wr = white.r, wg = white.g, wb = white.b;
   function pose(t) {
     // The height a crest reaches at each shore this frame, for the foam there.
     shoreLift = shores.map((s) => { let y = 0; for (const w of W) y += w.h * prof(w.k * (s.x * w.dx + (s.z + s.r) * w.dz) - w.om * t + w.ph, w.sharp); return y / hMax; });
+    const pa = pos.array;
     for (let i = 0; i < n; i++) {
-      const x0 = base[i * 3], z0 = base[i * 3 + 2];
+      const i3 = i * 3, x0 = base[i3], z0 = base[i3 + 2];
       let y = 0, ox = 0, oz = 0;
-      for (const w of W) {
-        const th = w.k * (x0 * w.dx + z0 * w.dz) - w.om * t + w.ph, p = prof(th, w.sharp);
+      for (let wi = 0; wi < W.length; wi++) {
+        const w = W[wi], th = w.k * (x0 * w.dx + z0 * w.dz) - w.om * t + w.ph, p = prof(th, w.sharp);
         y += w.h * p;
         // lean: the crest's top runs ahead of its base, as a wave about to break does
         const push = w.lean * w.h * p * p * 0.9; ox += w.dx * push; oz += w.dz * push;
       }
       hgt[i] = y / hMax;
-      pos.array[i * 3] = x0 + ox; pos.array[i * 3 + 1] = y + lump[i]; pos.array[i * 3 + 2] = z0 + oz;
+      pa[i3] = x0 + ox; pa[i3 + 1] = y + lump[i]; pa[i3 + 2] = z0 + oz;
     }
     pos.needsUpdate = true;
     geo.computeVertexNormals();
+    const foamBase = 1 - foam * 0.5;
     for (let i = 0; i < n; i++) {
-      const h = hgt[i], g = grain[i], x0 = base[i * 3], z0 = base[i * 3 + 2];
-      if (h < 0.5) tmp.copy(deep).lerp(mid, h / 0.5); else tmp.copy(mid).lerp(crest, Math.min(1, (h - 0.5) / 0.4));
+      const h = hgt[i], g = grain[i];
+      let r0, g0, b0;
+      if (h < 0.5) { const t0 = h / 0.5; r0 = dr + (mr - dr) * t0; g0 = dg + (mg - dg) * t0; b0 = db + (mb - db) * t0; }
+      else { const t0 = Math.min(1, (h - 0.5) / 0.4); r0 = mr + (cr - mr) * t0; g0 = mg + (cg - mg) * t0; b0 = mb + (cb - mb) * t0; }
       // Foam: the very top of the tallest crests, broken up into lumps, and a ring round each shore that
       // swells as a crest arrives there.
-      let f = (h - (1 - foam * 0.5)) / 0.06 + (g - 0.5) * 3.5;
+      let f = (h - foamBase) / 0.06 + (g - 0.5) * 3.5;
       for (let s = 0; s < shores.length; s++) {
-        const S = shores[s], d = Math.hypot(x0 - S.x, z0 - S.z) - S.r;
         const reach = 0.12 + 0.28 * foam * (0.35 + shoreLift[s]);
-        f = Math.max(f, (reach - d) / 0.05 + (g - 0.5) * 4);
+        const fs = (reach - shoreDists[s][i]) / 0.05 + (g - 0.5) * 4;
+        if (fs > f) f = fs;
       }
-      if (f > 0) tmp.lerp(white, Math.min(1, f));
-      col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b;
+      if (f > 0) { const t1 = f < 1 ? f : 1; r0 += (wr - r0) * t1; g0 += (wg - g0) * t1; b0 += (wb - b0) * t1; }
+      const i3 = i * 3;
+      col[i3] = r0; col[i3 + 1] = g0; col[i3 + 2] = b0;
     }
     geo.attributes.color.needsUpdate = true;
   }
