@@ -5,8 +5,9 @@
 //   node render.mjs <scene.js> [--still 1.5] [--sheet 6] [--mp4] [--webp] [--gif] [--width 640] [--out out/name]
 //                              [--size hd|fullhd|4k|square|post|reel|small|1280x720] [--seconds 4] [--fps 12]
 //                              [--light golden] [--nolens] [--grain 0] [--ss 2] [--frames] [--workers 4] [--stats]
-//                              [--still end] [--crop x,y,w,h] [--loopcheck] [--clear]
+//                              [--still end] [--crop x,y,w,h] [--loopcheck] [--clear] [--fast] [--watch]
 //                              [--glb] [--obj] [--at 1.5] [--set] [--scale 0.05]
+//   node render.mjs --serve    [--size hd] [--fast]   (warm JSON-lines stdio renderer for rapid iterative stills)
 //
 // --still takes seconds, or `end` for the last frame of the loop (to check that it closes onto --still 0).
 // --crop x,y,w,h with --still writes only that box (in pixels of the delivered image) at --ss times the size, drawn
@@ -20,6 +21,11 @@
 // and says whether the loop jumps where it wraps.
 // --clear leaves out the paper behind the scene, so stills, --frames PNGs and WebP are see-through round the clay (MP4 cannot be,
 // and with no floor there are no shadows on it): for a logo or a title over a page of any colour.
+// --fast writes uncompressed lossless PNGs (zlib level 0) for rapid preview iteration.
+// --watch (with --still) keeps the WebGL context, shaders, WASM pool and pure-AST sculpt cache warm and re-renders on file save.
+// --serve runs a persistent JSON-lines stdio renderer: send one JSON object per line on stdin with
+//   { scene, out?, still?, size?, fast?, clear?, nolens?, light?, grain?, fps?, seconds?, ss?, reload?, nocache? }
+//   and receive { ok: true, file, width, height, ms, buildMs, shootMs, readMs, pngMs } or { ok: false, error }.
 // --stats lists the pieces that cost most to sculpt and to draw, so you know which to make cheaper.
 //
 // --glb writes a binary glTF with the camera and the loop as stop-motion keyframes (or one pose with --at);
@@ -35,6 +41,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import readline from 'node:readline';
 import v8 from 'node:v8';
 import zlib from 'node:zlib';
 import { spawn } from 'node:child_process';
@@ -47,12 +54,26 @@ process.on('warning', (w) => { if (w.code !== 'MODULE_TYPELESS_PACKAGE_JSON') fo
 
 const args = process.argv.slice(2);
 if (!args[0] || args.includes('--help')) { console.log(fs.readFileSync(new URL(import.meta.url)).toString().split('\n').slice(1).filter((l, i, a) => a.slice(0, i + 1).every((m) => m.startsWith('//'))).map((l) => l.replace(/^\/\/ ?/, '')).join('\n')); process.exit(0); }
-const scenePath = path.resolve(args[0]);
-if (!fs.existsSync(scenePath)) { console.error(`Scene file not found: ${scenePath}`); process.exit(1); }
 const opt = (name, def) => { const i = args.indexOf('--' + name); return i < 0 ? def : (args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : true); };
 const hasOpt = (name) => args.includes('--' + name);
+const serveMode = hasOpt('serve');
+const watchMode = hasOpt('watch');
+const fastPng = hasOpt('fast');
+if (watchMode && (serveMode || !hasOpt('still'))) { console.error('--watch requires --still'); process.exit(1); }
+if (serveMode || watchMode) process.env.CLAY_SCULPT_CACHE ??= '1';
+const scenePath = serveMode ? null : path.resolve(args[0]);
+if (!serveMode && !fs.existsSync(scenePath)) { console.error(`Scene file not found: ${scenePath}`); process.exit(1); }
 
 const SIZES = { hd: [1280, 720], fullhd: [1920, 1080], '4k': [3840, 2160], square: [1080, 1080], post: [1080, 1350], reel: [1080, 1920], small: [640, 360] };
+function parseSize(val) {
+  if (Array.isArray(val)) return val.length === 2 ? val : [NaN, NaN];
+  if (typeof val === 'string') {
+    if (Object.hasOwn(SIZES, val)) return SIZES[val];
+    const m = /^(\d+)x(\d+)$/.exec(val);
+    if (m) return [Number(m[1]), Number(m[2])];
+  }
+  return [NaN, NaN];
+}
 
 // Fast lossless RGBA PNG writer using Node's native zlib (with a small CRC32 fallback for Node 22.0–22.1).
 const PNG_SIG = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -75,7 +96,7 @@ function pngChunk(type, data) {
   buf.writeUInt32BE(crc32(buf.subarray(4, 8 + data.length)), 8 + data.length);
   return buf;
 }
-function encodePNG(width, height, rgba) {
+function encodePNG(width, height, rgba, fast = fastPng) {
   const row = width * 4, raw = Buffer.allocUnsafe(height * (row + 1));
   const src = Buffer.isBuffer(rgba) ? rgba : Buffer.from(rgba.buffer, rgba.byteOffset, rgba.byteLength);
   for (let y = 0; y < height; y++) {
@@ -86,7 +107,8 @@ function encodePNG(width, height, rgba) {
   const ihdr = Buffer.allocUnsafe(13);
   ihdr.writeUInt32BE(width, 0); ihdr.writeUInt32BE(height, 4);
   ihdr[8] = 8; ihdr[9] = 6; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
-  return Buffer.concat([PNG_SIG, pngChunk('IHDR', ihdr), pngChunk('IDAT', zlib.deflateSync(raw, { level: 1 })), pngChunk('IEND', Buffer.alloc(0))]);
+  const zOpts = { level: fast ? 0 : 1 };
+  return Buffer.concat([PNG_SIG, pngChunk('IHDR', ihdr), pngChunk('IDAT', zlib.deflateSync(raw, zOpts)), pngChunk('IEND', Buffer.alloc(0))]);
 }
 
 globalThis.self = globalThis;
@@ -102,11 +124,371 @@ if (glMod.WebGLRenderingContext) globalThis.WebGLRenderingContext = glMod.WebGLR
 if (glMod.WebGL2RenderingContext) globalThis.WebGL2RenderingContext = glMod.WebGL2RenderingContext;
 const { createStage, DEFAULT_META } = await import('../assets/lib/claystage.js');
 const { sculptCost, sculpted, LIGHTS } = await import('../assets/lib/claykit.js');
+const { prewarmWasmPool, killWasmPool } = await import('../assets/lib/claywasm.js');
+
+// Probe WebGL2 first (enables hardware 4x MSAA + async PBO readback); on headless Linux without DISPLAY (unless
+// HEADLESS_GL_BACKEND is explicitly set), try Mesa surfaceless EGL GPU before falling back to SwiftShader.
+function makeGL(w, h, preferGL2 = true) {
+  const attrs = { alpha: true, preserveDrawingBuffer: true, antialias: false };
+  const tries = [];
+  if (preferGL2) {
+    if (process.platform === 'linux' && !process.env.DISPLAY && !process.env.HEADLESS_GL_BACKEND) {
+      tries.push([{ ...attrs, failIfMajorPerformanceCaveat: true }, { contextType: 'webgl2', backend: 'opengles' }]);
+    }
+    tries.push([attrs, { contextType: 'webgl2' }]);
+  }
+  tries.push([attrs, undefined]);
+  let lastErr;
+  for (const [a, o] of tries) {
+    try {
+      const ctx = o ? createGL(w, h, a, o) : createGL(w, h, a);
+      if (ctx) return { gl: ctx, isWebGL2: Boolean(globalThis.WebGL2RenderingContext && ctx instanceof globalThis.WebGL2RenderingContext) };
+    } catch (e) { lastErr = e; }
+  }
+  if (lastErr) console.error(`No WebGL context: ${lastErr.message}`);
+  return { gl: null, isWebGL2: false };
+}
+
+function flipOpaque(src, dst, w, h) {
+  const row = w * 4;
+  for (let y = 0; y < h; y++) {
+    const d0 = y * row;
+    src.copy(dst, d0, (h - 1 - y) * row, (h - y) * row);
+    for (let i = 3; i < row; i += 4) dst[d0 + i] = 255;
+  }
+  return dst;
+}
+
+function applyClear(renderer, st) {
+  renderer.setClearColor(0, 0);
+  st.scene.background = null;
+  for (const o of [st.set.root.children.filter((c) => c.isMesh), st.live?.bleeds ?? []].flat()) o.visible = false;
+}
+
+function enableGpuFlip(lens) {
+  const last = lens?.composer?.passes?.at(-1);
+  if (!last?.uniforms?.uFlipY || last.enabled === false || lens.composer.renderToScreen === false) return false;
+  last.uniforms.uFlipY.value = 1;
+  return true;
+}
+
+function createResolvePass(W, H, RW, RH, ss, clear) {
+  const ssTex = new THREE.FramebufferTexture(RW, RH);
+  const outRT = new THREE.WebGLRenderTarget(W, H, { type: THREE.UnsignedByteType, depthBuffer: false, samples: 0 });
+  const resolveMat = new THREE.ShaderMaterial({
+    uniforms: { tDiffuse: { value: ssTex }, uTexel: { value: new THREE.Vector2(1 / RW, 1 / RH) } },
+    depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: /* glsl */`
+      uniform sampler2D tDiffuse; uniform vec2 uTexel; varying vec2 vUv;
+      void main(){
+        vec2 base = vec2(vUv.x, 1.0 - vUv.y) - uTexel * (float(${ss}) * 0.5 - 0.5);
+        vec4 sum = vec4(0.0);
+        for (int j = 0; j < ${ss}; j++) for (int i = 0; i < ${ss}; i++) {
+          sum += texture2D(tDiffuse, base + uTexel * vec2(float(i), float(j)));
+        }
+        ${clear
+          ? `float a = sum.a / ${ss * ss}.0; gl_FragColor = vec4(sum.a > 1e-4 ? sum.rgb / sum.a : vec3(0.0), a);`
+          : `gl_FragColor = vec4(sum.rgb / ${ss * ss}.0, 1.0);`}
+      }`,
+  });
+  const resolveGeo = new THREE.PlaneGeometry(2, 2);
+  const resolveScene = new THREE.Scene();
+  const resolveCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  resolveScene.add(new THREE.Mesh(resolveGeo, resolveMat));
+  return {
+    ssTex, outRT, scene: resolveScene, cam: resolveCam,
+    dispose() { ssTex.dispose(); outRT.dispose(); resolveGeo.dispose(); resolveMat.dispose(); },
+  };
+}
+
+function disposeStage(st) {
+  if (!st) return;
+  const geos = new Set(), mats = new Set(), texs = new Set(), rts = new Set(), lights = new Set(), inst = [];
+  if (st.scene?.background?.isTexture) texs.add(st.scene.background);
+  if (st.scene?.environment?.isTexture) texs.add(st.scene.environment);
+  st.scene?.traverse((o) => {
+    if (o.geometry) geos.add(o.geometry);
+    if (o.material) {
+      if (Array.isArray(o.material)) { for (const m of o.material) if (m) mats.add(m); }
+      else mats.add(o.material);
+    }
+    if (o.isInstancedMesh) inst.push(o);
+    if (o.isLight) {
+      if (o.shadow?.map) rts.add(o.shadow.map);
+      if (o.shadow?.mapPass) rts.add(o.shadow.mapPass);
+      lights.add(o);
+    }
+  });
+  for (const m of mats) {
+    for (const v of Object.values(m)) if (v?.isTexture) texs.add(v);
+    if (m.uniforms) for (const u of Object.values(m.uniforms)) if (u?.value?.isTexture) texs.add(u.value);
+  }
+  for (const o of inst) { try { o.dispose(); } catch {} }
+  for (const rt of rts) { try { rt.dispose(); } catch {} }
+  for (const t of texs) { try { t.dispose(); } catch {} }
+  for (const g of geos) { try { g.dispose(); } catch {} }
+  for (const m of mats) { try { m.dispose(); } catch {} }
+  for (const l of lights) { try { l.dispose?.(); } catch {} }
+  try { st.lens?.composer?.dispose?.(); } catch {}
+}
+
+// Persistent warm still renderer (--serve): keeps Node, Three.js, WebGL2 context, compiled shader programs,
+// WASM SIMD128 worker pool, and pure-AST geometry cache hot across requests (JSON lines on stdin -> stdout).
+if (serveMode) {
+  // Keep stdout strictly reserved for JSON-lines responses so scene console calls never corrupt the stream.
+  for (const k of ['log', 'info', 'debug', 'dir', 'table']) console[k] = (...a) => console.error(...a);
+  const initSizeArg = opt('size', 'hd');
+  const [initW, initH] = parseSize(initSizeArg);
+  if (!(Number.isInteger(initW) && Number.isInteger(initH) && initW > 0 && initH > 0)) {
+    console.error(`Unknown --size ${initSizeArg}. Use ${Object.keys(SIZES).join(', ')} or WxH.`); process.exit(1);
+  }
+  prewarmWasmPool({ keepAlive: true });
+  const defaultSize = hasOpt('size') ? [initW, initH] : null;
+  const parseNum = (v) => (typeof v === 'number' ? v : (typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN));
+  const canTryGL2 = Boolean(globalThis.WebGL2RenderingContext);
+  let curW = initW, curH = initH;
+  let { gl, isWebGL2 } = makeGL(curW, curH, canTryGL2);
+  if (!gl) { console.error(`Could not make a WebGL context.\n${NO_GL}`); process.exit(1); }
+  if (gl.drawingBufferWidth !== curW || gl.drawingBufferHeight !== curH) {
+    const got = `${gl.drawingBufferWidth}x${gl.drawingBufferHeight}`;
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    console.error(`WebGL drawing buffer clamped to ${got} (requested ${curW}x${curH}).`);
+    process.exit(1);
+  }
+  const resizeExt = gl.getExtension('STACKGL_resize_drawingbuffer');
+  const canvas = { width: curW, height: curH, style: {}, addEventListener() {}, removeEventListener() {}, getContext: () => gl };
+  const renderer = new THREE.WebGLRenderer({ canvas, context: gl, antialias: false, powerPreference: 'high-performance' });
+  renderer.setSize(curW, curH, false);
+  const modCache = new Map();
+  let importSeq = 0;
+  let readBuf = Buffer.allocUnsafe(curW * curH * 4);
+  let flipBuf = null;
+  let resolver = null, resolverKey = '';
+  const copyOrigin = new THREE.Vector2(0, 0);
+
+  const ensureSize = (rw, rh) => {
+    if (rw === curW && rh === curH) return;
+    if (!resizeExt) throw new Error(`STACKGL_resize_drawingbuffer unavailable to resize ${curW}x${curH} -> ${rw}x${rh}`);
+    resizeExt.resize(rw, rh);
+    if (gl.drawingBufferWidth !== rw || gl.drawingBufferHeight !== rh) {
+      const got = `${gl.drawingBufferWidth}x${gl.drawingBufferHeight}`;
+      curW = gl.drawingBufferWidth; curH = gl.drawingBufferHeight;
+      canvas.width = curW; canvas.height = curH;
+      renderer.setSize(curW, curH, false);
+      throw new Error(`WebGL drawing buffer clamped to ${got} (requested ${rw}x${rh})`);
+    }
+    canvas.width = rw; canvas.height = rh;
+    renderer.setSize(rw, rh, false);
+    curW = rw; curH = rh;
+  };
+  const getResolver = (W, H, RW, RH, ss, isClear) => {
+    const key = `${W}x${H}x${ss}x${isClear ? 1 : 0}`;
+    if (resolverKey !== key) {
+      resolver?.dispose();
+      resolver = createResolvePass(W, H, RW, RH, ss, isClear);
+      resolverKey = key;
+    }
+    return resolver;
+  };
+
+  let lastStage = null, serveClosed = false, stdoutBroken = false;
+  const cleanupServe = () => {
+    if (serveClosed) return;
+    serveClosed = true;
+    globalThis.cancelAnimationFrame ??= () => {};
+    try {
+      disposeStage(lastStage); lastStage = null;
+      resolver?.dispose(); resolver = null; resolverKey = '';
+      killWasmPool(undefined, true);
+      renderer.dispose();
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch {}
+  };
+  const writeStdout = (text) => {
+    if (stdoutBroken || process.stdout.destroyed || process.stdout.writableEnded) return Promise.resolve();
+    const ok = process.stdout.write(text);
+    if (ok) return Promise.resolve();
+    return new Promise((resolve) => {
+      const done = () => { process.stdout.off('drain', done); process.stdout.off('error', done); process.stdout.off('close', done); resolve(); };
+      process.stdout.once('drain', done); process.stdout.once('error', done); process.stdout.once('close', done);
+    });
+  };
+  process.stdout.on('error', (e) => {
+    stdoutBroken = true;
+    if (e?.code === 'EPIPE') { cleanupServe(); process.exit(0); }
+  });
+  const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+  const handleReq = async (line) => {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    const tReq = performance.now();
+    let stage = null;
+    try {
+      const req = JSON.parse(trimmed);
+      if (!req || typeof req !== 'object' || typeof req.scene !== 'string') throw new Error('Request requires a scene path');
+      if (req.out != null && (typeof req.out !== 'string' || !req.out)) throw new Error('Invalid out path');
+      const stillVal = req.still ?? 0;
+      if (stillVal !== 'end' && !Number.isFinite(parseNum(stillVal))) {
+        throw new Error(`Invalid still time ${stillVal}`);
+      }
+      const sp = path.resolve(req.scene);
+      if (!fs.existsSync(sp)) throw new Error(`Scene file not found: ${sp}`);
+      const st = fs.statSync(sp);
+      const statKey = `${st.mtimeMs}:${st.ctimeMs}:${st.size}:${st.ino}`;
+      let cached = modCache.get(sp);
+      if (!cached || cached.statKey !== statKey || req.reload) {
+        // Always append a unique query token so a failed first import never poisons Node's bare-URL ESM cache.
+        const url = `${pathToFileURL(sp).href}?v=${++importSeq}`;
+        const mod = await import(url);
+        cached = { statKey, mod };
+        modCache.set(sp, cached);
+      }
+      const mod = cached.mod;
+      const base = { ...DEFAULT_META, ...(mod.meta || {}) };
+      const [W, H] = req.size != null ? parseSize(req.size) : (defaultSize ?? parseSize(base.size));
+      if (!(Number.isInteger(W) && Number.isInteger(H) && W > 0 && H > 0)) throw new Error(`Invalid size ${req.size ?? base.size}`);
+      const ov = {};
+      if (req.fps != null) {
+        const n = parseNum(req.fps);
+        if (!(Number.isFinite(n) && n > 0)) throw new Error(`Invalid fps ${req.fps}`);
+        ov.fps = n;
+      }
+      if (req.seconds != null) {
+        const n = parseNum(req.seconds);
+        if (!(Number.isFinite(n) && n > 0)) throw new Error(`Invalid seconds ${req.seconds}`);
+        ov.seconds = n;
+      }
+      if (req.grain != null) {
+        const n = parseNum(req.grain);
+        if (!(Number.isFinite(n) && n >= 0)) throw new Error(`Invalid grain ${req.grain}`);
+      }
+      if (req.light != null) {
+        if (!Object.hasOwn(LIGHTS, req.light)) throw new Error(`Unknown light ${req.light}`);
+        ov.light = req.light;
+      }
+      if (req.nolens) ov.lens = false;
+      const isClear = Boolean(req.clear);
+      const useL = ov.lens !== false && base.lens !== false;
+      if (isClear && useL) ov.lens = { ...ov.lens, clear: true, vignette: 0 };
+      const lensSamples = (typeof ov.lens === 'object' ? ov.lens?.samples : undefined)
+        ?? (typeof base.lens === 'object' ? base.lens?.samples : undefined) ?? 4;
+      let ss;
+      if (req.ss != null) {
+        ss = parseNum(req.ss);
+        if (!Number.isInteger(ss) || ss < 1 || ss > 8) throw new Error(`Invalid ss ${req.ss}`);
+      } else {
+        ss = isWebGL2 && useL && lensSamples > 0 ? 1 : 2;
+      }
+      if (isWebGL2 && ss > 1 && useL) ov.lens = { ...ov.lens, samples: 0 };
+      const RW = W * ss, RH = H * ss;
+      renderer.setRenderTarget(null);
+      renderer.setClearColor(0x000000, 1);
+      ensureSize(RW, RH);
+      const prevCache = process.env.CLAY_SCULPT_CACHE;
+      if (req.nocache) process.env.CLAY_SCULPT_CACHE = '0';
+      const tBuild0 = performance.now();
+      try {
+        stage = await createStage(mod, { renderer, width: W, height: H, headless: true, overrides: ov });
+      } finally {
+        if (req.nocache) { if (prevCache === undefined) delete process.env.CLAY_SCULPT_CACHE; else process.env.CLAY_SCULPT_CACHE = prevCache; }
+      }
+      if (isClear) applyClear(renderer, stage);
+      if (req.grain != null) stage.lens?.set({ grain: Number(req.grain) });
+      const useResolve = ss > 1 || isClear;
+      const gpuFlip = !useResolve && enableGpuFlip(stage.lens);
+      const tBuild1 = performance.now();
+
+      const fps = stage.meta.fps, secs = req.seconds != null ? Number(req.seconds) : stage.meta.seconds;
+      const t = stillVal === 'end' ? Math.round(secs * fps - 1) / fps : Number(stillVal);
+      if (!Number.isFinite(t)) throw new Error(`Invalid still time ${stillVal}`);
+      renderer.setRenderTarget(null);
+      // Keep lastStage alive across shoot(t) so Three.js WebGLPrograms refcounts stay >= 1 (0 ms shader recompile),
+      // then dispose the previous stage right after the new materials have acquired their compiled programs.
+      stage.shoot(t);
+      let activeRes = null;
+      if (useResolve) {
+        activeRes = getResolver(W, H, RW, RH, ss, isClear);
+        renderer.copyFramebufferToTexture(copyOrigin, activeRes.ssTex);
+        renderer.setRenderTarget(activeRes.outRT);
+        renderer.render(activeRes.scene, activeRes.cam);
+      }
+      const prev = lastStage; lastStage = stage; stage = null;
+      disposeStage(prev);
+      const tShoot1 = performance.now();
+
+      const needBytes = W * H * 4;
+      if (readBuf.byteLength !== needBytes) readBuf = Buffer.allocUnsafe(needBytes);
+      let pixels = readBuf;
+      renderer.setRenderTarget(activeRes ? activeRes.outRT : null);
+      if (activeRes || gpuFlip) {
+        gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, readBuf);
+      } else {
+        if (!flipBuf || flipBuf.byteLength !== needBytes) flipBuf = Buffer.allocUnsafe(needBytes);
+        gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, flipBuf);
+        flipOpaque(flipBuf, readBuf, W, H);
+      }
+      renderer.setRenderTarget(null);
+      const tRead1 = performance.now();
+
+      const outBase = req.out || path.join('out', path.basename(sp, '.js'));
+      const file = outBase.endsWith('.png') ? outBase : `${outBase}.png`;
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, encodePNG(W, H, pixels, req.fast ?? fastPng));
+      const tEnd = performance.now();
+      await writeStdout(JSON.stringify({
+        ok: true, file, width: W, height: H,
+        ms: +(tEnd - tReq).toFixed(2),
+        buildMs: +(tBuild1 - tBuild0).toFixed(2),
+        shootMs: +(tShoot1 - tBuild1).toFixed(2),
+        readMs: +(tRead1 - tShoot1).toFixed(2),
+        pngMs: +(tEnd - tRead1).toFixed(2),
+      }) + '\n');
+    } catch (err) {
+      await writeStdout(JSON.stringify({ ok: false, error: err?.message || String(err) }) + '\n');
+    } finally {
+      renderer.setRenderTarget(null);
+      disposeStage(stage);
+    }
+  };
+  const pendingLines = [];
+  let draining = false, stdinClosed = false;
+  const drainLines = async () => {
+    if (draining) return;
+    draining = true;
+    while (pendingLines.length > 0) {
+      const next = pendingLines.shift();
+      if (pendingLines.length < 4 && !stdinClosed) rl.resume();
+      await handleReq(next);
+    }
+    draining = false;
+    if (stdinClosed) {
+      if (!stdoutBroken && !process.stdout.destroyed && !process.stdout.writableEnded) {
+        await new Promise((resolve) => {
+          const done = () => { process.stdout.off('error', done); process.stdout.off('close', done); resolve(); };
+          process.stdout.once('error', done); process.stdout.once('close', done);
+          process.stdout.write('', done);
+        });
+      }
+      cleanupServe();
+      process.exit(0);
+    }
+  };
+  rl.on('line', (line) => {
+    pendingLines.push(line);
+    if (pendingLines.length >= 4) rl.pause();
+    drainLines();
+  });
+  rl.on('close', () => { stdinClosed = true; drainLines(); });
+  process.once('SIGINT', () => { cleanupServe(); process.exit(130); });
+  process.once('SIGTERM', () => { cleanupServe(); process.exit(143); });
+  await new Promise(() => {});
+}
 
 const mod = await import(pathToFileURL(scenePath).href);
 const base = { ...DEFAULT_META, ...(mod.meta || {}) };
 const sizeArg = opt('size', null);
-const [W, H] = sizeArg ? (SIZES[sizeArg] || sizeArg.split('x').map(Number)) : base.size;
+const [W, H] = sizeArg ? parseSize(sizeArg) : parseSize(base.size);
 if (!(Number.isInteger(W) && Number.isInteger(H) && W > 0 && H > 0)) { console.error(`Unknown --size ${sizeArg}. Use ${Object.keys(SIZES).join(', ')} or WxH.`); process.exit(1); }
 const overrides = {};
 const fpsRaw = opt('fps', null);
@@ -135,12 +517,12 @@ if (opt('nolens', false)) overrides.lens = false;
 const clear = opt('clear', false) !== false;
 if (clear && ['mp4', 'gif', 'crop', 'sheet'].some((k) => args.includes('--' + k))) { console.error('--clear works with --still and --webp (or --frames)'); process.exit(1); }
 const useLens = overrides.lens !== false && base.lens !== false;
-if (clear && useLens) overrides.lens = { ...overrides.lens, clear: true, vignette: 0 };
 const out = opt('out', path.join('out', path.basename(scenePath, '.js')));
 fs.mkdirSync(path.dirname(out), { recursive: true });
 
 const exporting = opt('glb', false) !== false || opt('obj', false) !== false;
 if (exporting) overrides.lens = false;
+const baseOverrides = { ...overrides };
 const still = opt('still', null);
 const sheet = opt('sheet', null);
 if (sheet != null && sheet !== true) {
@@ -180,70 +562,73 @@ if (isVideo && process.env.CLAY_SLICE) {
   delete process.env.CLAY_SLICE;
 }
 
-// Probe WebGL2 first (enables hardware 4x MSAA + async PBO readback); on headless Linux without DISPLAY (unless
-// HEADLESS_GL_BACKEND is explicitly set), try Mesa surfaceless EGL GPU before falling back to SwiftShader.
-function makeGL(w, h, preferGL2 = true) {
-  const attrs = { alpha: true, preserveDrawingBuffer: true, antialias: false };
-  const tries = [];
-  if (preferGL2) {
-    if (process.platform === 'linux' && !process.env.DISPLAY && !process.env.HEADLESS_GL_BACKEND) {
-      tries.push([{ ...attrs, failIfMajorPerformanceCaveat: true }, { contextType: 'webgl2', backend: 'opengles' }]);
-    }
-    tries.push([attrs, { contextType: 'webgl2' }]);
-  }
-  tries.push([attrs, undefined]);
-  let lastErr;
-  for (const [a, o] of tries) {
-    try {
-      const ctx = o ? createGL(w, h, a, o) : createGL(w, h, a);
-      if (ctx) return { gl: ctx, isWebGL2: Boolean(globalThis.WebGL2RenderingContext && ctx instanceof globalThis.WebGL2RenderingContext) };
-    } catch (e) { lastErr = e; }
-  }
-  if (lastErr) console.error(`No WebGL context: ${lastErr.message}`);
-  return { gl: null, isWebGL2: false };
-}
+// Pre-warm WASM SIMD128 worker pool right before makeGL() so the ~20 ms worker spawn overlaps GL init (~45 ms).
+if (!sliceEnv) prewarmWasmPool({ keepAlive: watchMode });
 
 // Open the WebGL context once at the target size: with WebGL2 + lens (4x MSAA + FXAA), ss=1 matches the browser
 // stage without shading 4x pixels; --crop, --nolens, samples=0, WebGL1 fallback, and explicit --ss keep ss=2 (or requested).
 const canTryGL2 = Boolean(globalThis.WebGL2RenderingContext);
-const lensSamples = (typeof overrides.lens === 'object' ? overrides.lens?.samples : undefined)
+const lensSamples = (typeof baseOverrides.lens === 'object' ? baseOverrides.lens?.samples : undefined)
   ?? (typeof base.lens === 'object' ? base.lens?.samples : undefined) ?? 4;
 let ss = ssGiven ? Number(ssRaw) : (canTryGL2 && useLens && lensSamples > 0 && !useCrop ? 1 : 2);
 let RW = exporting ? 64 : W * ss, RH = exporting ? 64 : H * ss;
 let { gl, isWebGL2 } = makeGL(RW, RH, canTryGL2);
-if (!gl) { console.error(`Could not make a WebGL context.\n${NO_GL}`); process.exit(1); }
+if (!gl) { killWasmPool(undefined, true); console.error(`Could not make a WebGL context.\n${NO_GL}`); process.exit(1); }
 if (!exporting && !isWebGL2 && !ssGiven && ss === 1) {
   gl.getExtension('WEBGL_lose_context')?.loseContext();
   ss = 2; RW = W * ss; RH = H * ss;
   ({ gl, isWebGL2 } = makeGL(RW, RH, false));
-  if (!gl) { console.error(`Could not make a WebGL context.\n${NO_GL}`); process.exit(1); }
+  if (!gl) { killWasmPool(undefined, true); console.error(`Could not make a WebGL context.\n${NO_GL}`); process.exit(1); }
 }
 if (!exporting && (gl.drawingBufferWidth !== RW || gl.drawingBufferHeight !== RH)) {
   const got = `${gl.drawingBufferWidth}x${gl.drawingBufferHeight}`;
   gl.getExtension('WEBGL_lose_context')?.loseContext();
+  killWasmPool(undefined, true);
   console.error(`WebGL drawing buffer clamped to ${got} (requested ${RW}x${RH}); try a smaller --size or --ss.`);
   process.exit(1);
 }
-if (isWebGL2 && ss > 1 && !useCrop && useLens && !exporting) overrides.lens = { ...overrides.lens, samples: 0 };
+const stageOverridesFor = (metaObj) => {
+  const ov = { ...baseOverrides };
+  const wantLens = ov.lens !== false && (metaObj?.lens !== false);
+  if (clear && wantLens) ov.lens = { ...(typeof ov.lens === 'object' ? ov.lens : {}), clear: true, vignette: 0 };
+  if (isWebGL2 && ss > 1 && !useCrop && wantLens && !exporting) ov.lens = { ...(typeof ov.lens === 'object' ? ov.lens : {}), samples: 0 };
+  return ov;
+};
 
 const canvas = { width: RW, height: RH, style: {}, addEventListener() {}, removeEventListener() {}, getContext: () => gl };
-const renderer = new THREE.WebGLRenderer({ canvas, context: gl, antialias: false, powerPreference: 'high-performance' });
-renderer.setSize(RW, RH, false);
+let renderer = null, stage = null, resolvePass = null, glCleaned = false;
+function cleanupGL() {
+  if (glCleaned) return;
+  glCleaned = true;
+  globalThis.cancelAnimationFrame ??= () => {};
+  try {
+    killWasmPool(undefined, true);
+    resolvePass?.dispose();
+    disposeStage(stage);
+    renderer?.dispose();
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+  } catch {}
+}
+const exit = (code = 0) => { cleanupGL(); process.exit(code); };
 
+try {
+renderer = new THREE.WebGLRenderer({ canvas, context: gl, antialias: false, powerPreference: 'high-performance' });
+renderer.setSize(RW, RH, false);
 const dbgInfo = gl.getExtension('WEBGL_debug_renderer_info');
 const glRendererStr = String((dbgInfo && gl.getParameter(dbgInfo.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || '');
 const isSoftGL = /swiftshader|llvmpipe|softpipe|software/i.test(glRendererStr);
 const maySpawnWorkers = isVideo && !sliceEnv && base.loop !== false
-  && Math.round(Number(opt('seconds', base.seconds)) * Number(overrides.fps ?? base.fps)) >= 8
+  && Math.round(Number(opt('seconds', base.seconds)) * Number(baseOverrides.fps ?? base.fps)) >= 8
   && (reqWorkers != null ? Number(reqWorkers) > 1 : isSoftGL);
 const sculptWork = sliceEnv ? { from: v8.deserialize(fs.readFileSync(sliceEnv.sculptFile)) } : (maySpawnWorkers ? {} : null);
 
 const tb = Date.now();
-const stage = sculptWork
-  ? await sculpted(sculptWork, () => createStage(mod, { renderer, width: W, height: H, headless: true, overrides }))
-  : await createStage(mod, { renderer, width: W, height: H, headless: true, overrides });
+const initOverrides = stageOverridesFor(base);
+stage = sculptWork
+  ? await sculpted(sculptWork, () => createStage(mod, { renderer, width: W, height: H, headless: true, overrides: initOverrides }))
+  : await createStage(mod, { renderer, width: W, height: H, headless: true, overrides: initOverrides });
 if (sliceEnv && sculptWork) { sculptWork.pieces = null; sculptWork.from = null; }
-if (clear) { renderer.setClearColor(0, 0); stage.scene.background = null; for (const o of [stage.set.root.children.filter((c) => c.isMesh), stage.live?.bleeds ?? []].flat()) o.visible = false; }
+if (clear) applyClear(renderer, stage);
 const buildSeconds = (Date.now() - tb) / 1000;
 if (grainRaw != null) stage.lens?.set({ grain: Number(grainRaw) });
 const fps = stage.meta.fps;
@@ -253,84 +638,36 @@ const seconds = secRaw != null ? Number(secRaw) : stage.meta.seconds;
 // ss > 1 or --clear (without --crop). Always renders the scene to the default framebuffer first so Three.js
 // applies tone mapping and sRGB encoding even under --nolens / meta.lens = false.
 const useResolve = !exporting && !useCrop && (ss > 1 || clear);
-let ssTex = null, outRT = null, resolveScene = null, resolveCam = null, resolveGeo = null, resolveMat = null;
+let gpuFlip = !exporting && !useCrop && !useResolve && enableGpuFlip(stage.lens);
 const copyOrigin = new THREE.Vector2(0, 0);
-if (useResolve) {
-  ssTex = new THREE.FramebufferTexture(RW, RH);
-  outRT = new THREE.WebGLRenderTarget(W, H, { type: THREE.UnsignedByteType, depthBuffer: false, samples: 0 });
-  resolveMat = new THREE.ShaderMaterial({
-    uniforms: { tDiffuse: { value: ssTex }, uTexel: { value: new THREE.Vector2(1 / RW, 1 / RH) } },
-    depthTest: false, depthWrite: false,
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: /* glsl */`
-      uniform sampler2D tDiffuse; uniform vec2 uTexel; varying vec2 vUv;
-      void main(){
-        vec2 base = vec2(vUv.x, 1.0 - vUv.y) - uTexel * (float(${ss}) * 0.5 - 0.5);
-        vec4 sum = vec4(0.0);
-        for (int j = 0; j < ${ss}; j++) for (int i = 0; i < ${ss}; i++) {
-          sum += texture2D(tDiffuse, base + uTexel * vec2(float(i), float(j)));
-        }
-        ${clear
-          ? `float a = sum.a / ${ss * ss}.0; gl_FragColor = vec4(sum.a > 1e-4 ? sum.rgb / sum.a : vec3(0.0), a);`
-          : `gl_FragColor = vec4(sum.rgb / ${ss * ss}.0, 1.0);`}
-      }`,
-  });
-  resolveGeo = new THREE.PlaneGeometry(2, 2);
-  resolveScene = new THREE.Scene();
-  resolveCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  resolveScene.add(new THREE.Mesh(resolveGeo, resolveMat));
-}
+resolvePass = useResolve ? createResolvePass(W, H, RW, RH, ss, clear) : null;
 
-let glCleaned = false;
-function cleanupGL() {
-  if (glCleaned) return;
-  glCleaned = true;
-  globalThis.cancelAnimationFrame ??= () => {};
-  try {
-    ssTex?.dispose(); outRT?.dispose(); resolveGeo?.dispose(); resolveMat?.dispose();
-    stage.lens?.composer?.dispose?.();
-    renderer.dispose();
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-  } catch {}
-}
-const exit = (code = 0) => { cleanupGL(); process.exit(code); };
-
-function renderCurrentResolved() {
+function renderCurrentResolved(st = stage) {
   renderer.setRenderTarget(null);
-  stage.redraw();
-  if (useResolve) {
-    renderer.copyFramebufferToTexture(copyOrigin, ssTex);
-    renderer.setRenderTarget(outRT);
-    renderer.render(resolveScene, resolveCam);
+  st.redraw();
+  if (resolvePass) {
+    renderer.copyFramebufferToTexture(copyOrigin, resolvePass.ssTex);
+    renderer.setRenderTarget(resolvePass.outRT);
+    renderer.render(resolvePass.scene, resolvePass.cam);
   }
 }
-function renderResolved(t) { stage.pose(t); renderCurrentResolved(); }
+function renderResolved(t, st = stage) { st.pose(t); renderCurrentResolved(st); }
 
 const frameBytes = W * H * 4;
 let singleBuf = null, flipScratch = null;
 const getSingleBuf = () => (singleBuf ??= Buffer.allocUnsafe(frameBytes));
 const getFlipScratch = () => (flipScratch ??= Buffer.allocUnsafe(frameBytes));
-// When reading straight from the default framebuffer (ss=1, opaque), flip Y rows and force alpha=255.
-function finalizeDirect(src, dst) {
-  const row = W * 4;
-  for (let y = 0; y < H; y++) {
-    const d0 = y * row;
-    src.copy(dst, d0, (H - 1 - y) * row, (H - y) * row);
-    for (let i = 3; i < row; i += 4) dst[d0 + i] = 255;
-  }
-  return dst;
-}
-function readResolved(dst = getSingleBuf()) {
-  renderer.setRenderTarget(useResolve ? outRT : null);
-  if (useResolve) {
+function readResolved(dst = getSingleBuf(), flipped = gpuFlip) {
+  renderer.setRenderTarget(resolvePass ? resolvePass.outRT : null);
+  if (resolvePass || flipped) {
     gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, dst);
     return dst;
   }
   const scratch = getFlipScratch();
   gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, scratch);
-  return finalizeDirect(scratch, dst);
+  return flipOpaque(scratch, dst, W, H);
 }
-function shootRaw(t, dst = getSingleBuf()) { renderResolved(t); return readResolved(dst); }
+function shootRaw(t, dst = getSingleBuf(), st = stage, flipped = gpuFlip) { renderResolved(t, st); return readResolved(dst, flipped); }
 function shootCurrentRaw(dst = getSingleBuf()) { renderCurrentResolved(); return readResolved(dst); }
 
 // The box x, y, w, h (pixels of the delivered W x H image) straight from the supersampled render: ss times larger,
@@ -375,19 +712,19 @@ async function streamFrames(start, end, onFrame) {
     const readSlot = async (idx) => {
       const buf = takeBuf();
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbos[(idx - start) & 1]);
-      if (useResolve) {
+      if (useResolve || gpuFlip) {
         gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, buf);
       } else {
         const scratch = getFlipScratch();
         gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, scratch);
-        finalizeDirect(scratch, buf);
+        flipOpaque(scratch, buf, W, H);
       }
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
       await onFrame(idx, buf, releaseBuf);
     };
     for (let i = start; i < end; i++) {
       renderResolved(i / fps);
-      renderer.setRenderTarget(useResolve ? outRT : null);
+      renderer.setRenderTarget(resolvePass ? resolvePass.outRT : null);
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbos[(i - start) & 1]);
       gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, 0);
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
@@ -537,6 +874,59 @@ if (still != null) {
     const file = `${out}.png`;
     fs.writeFileSync(file, encodePNG(W, H, shootRaw(t)));
     console.log(`still ${file} (${W}x${H}) at ${t.toFixed(3)} s in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  }
+  if (watchMode) {
+    let ver = 0, timer = null, busy = false, dirty = false;
+    const watchDir = path.dirname(scenePath), watchFile = path.basename(scenePath);
+    const rerun = async () => {
+      if (busy) { dirty = true; return; }
+      busy = true;
+      let nextStage = null;
+      try {
+        const tw0 = performance.now();
+        const nextMod = await import(`${pathToFileURL(scenePath).href}?v=${++ver}`);
+        const nextBase = { ...DEFAULT_META, ...(nextMod.meta || {}) };
+        renderer.setRenderTarget(null);
+        renderer.setClearColor(0x000000, 1);
+        nextStage = await createStage(nextMod, { renderer, width: W, height: H, headless: true, overrides: stageOverridesFor(nextBase) });
+        if (clear) applyClear(renderer, nextStage);
+        if (grainRaw != null) nextStage.lens?.set({ grain: Number(grainRaw) });
+        const nextGpuFlip = !exporting && !useCrop && !useResolve && enableGpuFlip(nextStage.lens);
+        const nextFps = nextStage.meta.fps, nextSecs = secRaw != null ? Number(secRaw) : nextStage.meta.seconds;
+        const nextT = still === true ? 0 : still === 'end' ? Math.round(nextSecs * nextFps - 1) / nextFps : Number(still);
+        if (!Number.isFinite(nextT)) throw new Error(`Invalid still time ${still}`);
+        if (useCrop) {
+          const [x, y, w, h] = String(crop).split(',').map(Number);
+          renderer.setRenderTarget(null);
+          nextStage.shoot(nextT);
+          const box = grabBox(x, y, w, h);
+          fs.writeFileSync(`${out}-crop.png`, encodePNG(box.width, box.height, box.data));
+        } else {
+          fs.writeFileSync(`${out}.png`, encodePNG(W, H, shootRaw(nextT, getSingleBuf(), nextStage, nextGpuFlip)));
+        }
+        const prevStage = stage;
+        stage = nextStage; nextStage = null; gpuFlip = nextGpuFlip;
+        disposeStage(prevStage);
+        console.log(`watch ${out}${useCrop ? '-crop' : ''}.png in ${(performance.now() - tw0).toFixed(0)} ms`);
+      } catch (e) {
+        console.error(`watch error: ${e?.message || e}`);
+      } finally {
+        disposeStage(nextStage);
+        busy = false;
+        if (dirty) { dirty = false; rerun(); }
+      }
+    };
+    const watcher = fs.watch(watchDir, (_evt, filename) => {
+      if (filename && filename !== watchFile) return;
+      clearTimeout(timer);
+      timer = setTimeout(rerun, 40);
+    });
+    watcher.on('error', (e) => console.error(`watch error: ${e?.message || e}`));
+    const stopWatch = (sig) => { clearTimeout(timer); watcher.close(); cleanupGL(); process.exit(sig === 'SIGINT' ? 130 : 143); };
+    process.once('SIGINT', () => stopWatch('SIGINT'));
+    process.once('SIGTERM', () => stopWatch('SIGTERM'));
+    console.log(`watching ${scenePath} (Ctrl+C to stop)`);
+    await new Promise(() => {});
   }
   cleanupGL();
 } else if (sheet != null) {
@@ -745,4 +1135,7 @@ if (still != null) {
     cleanupGL();
   }
   if (signalExit != null) process.exit(signalExit);
+}
+} finally {
+  cleanupGL();
 }

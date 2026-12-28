@@ -93,6 +93,8 @@ You must look at what you made. Render a still and a contact sheet, and view the
 ```bash
 cd <skill folder> && npm install            # once: three 0.162.0, gl (headless WebGL), pngjs. Needs Node 22+
 node scripts/render.mjs path/to/scene.js --still 1.5 --out out/name   # no display needed, also on Linux
+node scripts/render.mjs path/to/scene.js --still 1.5 --fast --watch   # warm re-render on save with fast lossless PNG
+node scripts/render.mjs --serve --size hd --fast                      # persistent JSON-lines stdio renderer: send {scene,still,out,...}, get {ok,file,ms,...}
 node scripts/render.mjs path/to/scene.js --sheet 6 --out out/name     # 6 poses across the loop
 node scripts/render.mjs path/to/scene.js --still 1.5 --crop 600,200,320,180 --ss 4 --out out/zoom  # a box, drawn 4x
 node scripts/render.mjs path/to/scene.js --loopcheck                  # does the last frame lead into the first?

@@ -44,10 +44,10 @@ const TILT = {
 };
 
 const FINISH = {
-  uniforms: { tDiffuse: { value: null }, uVignette: { value: 0.28 }, uGrain: { value: 0.035 }, uSeed: { value: 0 }, uClear: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) } },
-  vertexShader: TILT.vertexShader,
+  uniforms: { tDiffuse: { value: null }, uVignette: { value: 0.28 }, uGrain: { value: 0.035 }, uSeed: { value: 0 }, uClear: { value: 0 }, uFlipY: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) } },
+  vertexShader: /* glsl */`uniform float uFlipY; varying vec2 vUv; void main(){ vUv = uFlipY > 0.5 ? vec2(uv.x, 1.0 - uv.y) : uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */`
-    uniform sampler2D tDiffuse; uniform float uVignette; uniform float uGrain; uniform float uSeed; uniform float uClear; uniform vec2 uRes;
+    uniform sampler2D tDiffuse; uniform float uVignette; uniform float uGrain; uniform float uSeed; uniform float uClear; uniform float uFlipY; uniform vec2 uRes;
     varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + uSeed) * 43758.5453); }
     float luma(vec4 c){ return dot(c.rgb, vec3(0.299, 0.587, 0.114)); }
@@ -71,6 +71,7 @@ const FINISH = {
       c.rgb *= 1.0 - uVignette * smoothstep(0.35, 1.05, length(q));
       c.rgb += (h(floor(vUv * uRes)) - 0.5) * uGrain;
       if (uClear > 0.5) c.rgb *= c.a;
+      else if (uFlipY > 0.5) c.a = 1.0;
       gl_FragColor = c;
     }`,
 };

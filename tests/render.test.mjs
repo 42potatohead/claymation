@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import readline from 'node:readline';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
@@ -356,6 +357,153 @@ test('--still --crop draws at ss resolution and --loopcheck succeeds on looping 
   assert.match(lcOut, /loop closes/);
 });
 
+test('--fast PNG, --serve warm renderer, and --watch match cold --still and handle edge cases', async () => {
+  const coldOut = path.join(tmp, 'serve-cold'), fastOut = path.join(tmp, 'serve-fast'), coldNoLens = path.join(tmp, 'serve-cold-nolens');
+  render(bunny, '--size', '160x120', '--still', '0', '--grain', '0', '--out', coldOut);
+  render(bunny, '--size', '160x120', '--still', '0', '--grain', '0', '--fast', '--out', fastOut);
+  render(bunny, '--size', '160x120', '--still', '0', '--nolens', '--out', coldNoLens);
+  const coldPx = PNG.sync.read(fs.readFileSync(`${coldOut}.png`)).data;
+  const fastPx = PNG.sync.read(fs.readFileSync(`${fastOut}.png`)).data;
+  const coldNoLensPx = PNG.sync.read(fs.readFileSync(`${coldNoLens}.png`)).data;
+  assert.deepEqual(fastPx, coldPx, '--fast stored PNG matches default PNG pixel-for-pixel');
+
+  // --watch without --still must fail fast.
+  assert.throws(() => render(bunny, '--size', '160x120', '--watch', '--out', path.join(tmp, 'bad-watch')));
+
+  // Noisy scene with console.log must not corrupt --serve JSON-lines stdout.
+  const chattyScene = path.join(tmp, 'chatty-scene.mjs');
+  fs.writeFileSync(chattyScene, `
+export const meta = { size: [160, 120], seconds: 1, set: { backdrop: 0xf3c871 } };
+export function build({ kit, scene, camera, aspect }) {
+  console.log('scene debug noise');
+  kit.frame(camera, aspect, { target: [0, 0.3, 0], dir: [0, 0.2, 1], width: 2, height: 1.5 });
+  scene.add(kit.piece(kit.sd.sphere(0, 0.3, 0, 0.25), [-0.35, 0, -0.35, 0.35, 0.65, 0.35], 0xd94b3d, { detail: 20, lumps: 0 }));
+}
+`);
+
+  const srv = spawn(process.execPath, [path.join(skill, 'scripts/render.mjs'), '--serve', '--size', '160x120', '--fast'], { stdio: ['pipe', 'pipe', 'pipe'] });
+  const rl = readline.createInterface({ input: srv.stdout });
+  const queue = [];
+  rl.on('line', (l) => { const fn = queue.shift(); if (fn) fn(JSON.parse(l)); });
+  const ask = (req) => new Promise((resolve) => { queue.push(resolve); srv.stdin.write(JSON.stringify(req) + '\n'); });
+  try {
+    // Omitting size in request inherits --serve --size (160x120 here, not scene meta.size 1280x720).
+    const srvOut = path.join(tmp, 'serve-hot');
+    const r1 = await ask({ scene: bunny, still: 0, grain: 0, out: srvOut });
+    assert.equal(r1.ok, true);
+    assert.equal(r1.width, 160);
+    assert.equal(r1.height, 120);
+    const srvPx = PNG.sync.read(fs.readFileSync(r1.file)).data;
+    assert.deepEqual(srvPx, coldPx, '--serve still inherits --size and matches cold --still pixel-for-pixel');
+
+    // --serve with nolens must match cold --nolens (ss=2 + GPU resolve) pixel-for-pixel.
+    const rNL = await ask({ scene: bunny, size: '160x120', still: 0, nolens: true, out: path.join(tmp, 'serve-nolens') });
+    assert.equal(rNL.ok, true);
+    const srvNoLensPx = PNG.sync.read(fs.readFileSync(rNL.file)).data;
+    assert.deepEqual(srvNoLensPx, coldNoLensPx, '--serve nolens matches cold --nolens pixel-for-pixel');
+
+    // Scene console.log/info must go to stderr, leaving stdout clean JSON.
+    const rChat = await ask({ scene: chattyScene, size: '160x120', still: 0, out: path.join(tmp, 'serve-chatty') });
+    assert.equal(rChat.ok, true);
+
+    // Broken initial import must NOT poison --serve: fixing the file and re-requesting must succeed.
+    const brokenScene = path.join(tmp, 'initially-broken.mjs');
+    fs.writeFileSync(brokenScene, 'export const meta = {; // syntax error\n');
+    const rBroken = await ask({ scene: brokenScene, size: '120x90', still: 0, out: path.join(tmp, 'serve-fixed') });
+    assert.equal(rBroken.ok, false);
+    fs.writeFileSync(brokenScene, `
+export const meta = { size: [120, 90], seconds: 1, set: { backdrop: 0x3b82f6 } };
+export function build({ kit, scene, camera, aspect }) {
+  kit.frame(camera, aspect, { target: [0, 0.3, 0], dir: [0, 0.2, 1], width: 2, height: 1.5 });
+  scene.add(kit.piece(kit.sd.sphere(0, 0.3, 0, 0.2), [-0.3, 0, -0.3, 0.3, 0.6, 0.3], 0x3b82f6, { detail: 16, lumps: 0 }));
+}
+`);
+    const rFixed = await ask({ scene: brokenScene, size: '120x90', still: 0, out: path.join(tmp, 'serve-fixed') });
+    assert.equal(rFixed.ok, true, '--serve recovers after first-load syntax error is fixed');
+
+    // Editing a previously loaded scene triggers reload and reflects updated pixels.
+    const fixedPx1 = Buffer.from(PNG.sync.read(fs.readFileSync(rFixed.file)).data);
+    fs.writeFileSync(brokenScene, `
+export const meta = { size: [120, 90], seconds: 1, set: { backdrop: 0xd94b3d } };
+export function build({ kit, scene, camera, aspect }) {
+  kit.frame(camera, aspect, { target: [0, 0.3, 0], dir: [0, 0.2, 1], width: 2, height: 1.5 });
+  scene.add(kit.piece(kit.sd.sphere(0, 0.3, 0, 0.2), [-0.3, 0, -0.3, 0.3, 0.6, 0.3], 0xd94b3d, { detail: 16, lumps: 0 }));
+}
+`);
+    const rReload = await ask({ scene: brokenScene, size: '120x90', still: 0, reload: true, nocache: true, out: path.join(tmp, 'serve-fixed') });
+    assert.equal(rReload.ok, true);
+    const fixedPx2 = Buffer.from(PNG.sync.read(fs.readFileSync(rReload.file)).data);
+    assert.notDeepEqual(fixedPx1, fixedPx2, '--serve reload reflects edited scene');
+
+    // Invalid requests return ok:false without killing the server.
+    for (const badReq of [
+      { scene: path.join(tmp, 'missing.js'), out: path.join(tmp, 'nope') },
+      { scene: bunny, size: 'constructor', out: path.join(tmp, 'nope') },
+      { scene: bunny, size: '100x200x300', out: path.join(tmp, 'nope') },
+      { scene: bunny, grain: -1, out: path.join(tmp, 'nope') },
+      { scene: bunny, ss: 9, out: path.join(tmp, 'nope') },
+      { scene: bunny, still: true, out: path.join(tmp, 'nope') },
+      { scene: bunny, still: '', out: path.join(tmp, 'nope') },
+      { scene: bunny, fps: true, out: path.join(tmp, 'nope') },
+      { scene: bunny, grain: false, out: path.join(tmp, 'nope') },
+      { scene: bunny, ss: true, out: path.join(tmp, 'nope') },
+      { scene: bunny, out: 123 },
+    ]) {
+      const rErr = await ask(badReq);
+      assert.equal(rErr.ok, false);
+    }
+
+    // Resize dynamically and render clear PNG on the same warm context.
+    const r2 = await ask({ scene: bunny, size: '120x90', still: 0.25, grain: 0, clear: true, out: path.join(tmp, 'serve-clear') });
+    assert.equal(r2.ok, true);
+    const img2 = PNG.sync.read(fs.readFileSync(r2.file));
+    assert.equal(img2.width, 120);
+    assert.equal(img2.height, 90);
+    assert.equal(img2.data[3], 0, '--serve clear background corner alpha is 0');
+  } finally {
+    srv.stdin.end();
+    await new Promise((r) => srv.once('close', r));
+  }
+
+  // --watch reloads on atomic file rename, recomputing overrides when meta.lens toggles under --clear.
+  const watchScene = path.join(tmp, 'watch-scene.mjs');
+  const writeWatch = (col, lensProp = 'false') => {
+    const tmpFile = `${watchScene}.tmp`;
+    fs.writeFileSync(tmpFile, `
+export const meta = { size: [120, 90], seconds: 1, lens: ${lensProp}, set: { backdrop: ${col} } };
+export function build({ kit, scene, camera, aspect }) {
+  kit.frame(camera, aspect, { target: [0, 0.3, 0], dir: [0, 0.2, 1], width: 2, height: 1.5 });
+  scene.add(kit.piece(kit.sd.sphere(0, 0.3, 0, 0.2), [-0.3, 0, -0.3, 0.3, 0.6, 0.3], ${col}, { detail: 16, lumps: 0 }));
+}
+`);
+    fs.renameSync(tmpFile, watchScene);
+  };
+  writeWatch('0xd94b3d', 'false');
+  const watchOut = path.join(tmp, 'watched');
+  const wp = spawn(process.execPath, [path.join(skill, 'scripts/render.mjs'), watchScene, '--size', '120x90', '--still', '0', '--grain', '0', '--clear', '--fast', '--watch', '--out', watchOut], { stdio: ['ignore', 'pipe', 'pipe'] });
+  try {
+    await new Promise((resolve, reject) => {
+      let buf = '';
+      const to = setTimeout(() => reject(new Error('watch initial render timeout')), 15000);
+      wp.stdout.on('data', (d) => { buf += d; if (buf.includes('watching ')) { clearTimeout(to); resolve(); } });
+      wp.once('exit', (c) => { clearTimeout(to); reject(new Error(`watch exited early (${c})`)); });
+    });
+    const pxBefore = Buffer.from(PNG.sync.read(fs.readFileSync(`${watchOut}.png`)).data);
+    assert.equal(pxBefore[3], 0, '--watch --clear initial corner transparent');
+    await new Promise((resolve, reject) => {
+      let buf = '';
+      const to = setTimeout(() => reject(new Error('watch reload timeout')), 15000);
+      wp.stdout.on('data', (d) => { buf += d; if (buf.includes('watch ')) { clearTimeout(to); resolve(); } });
+      writeWatch('0x3b82f6', '{ blur: 0 }');
+    });
+    const pxAfter = Buffer.from(PNG.sync.read(fs.readFileSync(`${watchOut}.png`)).data);
+    assert.equal(pxAfter[3], 0, '--watch --clear keeps corner transparent after toggling meta.lens on');
+    assert.notDeepEqual(pxBefore, pxAfter, '--watch re-rendered updated scene after atomic rename');
+  } finally {
+    wp.kill('SIGTERM');
+    await new Promise((r) => wp.once('close', r));
+  }
+});
 
 test('single-threaded WASM mem.grow() overflow and CSP-blocked WASM fallback stay intact', () => {
   // 1. Force single-threaded WASM (CLAY_SCULPT_THREADS=1) with dense surface triggering vertsSlab overflow + mem.grow().
@@ -514,6 +662,29 @@ test('clayLens preserves EffectComposer contract on WebGL2 (renderToScreen, delt
     const m4 = runMasked(4), m0 = runMasked(0);
     if (renderer.capabilities.isWebGL2) assert.notDeepEqual(m4, m0, 'samples=4 keeps real MSAA edges under MaskPass');
 
+    // GPU uFlipY=1 in FINISH pass matches uFlipY=0 + CPU Y-flip pixel-for-pixel (including vignette & grain > 0).
+    renderer.setSize(64, 48, false);
+    const flipScene = new THREE.Scene();
+    flipScene.background = new THREE.Color(0x224466);
+    const topBox = new THREE.Mesh(new THREE.BoxGeometry(1, 0.5, 0.5), new THREE.MeshBasicMaterial({ color: 0xff4422 }));
+    topBox.position.y = 0.6;
+    const botBox = new THREE.Mesh(new THREE.BoxGeometry(1, 0.5, 0.5), new THREE.MeshBasicMaterial({ color: 0x33cc66 }));
+    botBox.position.y = -0.6;
+    flipScene.add(topBox, botBox);
+    const lFlip = clayLens(renderer, flipScene, cam, { samples: 4, blur: 1.5, vignette: 0.35, grain: 0.04 });
+    lFlip.render(7);
+    const raw0 = Buffer.allocUnsafe(64 * 48 * 4), cpuFlipped = Buffer.allocUnsafe(64 * 48 * 4);
+    gl.readPixels(0, 0, 64, 48, gl.RGBA, gl.UNSIGNED_BYTE, raw0);
+    for (let y = 0; y < 48; y++) {
+      raw0.copy(cpuFlipped, y * 64 * 4, (47 - y) * 64 * 4, (48 - y) * 64 * 4);
+      for (let i = 3; i < 64 * 4; i += 4) cpuFlipped[y * 64 * 4 + i] = 255;
+    }
+    lFlip.composer.passes.at(-1).uniforms.uFlipY.value = 1;
+    lFlip.render(7);
+    const gpuFlipped = Buffer.allocUnsafe(64 * 48 * 4);
+    gl.readPixels(0, 0, 64, 48, gl.RGBA, gl.UNSIGNED_BYTE, gpuFlipped);
+    lFlip.composer.dispose();
+    assert.deepEqual(gpuFlipped, cpuFlipped, 'FINISH uFlipY=1 matches CPU Y-flip with vignette and grain');
 
     // Normal on-screen fastPost frame followed by disabling RenderPass preserves the rendered frame (not blank).
     const testFreeze = (samples) => {

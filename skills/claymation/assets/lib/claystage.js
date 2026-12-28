@@ -22,6 +22,28 @@ const kit = { ...claykit, ...claytext, ...claydoodle, alive, ACTS };
 
 export const DEFAULT_META = { size: [1280, 720], fps: 12, seconds: 4, loop: true, light: 'studio', set: {}, lens: {} };
 
+function disposePartialScene(scene) {
+  const geos = new Set(), mats = new Set(), texs = new Set(), rts = new Set(), lights = new Set(), inst = [];
+  if (scene.background?.isTexture) texs.add(scene.background);
+  if (scene.environment?.isTexture) texs.add(scene.environment);
+  scene.traverse((o) => {
+    if (o.geometry) geos.add(o.geometry);
+    if (o.material) { if (Array.isArray(o.material)) { for (const m of o.material) if (m) mats.add(m); } else mats.add(o.material); }
+    if (o.isInstancedMesh) inst.push(o);
+    if (o.isLight) { if (o.shadow?.map) rts.add(o.shadow.map); if (o.shadow?.mapPass) rts.add(o.shadow.mapPass); lights.add(o); }
+  });
+  for (const m of mats) {
+    for (const v of Object.values(m)) if (v?.isTexture) texs.add(v);
+    if (m.uniforms) for (const u of Object.values(m.uniforms)) if (u?.value?.isTexture) texs.add(u.value);
+  }
+  for (const o of inst) { try { o.dispose(); } catch {} }
+  for (const rt of rts) { try { rt.dispose(); } catch {} }
+  for (const t of texs) { try { t.dispose(); } catch {} }
+  for (const g of geos) { try { g.dispose(); } catch {} }
+  for (const m of mats) { try { m.dispose(); } catch {} }
+  for (const l of lights) { try { l.dispose?.(); } catch {} }
+}
+
 export async function createStage(mod, { renderer, width, height, headless = false, overrides = {} } = {}) {
   // set and lens are option bags: an override changes the fields it names and keeps the scene's others
   // (overriding the blur must not lose the scene's focus). lens: false still turns the lens off.
@@ -42,8 +64,14 @@ export async function createStage(mod, { renderer, width, height, headless = fal
   renderer.shadowMap.autoUpdate = false;
   const clock = new kit.Clock({ fps: meta.fps });
   const ctx = { THREE, kit, scene, camera, set, renderer, aspect: width / height, width, height, headless, meta };
-  const live = (await mod.build(ctx)) || {};
-  const lens = meta.lens === false ? null : clayLens(renderer, scene, camera, meta.lens);
+  let live, lens;
+  try {
+    live = (await mod.build(ctx)) || {};
+    lens = meta.lens === false ? null : clayLens(renderer, scene, camera, meta.lens);
+  } catch (e) {
+    disposePartialScene(scene);
+    throw e;
+  }
 
   // Wrap into the loop by whole loops, and leave a time already inside it untouched: (x % s + s) % s turns
   // 0.25 into 0.24999999999999978, which floors to the frame before.
