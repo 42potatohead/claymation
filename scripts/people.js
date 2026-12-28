@@ -4,6 +4,7 @@
 export const PEOPLE = {
   fournarin: { color: 0xdf3b2c, ears: 'cat', does: 'wave' },
   flaviomartil: { color: 0x55a63a, ears: 'frog', does: 'umbrella', thing: 0xe2452f },      // the rainy light, and the sounds of a frog game
+  'Song-d-s': { color: 0x2f8fdc, ears: 'none', does: 'cheer', thing: 0xf7b92b },               // the best score in Pad Hop, told right
   you: { color: 0xcfc3b4, ears: 'none', does: 'peek' },                                    // the lump that is still waiting for somebody
 };
 
@@ -42,9 +43,9 @@ export function build({ THREE, kit, scene, camera, aspect }) {
   }
 
   // Arms turn at the shoulder.
-  const arm = (s, to) => { const a = piece(sd.capsule([0, 0, 0], to, 0.09, 0.105), [-0.6, -0.6, -0.3, 0.6, 0.6, 0.5], color, clay(20 + s, { dents: 1 })); a.position.set(s * 0.4, 0.62, 0.05); body.add(a); return a; };
-  const left = !lump && arm(-1, [-0.17, -0.24, 0.12]);
-  const right = !lump && arm(1, does === 'wave' ? [0.22, 0.3, 0.05] : [0.14, 0.02, 0.24]);
+  const arm = (s, to) => { const a = piece(sd.capsule([0, 0, 0], to, 0.09, 0.105), [-0.6, -0.6, -0.3, 0.6, 0.9, 0.5], color, clay(20 + s, { dents: 1 })); a.position.set(s * 0.4, 0.62, 0.05); body.add(a); return a; };
+  const up = does === 'cheer', left = !lump && arm(-1, up ? [0.05, 0.74, 0.14] : [-0.17, -0.24, 0.12]);
+  const right = !lump && arm(1, up ? [-0.05, 0.74, 0.14] : does === 'wave' ? [0.22, 0.3, 0.05] : [0.14, 0.02, 0.24]);
 
   let shade, drops = [];
   if (does === 'umbrella') {
@@ -56,6 +57,11 @@ export function build({ THREE, kit, scene, camera, aspect }) {
     drops = [[-0.73, 0, 0.2], [0.93, 0.45, 0.1], [-0.62, 0.62, 0.35], [0.86, 0.9, 0.3]].map(([x, by, z], i) => { const d = piece(sd.drop(0, 0, 0, 0.05, 0.012, 0.15), [-0.1, -0.1, -0.1, 0.1, 0.2, 0.1], 0x3f9be0, clay(40 + i, { lumps: 0.3, dents: 0 })); all.add(d); return { d, x, by, z }; });
   }
 
+  if (up) {                                                         // a cup, held up in both hands
+    const cup = op.blend(0.03, op.carve(0.03, sd.ellipsoid(0, 0.3, 0, 0.25, 0.27, 0.22), sd.box(0, 0.62, 0, 0.5, 0.22, 0.5, 0.02)), sd.capsule([0, -0.06, 0], [0, 0.1, 0], 0.05, 0.05), sd.cylinder(0, -0.1, 0, 0.16, 0.045, 0.03), ...[-1, 1].map((s) => sd.torus(0, 0, 0, 0.1, 0.034)).map((f, i) => op.move(op.rotateX(f, Math.PI / 2), i ? 0.25 : -0.25, 0.28, 0)));
+    const held = piece(cup, [-0.45, -0.2, -0.3, 0.45, 0.6, 0.3], who.thing, clay(51, { lumps: 0.4, dents: 1 })); held.scale.setScalar(0.78); held.position.set(0, 1.24, 0.12); body.add(held);
+  }
+
   return {
     update(t) {
       const f = Math.round(t * 12) % LOOP; let s = 1 + 0.018 * wave(f, 2), shut = 1, look = [0, 0], y = 0, lean = 0;
@@ -63,6 +69,10 @@ export function build({ THREE, kit, scene, camera, aspect }) {
       if (does === 'umbrella') {
         lean = 0.045 * wave(f, 1); shade.rotation.z = -0.04 * wave(f, 1, -0.1); look = [0.25 * wave(f, 1), f > 9 && f < 24 ? 0.35 : 0]; if (f === 7 || f === 28) shut = 0.12;
         for (const { d, x, by, z } of drops) { const q = (f / 12 + by) % 1; d.position.set(x, 1.9 - 1.9 * q, z); kit.squash(d, q > 0.92 ? 0.5 : 1); }
+      }
+      if (up) {                                                         // two hops, then a proud sway
+        const q = f % 9; if (f < 18) { y = [0, 0, 0.07, 0.13, 0.15, 0.12, 0.05, 0, 0][q]; s = [0.95, 0.88, 1.08, 1.03, 1, 1.03, 1.07, 0.86, 0.97][q]; } else lean = 0.05 * Math.sin((f - 18) / 18 * Math.PI * 4);
+        if (f === 22 || f === 31) shut = 0.12;
       }
       if (does === 'peek') {                                          // asleep, one look round, a hopeful bounce, asleep again
         shut = f < 7 || f > 32 ? 0.1 : f === 7 || f === 32 ? 0.5 : f === 19 ? 0.1 : 1;
