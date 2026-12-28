@@ -8,6 +8,7 @@
 
 ### Fixed
 - Save the film or Save a picture pressed before the film was up did nothing. It now says it will save once the film is ready, and does.
+- On a slow phone, Draw one for me could come apart: the clay rose before the last lines were down, and the figure's legs stood up as a creature of their own.
 - When part of the film did not arrive, the card only showed a small note under the buttons. It now says the film did not come out and offers Try again.
 
 

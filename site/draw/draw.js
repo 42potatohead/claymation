@@ -462,6 +462,7 @@ $('#one').onclick = async () => {
   const { name, lines } = SKETCHES[next++ % SKETCHES.length], names = Object.keys(COLORS), h = 1.35, x = room(h); say(`Drawing ${name}`); if (Math.abs(x) + h / 2 + 0.1 > half()) { stepBack(Math.abs(x) + h / 2 + 0.1); await new Promise((q) => setTimeout(q, calm.matches ? 50 : 620)); }
   const worn = beings.map((b) => b.ops[0].color); if (!chosen || worn.includes(color)) color = names.slice(0, 6).find((n) => !worn.includes(n)) ?? color;
   for (const [i, line] of lines.entries()) {
+    busyDrawing();                                    // the clay waits for the last line, however long a slow phone takes over each one
     const p = lineOf(line, x, h), c = i ? names[(names.indexOf(color) + (i > 1 && lines.length > 3 ? 2 : 1)) % 6] : color; color = c;
     if (!calm.matches) for (let k = 3; k <= p.length; k += 5) { const l = { points: p, color: c, upTo: k }; inked.add(l); paint(); inked.delete(l); await new Promise((r) => setTimeout(r, 28)); }
     drawn(p, c); await new Promise((r) => setTimeout(r, calm.matches ? 0 : 160));
