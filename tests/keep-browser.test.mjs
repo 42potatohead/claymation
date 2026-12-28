@@ -57,3 +57,16 @@ test('Draw one for me looks unavailable while it is drawing, and comes back when
   assert.ok((await t.until(`!document.querySelector('#one').hasAttribute('aria-disabled')`, 120000)) >= 0, 'the button comes back');
   assert.match(await t.js(`document.querySelector('#say').textContent`), /is on the table$/); await t.close();
 });
+
+test('Show it to others copies a link that opens the same drawing, and points to the thread', { skip, timeout: 180000 }, async () => {
+  const t = await page(); await t.js(`Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (s) => { window.copied = s; } } })`);
+  await t.click('#keep'); await t.click('#showOthers'); await wait(100);
+  const [, link] = (await t.js('window.copied')).match(/^\[Open my drawing\]\(([^()\s]+)\)$/), start = `http://127.0.0.1:${srv.address().port}/#`;
+  assert.ok(link.startsWith(start)); assert.match(link, /\.pond$/);
+  assert.equal((await t.js(card)).note, 'Link copied. Paste it in the drawings thread on GitHub, with a saved picture if you like.');
+  assert.deepEqual(await t.js(`(({ href, target }) => [href, target])(document.querySelector('#note a'))`), ['https://github.com/fournarin/claymation/discussions/32', '_blank']);
+  await t.close();
+  const u = await browser.open(); await u.size(1280, 800); await u.go(link);
+  assert.ok((await u.until(`document.querySelector('#shelf').open`, 30000)) >= 0, 'the link opens on the film');
+  assert.equal(await u.js(`getComputedStyle(document.querySelector('#showOthers')).display`), 'none', 'not offered on a film somebody else made'); await u.close();
+});

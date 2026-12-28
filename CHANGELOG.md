@@ -4,6 +4,8 @@
 
 ### Added
 - `render.mjs --clear` leaves out the paper behind a scene, so a still or a WebP is see-through round the clay. The title of the README is made with it, from `scripts/title.js`.
+- Show it to others, in the Keep it card, copies your drawing's link ready to paste and points to the thread where people post theirs. The bottom of the front page links there too.
+- Everybody who helps gets a clay creature in the README. `scripts/people.js` makes them.
 
 ### Changed
 - After Keep it, the card says what it is doing while the film is made: three lumps of clay hop, it counts the pieces as they are shaped, and the heading says the film is being made until it is ready. In a gift it says so in the opener's language.

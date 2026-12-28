@@ -5,6 +5,7 @@ import { PLACES, SHAPE, posed, sceneOf } from './places.js';
 
 const $ = (s) => document.querySelector(s);
 const SETS = { pond: 'lily-pond', hill: 'balloon-hill', hello: 'clay-letters' };
+const THREAD = 'https://github.com/fournarin/claymation/discussions/32';      // where people post what they drew
 const SCENES = { pond: 'on a lily pad in the rain', hill: 'on a floating island with a cottage and a balloon', hello: 'on a craft table in front of big clay letters', paper: 'on a sheet of paper on a desk, next to the crayons' };
 
 export function keep({ finish, recipe, encode, sceneCode, kit, given, still, focus, setOpen }) {
@@ -18,7 +19,8 @@ export function keep({ finish, recipe, encode, sceneCode, kit, given, still, foc
     save(blob, file); return tr('saved', `Saved as ${file}.`);
   };
   const isGift = () => document.documentElement.classList.contains('gift'), tr = (key, english) => (isGift() && GIFT[navigator.language.slice(0, 2)]?.[key]) || english;
-  const say = (t, star) => { note.textContent = t; if (star && !isGift()) { const a = document.createElement('a'); a.href = 'https://github.com/fournarin/claymation'; a.textContent = 'a star on GitHub'; note.append(' If it made you smile, ', a, ' helps others find it.'); } };
+  const say = (t, before, after) => { note.textContent = t; if (before && !isGift()) { const a = document.createElement('a'); a.href = THREAD; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'the drawings thread on GitHub'; note.append(before, a, after); } };
+  const linkTo = () => `${location.href.split('#')[0]}#${encode([...who].reverse())}.${place}${place === 'hello' ? '.' + encodeURIComponent($('#word').value.trim()).replace(/\./g, '%2E') : ''}`;
   const copy = async (text, done) => { try { await navigator.clipboard.writeText(text); return done; } catch { return `Could not copy. Here it is: ${text}`; } };
   // A fault in the code is no message for the person who drew: most likely a file did not arrive.
   const sorry = (e) => { if (!/^(Type|Syntax|Reference)Error$/.test(e.name)) return e.message; console.error(e); return tr('again', 'That did not work. Reload the page: your drawing will still be here.'); };
@@ -129,11 +131,13 @@ export function keep({ finish, recipe, encode, sceneCode, kit, given, still, foc
     try {
       set.pause(); say('');
       const f = films[place] ??= await set.film((p) => { if (mine !== turn) throw new Error('stopped'); filmButton.style.setProperty('--done', `${p * 100}%`); filmButton.textContent = `${tr('shooting', 'Shooting')} ${Math.round(p * 100)}%`; });
-      say(!ready && sharable(f.blob, `x.${f.ext}`) ? tr('tap', 'It is ready. One more tap sends it.') : await handOver(f.blob, `${fileName()}.${f.ext}`), true);   // the share sheet needs a fresh tap
+      say(!ready && sharable(f.blob, `x.${f.ext}`) ? tr('tap', 'It is ready. One more tap sends it.') : await handOver(f.blob, `${fileName()}.${f.ext}`), ' People put theirs in ', '.');   // the share sheet needs a fresh tap
     } catch (e) { if (mine === turn) say(sorry(e)); } finally { filmButton.style.setProperty('--done', '0%'); filmButton.removeAttribute('aria-disabled'); if (mine === turn) { busy = false; word(); if (!calm.matches) set?.play(); } }
   };
   pictureButton.onclick = async () => { if (later('picture') || busy || !set) return; set.pause(); try { say(await handOver(await set.picture(), `${fileName()}.png`)); } catch (e) { say(e.message); } if (!calm.matches) set?.play(); };
-  $('#copyLink').onclick = async () => say(await copy(`${location.href.split('#')[0]}#${encode([...who].reverse())}.${place}${place === 'hello' ? '.' + encodeURIComponent($('#word').value.trim()).replace(/\./g, '%2E') : ''}`, tr('copied', 'Copied. Whoever opens it sees this film.')));
+  $('#copyLink').onclick = async () => say(await copy(linkTo(), tr('copied', 'Copied. Whoever opens it sees this film.')));
+  // The link is long, so it is copied the way a comment there shows it: a few words to press. Going there is a press of its own.
+  $('#showOthers').onclick = async () => say(await copy(`[Open my drawing](${linkTo().replace(/[()]/g, (c) => (c === '(' ? '%28' : '%29'))})`, 'Link copied.'), ' Paste it in ', ', with a saved picture if you like.');
   $('#copyPage').onclick = async () => { const p = posed(who, kit); say(await copy(place === 'paper' ? pageCode(p.who, null, `, tall: ${p.tall.toFixed(2)}, middle: ${p.middle.toFixed(2)}`) : pageCode(who, SETS[place], place === 'hello' ? `, say: ${JSON.stringify(words())}` : ''), 'Copied. It is a whole page: save it as an .html file, or take the parts you need.')); };
   $('#copyCode').onclick = async () => say(await copy(`Use the claymation skill (npx skills add fournarin/claymation) to put this creature ${SCENES[place]}, as a 6 second loop.\n\nI drew it. Save it as creature.js; perform() in the skill's scenes/doodle.js builds it.\n\n\`\`\`js\n${sceneCode(who)}\`\`\`\n`, 'Copied. Paste it to your agent and change the scene to anything you like.'));
   return { drawnOn };

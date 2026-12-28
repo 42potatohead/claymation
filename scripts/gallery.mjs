@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PEOPLE } from './people.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const skill = path.join(root, 'skills/claymation');
@@ -20,17 +21,18 @@ const SHOTS = [
   { name: 'snail-log', scene: 'assets/scenes/snail-log.js', width: 360 },
   { name: 'clay-letters', scene: 'assets/scenes/clay-letters.js' },
   { name: 'title', scene: '../../scripts/title.js', width: 1280, args: ['--clear', '--ss', '3'] },
+  ...Object.keys(PEOPLE).map((who) => ({ name: who, folder: 'people', scene: '../../scripts/people.js', width: 480, args: ['--clear'], env: { WHO: who } })),
 ];
 
 const only = process.argv.slice(2);
-fs.mkdirSync(out, { recursive: true });
+fs.mkdirSync(path.join(out, 'people'), { recursive: true });
 const tmp = fs.mkdtempSync(path.join(out, '.frames-'));
 try {
   for (const s of SHOTS.filter((s) => !only.length || only.includes(s.name))) {
-    const run = (...a) => execFileSync(process.execPath, [path.join(skill, 'scripts/render.mjs'), path.join(skill, s.scene), ...(s.args || []), ...a], { stdio: 'inherit' });
+    const run = (...a) => execFileSync(process.execPath, [path.join(skill, 'scripts/render.mjs'), path.join(skill, s.scene), ...(s.args || []), ...a], { stdio: 'inherit', env: { ...process.env, ...s.env } });
     console.log(`\n${s.name}`);
     run('--webp', '--width', String(s.width || 640), '--out', path.join(tmp, s.name));
-    fs.copyFileSync(path.join(tmp, `${s.name}.webp`), path.join(out, `${s.name}.webp`));
+    fs.copyFileSync(path.join(tmp, `${s.name}.webp`), path.join(out, s.folder || '', `${s.name}.webp`));
   }
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

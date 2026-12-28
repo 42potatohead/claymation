@@ -1,0 +1,76 @@
+// The clay creatures in the README, one for everybody who has helped, with nothing behind them.
+//   npm run gallery -- <login>     writes gallery/people/<login>.webp
+// To add somebody: a line here, then a cell in the README. Give them something from what they did.
+export const PEOPLE = {
+  fournarin: { color: 0xdf3b2c, ears: 'cat', does: 'wave' },
+  flaviomartil: { color: 0x55a63a, ears: 'frog', does: 'umbrella', thing: 0xe2452f },      // the rainy light, and the sounds of a frog game
+  you: { color: 0xcfc3b4, ears: 'none', does: 'peek' },                                    // the lump that is still waiting for somebody
+};
+
+export const meta = {
+  size: [480, 520], seconds: 3, light: [0xfff3e6, 2.9, [-2.6, 4.2, 3.4], 0xfffaf4, 0xc9b6b0, 1.25, 0xffffff, 0.9, 1.0], still: 0.5,
+  set: { size: 5 }, lens: { blur: 0, vignette: 0, grain: 0 },
+};
+
+const LOOP = 36;                                                        // poses, twelve to the second
+const wave = (f, n, by = 0) => Math.sin((f / LOOP * n + by) * Math.PI * 2);
+
+export function build({ THREE, kit, scene, camera, aspect }) {
+  const { sd, op, piece, eye } = kit, who = PEOPLE[process.env.WHO || 'fournarin'], { color, ears, does } = who;
+  const clay = (seed, more) => ({ seed, lumps: 0.8, dents: 2, detail: 60, floor: null, material: { hand: 1, boil: 0 }, ...more });
+  kit.frame(camera, aspect, { target: [who.does === 'umbrella' ? 0.1 : 0, 0.91, 0], dir: [0, 0.12, 1], width: 1.96, height: 2.0, fov: 16 });
+
+  const all = new THREE.Group(); scene.add(all);
+  const lump = does === 'peek';
+  const EARS = {
+    none: [],
+    cat: [-1, 1].map((s) => op.move(op.rotateZ(sd.drop(0, 0, 0, 0.15, 0.035, 0.34), s * -0.22), s * 0.23, 1.0, 0)),
+    frog: [-1, 1].map((s) => sd.sphere(s * 0.2, 1.04, 0.1, 0.17)),
+    long: [-1, 1].map((s) => sd.capsule([s * 0.15, 1.0, 0], [s * 0.24, 1.5, 0], 0.1, 0.085)),
+    round: [-1, 1].map((s) => sd.sphere(s * 0.32, 1.08, 0, 0.13)),
+  }[ears];
+  const trunk = lump ? op.blend(0.2, sd.ellipsoid(0, 0.33, 0, 0.62, 0.36, 0.46), sd.ellipsoid(0.1, 0.55, 0, 0.36, 0.3, 0.34))
+    : op.blend(0.12, sd.ellipsoid(0, 0.5, 0, 0.47, 0.42, 0.4), sd.ellipsoid(0, 0.82, 0, 0.4, 0.34, 0.36), ...EARS, ...[-1, 1].map((s) => sd.ellipsoid(s * 0.22, 0.1, 0.1, 0.17, 0.11, 0.22)));
+  const body = piece(trunk, [-0.8, -0.1, -0.65, 0.8, 1.7, 0.65], color, clay(3 + Object.keys(PEOPLE).indexOf(process.env.WHO)));
+  all.add(body);
+
+  const at = lump ? { x: 0.13, y: 0.6, z: 0.31, mid: 0.1 } : ears === 'frog' ? { x: 0.2, y: 1.07, z: 0.22, mid: 0 } : { x: 0.135, y: 0.9, z: 0.33, mid: 0 };
+  const eyes = [-1, 1].map((s) => { const e = eye(0.115, { pupilSize: 0.56 }); e.position.set(at.mid + s * at.x, at.y, at.z); body.add(e); return e; });
+  if (!lump) {
+    const smile = Array.from({ length: 9 }, (_, i) => { const a = (i / 8 - 0.5) * 1.9; return [Math.sin(a) * 0.13, 0.76 - Math.cos(a) * 0.075, 0.405 - Math.sin(a) ** 2 * 0.02]; });
+    body.add(piece(sd.coil(smile, 0.024, 0.024), [-0.2, 0.6, 0.3, 0.2, 0.84, 0.5], 0x3a1512, clay(9, { lumps: 0, dents: 0, detail: 40 })));
+  }
+
+  // Arms turn at the shoulder.
+  const arm = (s, to) => { const a = piece(sd.capsule([0, 0, 0], to, 0.09, 0.105), [-0.6, -0.6, -0.3, 0.6, 0.6, 0.5], color, clay(20 + s, { dents: 1 })); a.position.set(s * 0.4, 0.62, 0.05); body.add(a); return a; };
+  const left = !lump && arm(-1, [-0.17, -0.24, 0.12]);
+  const right = !lump && arm(1, does === 'wave' ? [0.22, 0.3, 0.05] : [0.14, 0.02, 0.24]);
+
+  let shade, drops = [];
+  if (does === 'umbrella') {
+    shade = new THREE.Group(); shade.position.set(0.54, 0.64, 0.29); body.add(shade);
+    const dome = op.carve(0.03, sd.ellipsoid(0, 0, 0, 0.6, 0.38, 0.52), op.union(sd.ellipsoid(0, -0.06, 0, 0.56, 0.34, 0.48), sd.box(0, -0.55, 0, 1, 0.5, 1, 0.02)));
+    const top = piece(dome, [-0.85, -0.12, -0.72, 0.85, 0.54, 0.72], who.thing, clay(31, { lumps: 0.5, dents: 1, detail: 90, paint: (x, y, z) => (Math.floor((Math.atan2(z, x) / Math.PI + 1) * 4 + 0.5) % 2 ? who.thing : 0xfff6e8) })); top.position.set(-0.27, 0.72, -0.1); shade.add(top);
+    const knob = piece(sd.sphere(0, 0, 0, 0.065), [-0.1, -0.1, -0.1, 0.1, 0.1, 0.1], 0xdf3b2c, clay(32)); knob.position.set(-0.27, 1.12, -0.1); shade.add(knob);
+    shade.add(piece(sd.capsule([0, -0.2, 0], [-0.24, 1.0, -0.09], 0.034, 0.034), [-0.5, -0.3, -0.3, 0.2, 1.3, 0.2], 0x7a4a2c, clay(33, { dents: 0 })));
+    drops = [[-0.73, 0, 0.2], [0.93, 0.45, 0.1], [-0.62, 0.62, 0.35], [0.86, 0.9, 0.3]].map(([x, by, z], i) => { const d = piece(sd.drop(0, 0, 0, 0.05, 0.012, 0.15), [-0.1, -0.1, -0.1, 0.1, 0.2, 0.1], 0x3f9be0, clay(40 + i, { lumps: 0.3, dents: 0 })); all.add(d); return { d, x, by, z }; });
+  }
+
+  return {
+    update(t) {
+      const f = Math.round(t * 12) % LOOP; let s = 1 + 0.018 * wave(f, 2), shut = 1, look = [0, 0], y = 0, lean = 0;
+      if (does === 'wave') { right.rotation.z = -0.12 + 0.34 * wave(f, 4); left.rotation.z = 0.06 * wave(f, 2); lean = 0.035 * wave(f, 2, 0.1); if (f === 20 || f === 21) shut = 0.12; }
+      if (does === 'umbrella') {
+        lean = 0.045 * wave(f, 1); shade.rotation.z = -0.04 * wave(f, 1, -0.1); look = [0.25 * wave(f, 1), f > 9 && f < 24 ? 0.35 : 0]; if (f === 7 || f === 28) shut = 0.12;
+        for (const { d, x, by, z } of drops) { const q = (f / 12 + by) % 1; d.position.set(x, 1.9 - 1.9 * q, z); kit.squash(d, q > 0.92 ? 0.5 : 1); }
+      }
+      if (does === 'peek') {                                          // asleep, one look round, a hopeful bounce, asleep again
+        shut = f < 7 || f > 32 ? 0.1 : f === 7 || f === 32 ? 0.5 : f === 19 ? 0.1 : 1;
+        look = f < 14 ? [-0.5, 0.1] : f < 19 ? [0.5, 0.1] : [0, 0.15];
+        s = { 8: 1.05, 22: 0.86, 23: 1.12, 24: 1.08, 25: 1.04, 26: 0.84, 27: 1.05, 28: 0.98 }[f] ?? s; y = { 23: 0.09, 24: 0.14, 25: 0.08 }[f] ?? 0;
+      }
+      all.position.y = y; all.rotation.z = lean; kit.squash(all, s);
+      for (const e of eyes) { e.scale.y = shut; e.rotation.set(-look[1], look[0], 0); }
+    },
+  };
+}

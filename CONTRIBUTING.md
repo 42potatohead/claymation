@@ -1,6 +1,20 @@
 # Contributing
 
-Thanks for wanting to help. New scenes, fixes to the look, and better docs are all welcome.
+Thanks for wanting to help. New scenes, fixes to the look, translations and better docs are all welcome.
+
+Once your first pull request is merged you get a clay creature in the README. Tell us in the pull request if you'd like a certain colour or animal, or if you'd rather not have one.
+
+## Something small
+
+No install needed for these, the pencil button on GitHub is enough:
+
+- **A language you speak.** When somebody is sent a film, its card opens in their language. Add yours in two places: the greeting (`SAY` in [site/index.html](site/index.html)) and the buttons ([site/draw/gift.js](site/draw/gift.js), copy a line and translate it). Write it the way you'd say it to a friend, please no machine translation.
+- **A sentence in the docs** that confused you.
+- **A drawing that came out wrong.** Post it in [the drawings thread](https://github.com/fournarin/claymation/discussions/32) and say what it was meant to be. That is how the eyes and mouths got fixed.
+
+There are more under [good first issue](https://github.com/fournarin/claymation/labels/good%20first%20issue). Leave a comment on the one you want so two people don't do the same thing. The tests run by themselves on your pull request.
+
+Children use this too, so be kind and keep it suitable for them.
 
 ## Set up
 

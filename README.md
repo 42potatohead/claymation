@@ -4,7 +4,7 @@
 
 <p align="center"><a href="https://fournarin.github.io/claymation/"><img src="gallery/draw.webp" width="960" alt="A red clay cat stands on paper. A finger draws a blue circle beside it, which swells into clay and opens its eyes, then gets two legs and two arms pulled out of it. The pair turn up in a clay pond, on a floating island and beside HAPPY NEW YEAR in clay letters"></a></p>
 
-<p align="center"><a href="https://fournarin.github.io/claymation/"><b>Draw your own in the browser</b></a><br>Nothing to install, nothing uploaded, and it works on a phone, so hand it to a child. Put your creature in a clay pond, on a floating island or beside your own words, and keep the film.</p>
+<p align="center"><a href="https://fournarin.github.io/claymation/"><b>Draw your own in the browser</b></a><br>Nothing to install, nothing uploaded, and it works on a phone, so hand it to a child. Put your creature in a clay pond, on a floating island or beside your own words, and keep the film. Then <a href="https://github.com/fournarin/claymation/discussions/32">show us what came out</a>, the ugly ones too.</p>
 
 claymation is a clay kit for three.js, with a skill that teaches your coding agent to use it. Describe a scene, and the agent sculpts it, lights it, animates it twelve poses a second and renders the video. Every shape is made in code, with no downloaded models and no video AI.
 
@@ -143,6 +143,14 @@ A video model is still the better choice for a crowd, a real face or a camera fl
 
 Your agent makes its films without a browser or a screen, and three.js 0.162 is the last release that can do that. In a page of your own, newer releases work too, up to 0.188 when we last looked. Detailed scenes take a few seconds to sculpt before the first frame. Hands and human faces are hard to do well.
 
-## Contributing
+## Come and help
 
-[CONTRIBUTING.md](CONTRIBUTING.md) has the setup, and there are [good first issues](https://github.com/fournarin/claymation/labels/good%20first%20issue). MIT licence.
+| <img src="gallery/people/fournarin.webp" width="200" alt="A red clay creature with cat ears, waving"> | <img src="gallery/people/flaviomartil.webp" width="200" alt="A green clay frog under a striped umbrella in the rain"> | <img src="gallery/people/you.webp" width="200" alt="A plain lump of clay that opens its eyes, looks round and gives a hopeful bounce"> |
+| :---: | :---: | :---: |
+| [fournarin](https://github.com/fournarin)<br>started it | [flaviomartil](https://github.com/flaviomartil)<br>Pad Hop's sounds, the rainy light | you?<br>[pick something small](https://github.com/fournarin/claymation/labels/good%20first%20issue) |
+
+Get a pull request merged and you get a clay creature here too, with something from what you did.
+
+Some of it needs no setup at all, like [a translation](CONTRIBUTING.md#something-small). The rest is in [CONTRIBUTING.md](CONTRIBUTING.md). Not sure about something, or have an idea? [Ask here](https://github.com/fournarin/claymation/discussions).
+
+MIT licence.
