@@ -2,7 +2,7 @@
 
 Thanks for wanting to help. New scenes, fixes to the look, translations and better docs are all welcome.
 
-Once your first pull request is merged you get a clay creature in the README. Tell us in the pull request if you'd like a certain colour or animal, or if you'd rather not have one.
+Once your first pull request is merged you get a clay creature in the README, next to your GitHub picture. Tell us in the pull request if you'd like a certain colour or animal, or if you'd rather not have one.
 
 ## Something small
 
