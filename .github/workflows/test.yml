@@ -1,9 +1,13 @@
 name: Test
 
+# A change that only thanks somebody in the README (their clay creature and their picture) has nothing to test. One file
+# outside this list, and everything runs. The site is published by pages.yml either way.
 on:
   push:
     branches: [main]
+    paths-ignore: [README.md, 'gallery/people/**', scripts/people.js]
   pull_request:
+    paths-ignore: [README.md, 'gallery/people/**', scripts/people.js]
 
 permissions:
   contents: read
