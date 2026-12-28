@@ -80,7 +80,7 @@ The acts it knows:
 | `look` | looks to one side, then to the other |
 | `wave` | waves its arms; a creature without arms does `bow` instead |
 | `dance` | sways from side to side, twice |
-| `sneeze` | winds up backwards, then sneezes forwards |
+| `sneeze` | leans one way and holds its breath, then sneezes to the other side |
 | `peek` | turns to one side to look, then turns back |
 | `stretch` | grows tall with its eyes shut and its mouth open |
 | `puzzled` | looks up with its body tilted |
@@ -93,7 +93,7 @@ The acts it knows:
 | `walk` | steps a little way on its legs, and back |
 | `creep` | ripples along like a caterpillar, and back |
 | `waddle` | rocks from edge to edge a little way, and back |
-| `bow` | bends forward with its eyes shut |
+| `bow` | dips its head to one side with its eyes shut |
 | `amazed` | pops up with its mouth open |
 | `go` | picks the walk that suits the body: `walk` with legs, `creep` if it is long and low, `waddle` for the rest |
 
