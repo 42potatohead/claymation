@@ -67,9 +67,37 @@ d.pull([[0.2, 0.5], [0.8, 0.9]], true);      // clay pulled out of the body alon
 scene.add(d.group);
 
 const life = kit.alive(d, { seed: 3 });
-life.play('hop');                            // look, wave, dance, sneeze, peek, stretch, giggle, huff ...
+life.play('hop');                            // every act is in the table below
 return { update() { life.step(); } };
 ```
+
+The acts it knows:
+
+| Act | What it looks like |
+|---|---|
+| `born` | fills in from the line, puffs up past its size and settles; the eyes come last |
+| `hop` | crouches, jumps and squashes as it lands |
+| `look` | looks to one side, then to the other |
+| `wave` | waves its arms; a creature without arms does `bow` instead |
+| `dance` | sways from side to side, twice |
+| `sneeze` | leans one way and holds its breath, then sneezes to the other side |
+| `peek` | turns to one side to look, then turns back |
+| `stretch` | grows tall with its eyes shut and its mouth open |
+| `puzzled` | looks up with its body tilted |
+| `drop` | lands flat, as if you let go of it, and bounces back |
+| `giggle` | shakes quickly with its eyes nearly shut |
+| `huff` | frowns with its eyes half shut |
+| `topple` | wobbles, falls on its side, lies there a moment and gets up |
+| `spring` | shoots up, as if you let go after holding it down, and lands |
+| `shove` | leans back, pushes to one side and smiles |
+| `walk` | steps a little way on its legs, and back |
+| `creep` | ripples along like a caterpillar, and back |
+| `waddle` | rocks from edge to edge a little way, and back |
+| `bow` | dips its head to one side with its eyes shut |
+| `amazed` | pops up with its mouth open |
+| `go` | picks the walk that suits the body: `walk` with legs, `creep` if it is long and low, `waddle` for the rest |
+
+`mirror: true` flips an act left to right: `life.play('peek', { mirror: true })`.
 
 To put a drawing in another scene, give it the star's place. The lily pond, the balloon island and the letters say who their star is. With the letters, `say: 'HAPPY NEW YEAR'` changes the words:
 

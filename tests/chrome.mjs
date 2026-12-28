@@ -18,14 +18,20 @@ export function serve(dir, { delay = 0, fail = () => false } = {}) {
 }
 export const findChrome = () => [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find((f) => f && fs.existsSync(f));
 export async function launch({ chrome = findChrome(), extra = [] } = {}) {
-  const port = 9300 + Math.floor(Math.random() * 600), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clay-chrome-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clay-chrome-'));
   // WebGL with no graphics chip, through SwiftShader. CHROME_FLAGS adds what a particular build needs (a bare headless
   // shell wants --no-zygote --in-process-gpu).
   const own = (process.env.CHROME_FLAGS || '').split(' ').filter(Boolean);
-  const proc = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, '--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-first-run', '--no-default-browser-check', '--mute-audio', '--autoplay-policy=no-user-gesture-required', ...own, ...extra, 'about:blank'], { stdio: 'ignore' });
-  let ver; for (let i = 0; i < 100 && !ver; i++) { await wait(100); ver = await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(5000) }).then((r) => r.json()).catch(() => null); }
-  if (!ver) throw new Error('Chrome did not start');
-  return { port, close: () => { proc.kill('SIGKILL'); setTimeout(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }), 500).unref?.(); }, open: () => openTab(port) };
+  const proc = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-first-run', '--no-default-browser-check', '--mute-audio', '--autoplay-policy=no-user-gesture-required', ...own, ...extra, 'about:blank'], { stdio: 'ignore' });
+  const close = () => { proc.kill('SIGKILL'); setTimeout(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }), 500).unref?.(); };
+  // Chrome picks a free port and writes it in its folder. A busy machine can take a good while to get there. One that never
+  // does is closed again: left running, it would keep this process, and the whole test run, waiting for it.
+  let port, ver; for (const t0 = Date.now(); !ver && Date.now() - t0 < 60000;) {
+    await wait(100); try { port = Number(fs.readFileSync(path.join(dir, 'DevToolsActivePort'), 'utf8').split('\n')[0]); } catch { continue; }
+    ver = await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(5000) }).then((r) => r.json()).catch(() => null);
+  }
+  if (!ver) { close(); throw new Error('Chrome did not start'); }
+  return { port, close, open: () => openTab(port) };
 }
 async function openTab(port) {
   const t = await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT', signal: AbortSignal.timeout(60000) }).then((r) => r.json());
