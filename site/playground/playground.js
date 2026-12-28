@@ -383,7 +383,7 @@ $('download').onclick = () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
 
-// The splitter between editor and preview: drag it, or focus it and use the arrow keys.
+// The splitter between editor and preview: drag it, double click it for half and half, or focus it and use the arrow keys.
 const split = (pct) => {
   pct = Math.min(75, Math.max(25, pct));
   document.documentElement.style.setProperty('--split', pct + '%');
@@ -398,6 +398,7 @@ $('splitter').onpointerdown = (e) => {
   s.onpointermove = (m) => split(((m.clientX - work.left - 14) / (work.width - 28)) * 100);
   s.onpointerup = () => { s.onpointermove = null; s.classList.remove('drag'); box.style.pointerEvents = ''; };
 };
+$('splitter').ondblclick = () => split(50);
 $('splitter').onkeydown = (e) => {
   const now = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--split')) || 50;
   if (e.key === 'ArrowLeft') split(now - 4);

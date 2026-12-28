@@ -99,3 +99,7 @@ test('the frame buttons have names, pause first and wrap round the ends', () => 
   assert.deepEqual(step(23, 1), ['pause', 0], 'past the end is the start');
   assert.deepEqual(step(0, -1), ['pause', 23], 'before the start is the end');
 });
+
+test('a double click puts the divider back in the middle', () => {
+  assert.match(read('site/playground/playground.js'), /\$\('splitter'\)\.ondblclick = \(\) => split\(50\);/);
+});
