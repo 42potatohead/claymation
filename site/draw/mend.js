@@ -33,6 +33,37 @@ function edge(set, nx) {
   return out;
 }
 
+const areaOf = (p) => abs(p.reduce((s, [x, y], i) => { const [u, v] = p[(i + 1) % p.length]; return s + x * v - u * y; }, 0)) / 2;
+const holdsPoint = (poly, [x, y]) => { let odd = false; for (let i = 0, k = poly.length - 1; i < poly.length; k = i++) { const [ax, ay] = poly[i], [bx, by] = poly[k]; if (ay > y !== by > y && x < ax + ((y - ay) * (bx - ax)) / (by - ay)) odd = !odd; } return odd; };
+const toLine = ([x, y], line) => line.reduce((d, [bx, by], i) => { if (!i) return d; const [ax, ay] = line[i - 1], ex = bx - ax, ey = by - ay, t = min(1, max(0, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1))); return min(d, hypot(x - ax - ex * t, y - ay - ey * t)); }, Infinity);
+// How much of a shape the crayon has gone over, 0 to 1.
+function covered(poly, lines) {
+  const [x0, y0, x1, y1] = spanOf(poly); let all = 0, done = 0;
+  for (let j = 0; j < 18; j++) for (let i = 0; i < 18; i++) { const p = [x0 + (x1 - x0) * (i + 0.5) / 18, y0 + (y1 - y0) * (j + 0.5) / 18]; if (!holdsPoint(poly, p)) continue; all++; if (lines.some((l) => toLine(p, l.points) < 0.05)) done++; }
+  return all ? done / all : 0;
+}
+function hullOf(points) {
+  const s = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]), half = (list) => { const h = []; for (const p of list) { while (h.length > 1 && (h.at(-1)[0] - h.at(-2)[0]) * (p[1] - h.at(-2)[1]) - (h.at(-1)[1] - h.at(-2)[1]) * (p[0] - h.at(-2)[0]) <= 0) h.pop(); h.push(p); } return h; };
+  const h = [...half(s).slice(0, -1), ...half(s.reverse())]; return h;
+}
+// A small thing scribbled in solid, an eye or a nose, is a dot and not a tangle of string.
+export function blob(l) {
+  if (l.closed && crossings(l.points) < 4) return l;
+  const [x0, y0, x1, y1] = spanOf(l.points), w = x1 - x0, h = y1 - y0; if (max(w, h) > 0.5 || w > h * 1.7 || h > w * 1.7 || lengthOf(l.points) < 4 * max(w, h)) return l;
+  const hull = hullOf(l.points); return hull.length > 5 && covered(hull, [l]) > 0.8 ? { ...l, points: hull, closed: true } : l;
+}
+// People draw an outline first and colour it in. The outline is then not a black lump with stripes on it but a shape
+// in the colour it was filled with, and what was drawn inside it stays on top, whichever came first.
+export function colourIn(lines) {
+  const shapes = lines.filter((l) => l.closed && crossings(l.points) < 4).sort((a, b) => areaOf(a.points) - areaOf(b.points)), loose = lines.filter((l) => !shapes.includes(l)), used = new Set(), worn = new Map();
+  for (const s of shapes) for (const color of new Set(loose.map((l) => l.color))) {
+    const fill = loose.filter((l) => l.color === color && !used.has(l) && l.points.filter((p) => holdsPoint(s.points, p) || toLine(p, s.points) < 0.06).length > l.points.length * 0.85);
+    if (fill.reduce((n, l) => n + lengthOf(l.points), 0) < 4 * sizeOf(s.points) || covered(s.points, fill) < 0.6) continue;
+    for (const l of fill) used.add(l); worn.set(s, color);
+  }
+  return lines.filter((l) => !used.has(l)).map((l) => (worn.has(l) ? { ...l, color: worn.get(l) } : lines.some((o) => o !== l && o.closed && sizeOf(o.points) > sizeOf(l.points) && holdsPoint(o.points, l.points[0])) ? blob(l) : l));
+}
+
 const N = 96, PAD = 30;                             // cells along the longer side, and paper round it for the gaps to close on
 function bodyOf(lines, reaches, least) {
   const all = lines.flatMap((l) => l.points), [x0, y0, x1, y1] = spanOf(all), size = max(x1 - x0, y1 - y0), cell = size / N; if (!(size > 0.25)) return null;
@@ -65,7 +96,8 @@ export function mend(lines, contrast = (c) => c) {
   const attempt = (some) => {
     const ink = some.reduce((s, l) => s + lengthOf(l.points), 0) / max(...some.map((l) => sizeOf(l.points)), 1e-6), free = !heads.length;
     const body = bodyOf(some, free ? (ink > 4.5 ? [0.05, 0.08, 0.12, 0.17, 0.23] : [0.05, 0.08]) : [0.04], free ? 0.16 : 0.2); if (!body) return null;
-    if (heads.some((h) => { const [a, b, c, d] = spanOf(h.points); return body.depth([(a + c) / 2, (b + d) / 2]) > 0.02; })) return null;       // rays round a sun are no body
+    const over = heads.filter((h) => { const [a, b, c, d] = spanOf(h.points); return body.depth([(a + c) / 2, (b + d) / 2]) > 0.02; }), room = areaOf(body.points);
+    if (over.some((h) => !(areaOf(h.points) < room * 0.25 && h.points.filter((p) => body.depth(p) > -0.02).length > h.points.length * 0.6))) return null;       // rays round a sun are no body, but big eyes in the outline of a face are only eyes
     return body;
   };
   const colors = [...new Set(loose.map((l) => l.color))]; let out = lines.slice(), found = false;
@@ -75,7 +107,9 @@ export function mend(lines, contrast = (c) => c) {
     const inner = [], limbs = [];
     for (const l of some) {
       const on = l.points.filter((p) => depth(p) > 0.045).length / l.points.length; if (on > 0.55 && !wild(l) && l.color === color) { inner.push({ ...l, color: contrast(color) }); continue; } if (on > 0.55 && l.color !== color && !wild(l)) { inner.push(l); continue; }
-      if (wild(l)) continue; let run = null; const end = () => { if (run && lengthOf(run) > body.size * 0.13) limbs.push({ ...l, points: run, closed: false, limb: true }); run = null; };
+      if (wild(l)) continue;
+      if (body.tight) { let deep = []; const mark = () => { if (lengthOf(deep) > body.size * 0.15) inner.push({ ...l, points: deep, closed: false, color: contrast(color) }); deep = []; }; for (const p of l.points) if (depth(p) > 0.06) deep.push(p); else mark(); mark(); }          // a jaw that turns in and goes on as the mouth
+      let run = null; const end = () => { if (run && lengthOf(run) > body.size * 0.13) limbs.push({ ...l, points: run, closed: false, limb: true }); run = null; };
       l.points.forEach((p, i) => { if (depth(p) < 0) (run ??= i ? [l.points[i - 1]] : []).push(p); else if (run) { run.push(p); end(); } }); end();
     }
     out = [{ points: body.points, color, closed: true }, ...out.filter((l) => !some.includes(l)), ...limbs.slice(0, 8), ...(body.tight && inner.length < 4 ? inner : [])];

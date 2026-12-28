@@ -216,6 +216,20 @@ test('the face that was drawn is the face it gets', () => {
   const one = kit.doodle([{ points: ring(0.5, 40, 1, 0) }], { seed: 5 }); one.add(at(0, 0.6, 0.14, 0xe2cda4)); one.add(at(0, 0.6, 0.05, 0x2e2b30)); assert.equal(one.eyes.length, 1);
 });
 
+test('big cartoon eyes are eyes: outlined, touching, or one of them over the edge, and never a second pair', () => {
+  const at = (x, y, r, color = 0x2e2b30) => ({ points: ring(r, 24, 1, y).map(([a, b]) => [a + x, b]), color, local: true });
+  const eyes = (...on) => { const d = kit.doodle([{ points: ring(0.6, 40, 1, 0.6), color: 0xe2cda4 }], { seed: 4 }); for (const o of on) d.add(o); return d.eyes.map((e) => [+e.p[0].toFixed(1), +e.p[1].toFixed(1)]); };
+  assert.deepEqual(eyes(at(-0.3, 0.7, 0.19), at(0.2, 0.7, 0.19)), [[-0.3, 0.7], [0.2, 0.7]]);
+  assert.equal(eyes(at(-0.17, 0.8, 0.17), at(0.17, 0.8, 0.17), at(0, 0.35, 0.22, 0xe2cda4), at(0, 0.35, 0.05)).length, 2, 'a nose on a muzzle is no third eye');
+  const edge = eyes(at(-0.52, 0.75, 0.21), at(-0.02, 0.7, 0.2)); assert.deepEqual(edge.map(([x]) => x), [-0.5, -0]);
+  const hair = kit.doodle([{ points: [[-0.62, 0.85], [-0.5, 1.3], [0, 1.5], [0.5, 1.3], [0.7, 0.8], [0.5, 0.95], [0, 1.2], [-0.4, 1.1], [-0.62, 0.85]], color: 0xf0ae27 }], { seed: 4 }), up = -hair.origin[1], sx = hair.origin[0];
+  for (const o of [{ ...at(-sx, 0.6 + up, 0.6, 0xe2cda4), points: ring(0.6, 40, 1, 0.6 + up).map(([a, b]) => [a - sx, b]) }, at(-0.5 - sx, 0.9 + up, 0.2), at(-0.05 - sx, 0.85 + up, 0.2)]) hair.add(o);
+  assert.ok(hair.eyes.length === 2 && hair.pieces.slice(2).every((p) => !p.mesh.visible), 'eyes across the edge of the face and the hair are the eyes');
+  assert.equal(hair.head, hair.pieces[1]); hair.undo(); hair.undo(); assert.equal(hair.head, hair.pieces[1], 'and with none drawn the face still goes under the hair, not on it');
+  assert.ok(eyes(at(-0.5, 1.1, 0.2), at(0.5, 1.1, 0.2)).every(([x]) => Math.abs(x) < 0.4), 'two that hang over are ears');
+  assert.ok(eyes(at(-0.4, 0.15, 0.19), at(0.4, 0.15, 0.19)).every(([, y]) => y > 0.5), 'and low down they are wheels');
+});
+
 test('letters outside the font are only traced where there are fonts, and an emoji never is', () => {
   assert.ok(kit.canSpell('HI ♥ 5') && !kit.canSpell('สวัสดี') && !kit.canSpell('😀'));
 });
@@ -333,4 +347,16 @@ test('lines are read together: a house in six lines and a scribble are bodies, l
   same(ring(0.2, 24, 1, 1.4), go([0, 1.2], [0, 0.6]), go([-0.4, 1], [0.4, 1]), go([0, 0.6], [-0.3, 0]), go([0, 0.6], [0.3, 0]));
   same(Array.from({ length: 70 }, (_, i) => [0.008 * i * Math.cos(i * 0.35), 0.6 + 0.008 * i * Math.sin(i * 0.35)]));
   const suns = [ring(0.3), ...Array.from({ length: 12 }, (_, i) => go([0.38 * Math.cos(i * 0.5236), 1 + 0.38 * Math.sin(i * 0.5236)], [0.7 * Math.cos(i * 0.5236), 1 + 0.7 * Math.sin(i * 0.5236)]))]; same(...suns);
+});
+
+test('an outline that was coloured in is a shape in that colour, and eyes in an outline of open lines leave it a face', async () => {
+  const { mend, colourIn, blob } = await load(path.join(out, 'draw/mend.js')), line = (points, color) => ({ points, color, closed: kit.isClosed(points) });
+  const zigzag = (r, n, cy) => Array.from({ length: n }, (_, i) => { const y = -1 + 2 * (i + 0.5) / n; return [(i % 2 ? 1 : -1) * r * 0.95 * Math.sqrt(1 - y * y), cy + r * y]; });
+  const eye = line(ring(0.15, 24, 1, 1.2), 'liquorice'), face = colourIn([line(ring(0.6), 'liquorice'), eye, line(zigzag(0.6, 16, 1), 'bone')]);
+  assert.deepEqual(face.map((l) => l.color), ['bone', 'liquorice'], 'the face takes the colour, the eye keeps its own');
+  const stripes = [line(ring(0.6), 'mustard'), ...[-0.3, 0, 0.3].map((x) => line([[x, 0.6], [x, 1], [x, 1.4]], 'liquorice'))]; assert.deepEqual(colourIn(stripes), stripes, 'stripes stay stripes');
+  assert.ok(blob(line(zigzag(0.12, 9, 1), 'liquorice')).closed, 'an eye scribbled in solid is a dot');
+  const go = (...p) => p.slice(1).flatMap(([x, y], i) => Array.from({ length: 9 }, (_, k) => [p[i][0] + (x - p[i][0]) * k / 8, p[i][1] + (y - p[i][1]) * k / 8]));
+  const bart = [line(go([-0.5, 0.1], [-0.5, 1.9], [0.5, 1.9]), 'mustard'), line(go([0.5, 1.88], [0.5, 0.1], [-0.45, 0.1]), 'mustard'), ...[-0.2, 0.25].map((x) => line(ring(0.2, 24, 1, 1.2).map(([a, b]) => [a + x, b]), 'mustard'))];
+  const read = mend(bart, () => 'liquorice'); assert.ok(read[0].closed && read[0].points.length > 60); assert.equal(read.length, 3, 'a head and two eyes');
 });
