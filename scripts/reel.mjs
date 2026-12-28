@@ -29,7 +29,7 @@ try {
     const from = c.from || 0;
     console.log(`clip ${i + 1}/${CLIPS.length}: ${c.scene}`);
     sh(process.execPath, [path.join(skill, 'scripts/render.mjs'), path.join(skill, c.scene), '--size', `${W}x${H}`,
-      '--fps', String(FPS), '--seconds', String(from + c.len), ...(c.light ? ['--light', c.light] : []), '--out', out]);
+      '--fps', String(FPS), '--seconds', String(from + c.len), ...(c.light ? ['--light', c.light] : []), '--frames', '--out', out]);
     // The caption: the prompt in a soft dark pill, bottom left, as it would be typed to the agent.
     const cap = path.join(tmp, `cap${i}.png`), lab = path.join(tmp, `lab${i}.png`);
     sh('convert', ['-background', 'none', '-fill', 'white', '-font', font, '-pointsize', '22', `label:\u201C${c.say}\u201D`, lab]);
