@@ -56,7 +56,7 @@ try { ({ default: createGL } = await import('gl')); } catch (e) { console.error(
 let PNG;
 try { ({ PNG } = await import('pngjs')); } catch (e) { console.error(`Could not load pngjs: ${e.message}\n${NO_GL}`); process.exit(1); }
 const { createStage, DEFAULT_META } = await import('../assets/lib/claystage.js');
-const { sculptCost } = await import('../assets/lib/claykit.js');
+const { sculptCost, LIGHTS } = await import('../assets/lib/claykit.js');
 
 const scenePath = path.resolve(args[0]);
 const mod = await import(pathToFileURL(scenePath).href);
@@ -67,7 +67,12 @@ if (!(W > 0 && H > 0)) { console.error(`Unknown --size ${sizeArg}. Use ${Object.
 const ss = Number(opt('ss', 2));                      // supersampling: render at ss x and box-filter down
 const overrides = {};
 if (opt('fps', null) != null) overrides.fps = Number(opt('fps'));
-if (opt('light', null) != null) overrides.light = opt('light');
+if (opt('light', null) != null) {
+  // claySet falls back to reading the name as colours, so a typo would render a black picture without a word.
+  const light = opt('light');
+  if (!Object.hasOwn(LIGHTS, light)) { console.error(`Unknown --light ${light}. Use ${Object.keys(LIGHTS).join(', ')}.`); process.exit(1); }
+  overrides.light = light;
+}
 if (opt('nolens', false)) overrides.lens = false;
 const clear = opt('clear', false) !== false;
 if (clear && ['mp4', 'gif', 'crop', 'sheet'].some((k) => args.includes('--' + k))) { console.error('--clear works with --still and --webp'); process.exit(1); }
