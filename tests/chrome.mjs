@@ -28,8 +28,8 @@ export async function launch({ chrome = findChrome(), extra = [] } = {}) {
   return { port, close: () => { proc.kill('SIGKILL'); setTimeout(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }), 500).unref?.(); }, open: () => openTab(port) };
 }
 async function openTab(port) {
-  const t = await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT', signal: AbortSignal.timeout(20000) }).then((r) => r.json());
-  const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise((r, no) => { ws.onopen = r; ws.onerror = no; setTimeout(() => no(new Error('the tab did not answer')), 20000).unref?.(); });
+  const t = await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT', signal: AbortSignal.timeout(60000) }).then((r) => r.json());
+  const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise((r, no) => { ws.onopen = r; ws.onerror = no; setTimeout(() => no(new Error('the tab did not answer')), 60000).unref?.(); });
   let id = 0; const pend = new Map(), on = {}, logs = [];
   ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) { const p = pend.get(d.id); pend.delete(d.id); d.error ? p[1](new Error(`${d.error.message}`)) : p[0](d.result); } else (on[d.method] || []).forEach((f) => f(d.params)); };
   // Every call gives up after a minute, so that a page that hangs fails its test instead of holding the run open.

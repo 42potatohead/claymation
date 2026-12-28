@@ -8,6 +8,8 @@
 
 ### Fixed
 - Save the film or Save a picture pressed before the film was up did nothing. It now says it will save once the film is ready, and does.
+- Draw one for me gave no sign that it was still drawing, so a second press seemed to do nothing. It now dims until the drawing is done.
+- The faded picture behind the wait showed the middle of the table, often the cat that was already there. It now shows what was drawn, crayon lines included.
 - On a slow phone, Draw one for me could come apart: the clay rose before the last lines were down, and the figure's legs stood up as a creature of their own.
 - Pages other than the front page had no icon, so browsers asked for a `/favicon.ico` the site does not have.
 - With three.js 186 or newer in a page, three.js warned on every stage that soft shadow maps are gone. The kit now asks for the shadow map those releases use anyway.

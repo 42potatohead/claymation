@@ -7,7 +7,7 @@ const $ = (s) => document.querySelector(s);
 const SETS = { pond: 'lily-pond', hill: 'balloon-hill', hello: 'clay-letters' };
 const SCENES = { pond: 'on a lily pad in the rain', hill: 'on a floating island with a cottage and a balloon', hello: 'on a craft table in front of big clay letters', paper: 'on a sheet of paper on a desk, next to the crayons' };
 
-export function keep({ finish, recipe, encode, sceneCode, kit, given, still, setOpen }) {
+export function keep({ finish, recipe, encode, sceneCode, kit, given, still, focus, setOpen }) {
   const shelf = $('#shelf'), note = $('#note'), screen = $('#screen'), filmButton = $('#saveFilm'), pictureButton = $('#savePicture'), calm = matchMedia('(prefers-reduced-motion: reduce)');
   const heading = $('#shelfName'), READY = heading.textContent, making = $('#making'), makingSay = $('#makingSay'), makingCount = $('#makingCount'), makingSlow = $('#makingSlow'), retry = $('#retry'), filmState = $('#filmState');
   const save = (blob, file) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); };
@@ -71,7 +71,7 @@ export function keep({ finish, recipe, encode, sceneCode, kit, given, still, set
   const painted = () => new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 120); });
 
   async function build() {
-    const mine = ++turn; if (document.documentElement.classList.contains('gift')) screen.replaceChildren(); else if (!set) { const c = document.createElement('canvas'), from = still(), k = Math.min(from.width, from.height); c.width = c.height = 540; c.getContext('2d').drawImage(from, (from.width - k) / 2, from.height - k, k, k, 0, 0, 540, 540); screen.replaceChildren(c); } strike(); busy = false; building = true; word(); say('');
+    const mine = ++turn; if (document.documentElement.classList.contains('gift')) screen.replaceChildren(); else if (!set) { const c = document.createElement('canvas'), from = still(), k = Math.min(from.width, from.height), [fx, fy] = focus?.() ?? [0.5, 1], at = (f, size) => Math.min(Math.max(f * size - k / 2, 0), size - k); c.width = c.height = 540; c.getContext('2d').drawImage(from, at(fx, from.width), at(fy, from.height), k, k, 0, 0, 540, 540); screen.replaceChildren(c); } strike(); busy = false; building = true; word(); say('');
     waiting('clay'); clearTimeout(slow); slow = setTimeout(() => { if (mine === turn) makingSlow.textContent = tr('slow', 'Still going. On a phone this can take half a minute.'); }, 12000);
     await new Promise((r) => setTimeout(r, 60));
     try {

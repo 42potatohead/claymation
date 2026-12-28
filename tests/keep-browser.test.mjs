@@ -12,7 +12,7 @@ const chrome = findChrome(), skip = chrome ? false : 'no Chrome here (set CHROME
 const site = fs.mkdtempSync(path.join(os.tmpdir(), 'clay-keep-'));
 let srv, browser;
 after(() => { browser?.close(); srv?.close(); fs.rmSync(site, { recursive: true, force: true }); });
-const card = `(() => { const s = document.querySelector('#shelf'), m = document.querySelector('#making'); return { open: s.open, state: s.dataset.state, heading: document.querySelector('#shelfName').textContent, making: !m.hidden, say: document.querySelector('#makingSay').textContent, status: document.querySelector('#filmState').textContent, retry: !document.querySelector('#retry').hidden, live: !!document.querySelector('#screen canvas[role=img]'), picture: document.querySelector('#savePicture').textContent, note: document.querySelector('#note').textContent }; })()`;
+const card = `(() => { const s = document.querySelector('#shelf'), m = document.querySelector('#making'); return { open: s.open, state: s.dataset.state, heading: document.querySelector('#shelfName').textContent, making: !m.hidden, say: document.querySelector('#makingSay').textContent, status: document.querySelector('#filmState').textContent, retry: !document.querySelector('#retry').hidden, live: !!document.querySelector('#screen canvas[role=img]'), picture: document.querySelector('#savePicture').textContent, count: document.querySelector('#makingCount').textContent, note: document.querySelector('#note').textContent }; })()`;
 
 async function page() {
   if (!browser) { execFileSync(process.execPath, [path.join(import.meta.dirname, '../site/build.mjs'), site]); srv = await serve(site); browser = await launch({ chrome }); }
@@ -27,7 +27,7 @@ test('the card says the film is being made, never that it is ready before it is,
   const first = await t.js(card);
   assert.equal(first.state, 'making'); assert.equal(first.heading, 'Making your film'); assert.ok(first.making); assert.match(first.say, /Rolling the clay|Lighting the set/); assert.equal(first.status, first.say);
   await t.click('#savePicture'); assert.equal((await t.js(card)).picture, 'Saves when it is ready', 'a press too early says what will happen');
-  for (let seen = first; !seen.live; seen = await t.js(card)) { assert.notEqual(seen.heading, 'Your film is ready.'); assert.ok(seen.making); await wait(100); }
+  for (let seen = first; !seen.live; seen = await t.js(card)) { assert.notEqual(seen.heading, 'Your film is ready.'); assert.ok(seen.making); assert.match(seen.count, /^$|^([2-9]|\d\d+) pieces shaped$/); await wait(50); }
   const done = await t.js(card);
   assert.equal(done.state, 'ready'); assert.equal(done.heading, 'Your film is ready.'); assert.ok(!done.making); assert.equal(done.status, 'Your film is ready.');
   assert.ok((await t.until(`document.querySelector('#savePicture').textContent === 'Save a picture' && document.querySelector('#note').textContent !== ''`, 15000)) >= 0, 'the picture asked for early was saved once the set was up');
@@ -49,4 +49,11 @@ test('when part of the film does not arrive, the card says so and Try again work
   srv.fail = () => false; t.logs.length = 0; await t.click('#retry');
   assert.ok((await t.until(`!!document.querySelector('#screen canvas[role=img]')`, 120000)) >= 0, 'Try again made the film');
   assert.equal((await t.js(card)).state, 'ready'); await t.close();
+});
+
+test('Draw one for me looks unavailable while it is drawing, and comes back when it is done', { skip, timeout: 180000 }, async () => {
+  const t = await page(); await t.click('#one'); await wait(100);
+  assert.equal(await t.js(`document.querySelector('#one').getAttribute('aria-disabled')`), 'true');
+  assert.ok((await t.until(`!document.querySelector('#one').hasAttribute('aria-disabled')`, 120000)) >= 0, 'the button comes back');
+  assert.match(await t.js(`document.querySelector('#say').textContent`), /is on the table$/); await t.close();
 });
