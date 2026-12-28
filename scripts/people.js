@@ -1,6 +1,6 @@
 // The clay creatures in the README, one for everybody who has helped, with nothing behind them.
 //   npm run gallery -- <login>     writes gallery/people/<login>.webp
-// To add somebody: a line here, then a cell in the README. Give them something from what they did.
+// To add somebody: a line here, then a cell in the README, with their GitHub picture beside the name. Give them something from what they did.
 export const PEOPLE = {
   fournarin: { color: 0xdf3b2c, ears: 'cat', does: 'wave' },
   flaviomartil: { color: 0x55a63a, ears: 'frog', does: 'umbrella', thing: 0xe2452f },      // the rainy light, and the sounds of a frog game
