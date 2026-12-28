@@ -10,6 +10,11 @@
 - Picking another place is quick: while the card is open the other places are sculpted ahead, and a place you go back to is kept.
 
 ### Fixed
+- A cartoon face could come out with big black lumps for eyes and a second pair of eyes on its hair. Big round eyes, touching ones and one that hangs over the edge of the face are now the eyes, with the pupils that were drawn in them.
+- An outline that was coloured in stayed a black lump with stripes on it. It now takes the colour it was filled with, and what was drawn inside stays on top.
+- A head drawn in open lines round big eyes stayed a bent wire. It is now a head.
+- A mouth of ours could appear beside the one that was drawn, or across a door or a beak. It no longer does, and eyes keep clear of a drawn nose.
+- Hair drawn over a head took the face. The face goes on the head.
 - Save the film or Save a picture pressed before the film was up did nothing. It now says it will save once the film is ready, and does.
 - Draw one for me gave no sign that it was still drawing, so a second press seemed to do nothing. It now dims until the drawing is done.
 - The faded picture behind the wait showed the middle of the table, often the cat that was already there. It now shows what was drawn, crayon lines included.

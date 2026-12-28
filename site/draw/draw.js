@@ -6,7 +6,7 @@ import { mountStage } from '../stage/stage.js';
 import * as kit from '../lib/index.js';
 import { COLORS, SET, view, perform, fall, aloft, bob } from '../scenes/doodle.js';
 import { encode, decode, simplify, sceneCode } from './recipe.js';
-import { mend } from './mend.js';
+import { mend, colourIn, blob } from './mend.js';
 import { SKETCHES } from './sketches.js';
 import { thup, plop, squeak, setSound } from './sound.js';
 
@@ -188,10 +188,10 @@ function sculptOn(budget = Infinity) {
 // Somebody draws on, or takes it back, before it is up: then it never was more than a drawing.
 function lieDown() { for (const { lines, d } of rising.splice(0)) { d.dispose(); sheet.push(...lines); } }
 function rise() {
-  busyDrawing(); const left = sheet.splice(0), groups = [];
+  busyDrawing(); const left = sheet.splice(0), order = [...left], groups = [];
   while (left.length) { const g = [left.shift()]; for (let i = 0; i < g.length; i++) for (let k = left.length - 1; k >= 0; k--) if (near(g[i], left[k])) g.push(...left.splice(k, 1)); groups.push(g); }
   // Eyes in a face of four lines: no one line holds them, but what the lines make together does.
-  for (const g of [...groups]) for (const whole of groups.includes(g) && g.length > 1 ? mend(g).filter((l) => l.closed && !g.includes(l)) : [])
+  for (const g of [...groups]) for (const whole of groups.includes(g) && g.length > 1 ? mend(colourIn(g)).filter((l) => l.closed && !g.includes(l)) : [])
     for (const o of groups.filter((q) => q !== g && q.every((l) => holds(whole, l)))) g.push(...groups.splice(groups.indexOf(o), 1)[0]);
   // The dot of an i belongs to the stroke right under it, however high it was put.
   for (const g of [...groups]) {
@@ -200,17 +200,23 @@ function rise() {
     if (under) { under.push(...g); groups.splice(groups.indexOf(g), 1); }
   }
   for (const g of groups) {
+    g.sort((a, b) => order.indexOf(a) - order.indexOf(b));                      // what was drawn last lies on top
     if (beings.length + rising.length < MOST || beings.some((b) => b.guest)) { raise(g); continue; }
     wipe(g); note('Seven fit on the table. Undo one, or start a clean sheet.');            // nobody who is already here has to go for it
   }
 }
 const contrast = (name) => (name === 'liquorice' ? 'bone' : 'liquorice');
-// The body, which gets the face: the middle of a flower, else the highest of the big closed shapes, else the longest line.
+// Hair comes down round a face, where a head only stands on its body.
+const wraps = (t, l) => { const [a, b, c, d] = spanOf(t.points), [x0, y0, x1, y1] = spanOf(l.points); return d > y1 && min(d, y1) - max(b, y0) > (d - b) * 0.3 && min(c, x1) - max(a, x0) > (x1 - x0) * 0.6; };
+const hollow = ({ points: p }) => { const [a, b, c, d] = spanOf(p); return Math.abs(p.reduce((s, [x, y], i) => { const [u, v] = p[(i + 1) % p.length]; return s + x * v - u * y; }, 0)) / 2 < (c - a) * (d - b) * 0.5; };
+// The body, which gets the face: the one under a head of hair, else the middle of a flower, else the highest of the big closed shapes, else the longest line.
 function raise(all) {
-  const lines = mend(all, contrast), closed = lines.filter((l) => l.closed), biggest = max(0, ...closed.map((l) => sizeOf(l.points))), heads = closed.filter((l) => sizeOf(l.points) > biggest * 0.45 && !closed.some((o) => o !== l && holds(o, l)));
+  const lines = mend(colourIn(all), contrast), closed = lines.filter((l) => l.closed), biggest = max(0, ...closed.map((l) => sizeOf(l.points))), heads = closed.filter((l) => sizeOf(l.points) > biggest * 0.45 && !closed.some((o) => o !== l && holds(o, l)));
   const top = (l) => spanOf(l.points)[3], bulk = heads.reduce((a, l) => (!a || sizeOf(l.points) > sizeOf(a.points) ? l : a), null), [, low, , high] = bulk ? spanOf(bulk.points) : [];
   const above = (l) => l === bulk || (spanOf(l.points)[1] + top(l)) / 2 > low + (high - low) * 0.78;       // a fish's tail is as high as the fish, but it is no head
-  const middle = heads.find((l) => closed.filter((o) => o !== l && near(o, l)).length > 3), body = middle ?? (heads.length ? heads.filter(above).reduce((a, l) => (top(l) > top(a) ? l : a)) : lines.reduce((a, l) => (sizeOf(l.points) > sizeOf(a.points) ? l : a)));
+  const middle = heads.find((l) => closed.filter((o) => o !== l && near(o, l)).length > 3), hairy = heads.find((l) => heads.some((t) => t !== l && wraps(t, l) && !lines.some((o) => holds(t, o)) && (hollow(t) || lines.some((o) => holds(l, o))))), body = hairy ?? middle ?? (heads.length ? heads.filter(above).reduce((a, l) => (top(l) > top(a) ? l : a)) : lines.reduce((a, l) => (sizeOf(l.points) > sizeOf(a.points) ? l : a)));
+  // A black ring on coloured clay with something black in it is an outline: a muzzle and its mouth, an eye and its pupil.
+  for (const l of closed) if (l.color === 'liquorice' && lines.some((o) => o !== l && o.color === l.color && holds(l, o)) && closed.some((o) => o !== l && o.color !== l.color && holds(o, l))) l.color = 'bone';
   // A mark in the colour of the clay it is on would not show, so it is pressed on in black, or bone on black.
   for (const l of lines) { const on = !l.limb && lines.find((o) => o !== l && o.color === l.color && holds(o, l)); if (on) l.color = contrast(on.color); }
   const [x0, y0, x1] = spanOf(body.points), o = [(x0 + x1) / 2, y0], order = [body, ...lines.filter((l) => l !== body).sort((a, b) => lines.indexOf(a) - lines.indexOf(b))];
@@ -260,7 +266,7 @@ function drawn(raw, name = color, on = null, held = null) {
   const line = simplify(raw); if (held?.fresh) backToPaper(held, { points: line, closed: kit.isClosed(line), color: name });
   const own = sheet.length ? null : on ? [on, line] : ownerOf(line, name), b = own?.[0]; if (b && !chosen) name = b.ops[0].color; if (b && name === b.ops[0].color && line.every((p) => solidAt(b, p))) name = contrast(name);
   if (b && b.ops.length < MOST_OPS) {
-    const op = { stroke: simplify(own[1].map((p) => local(b, p))), color: name }, ink = { points: line, color: name, of: b }, foot = b.d.foot, piece = perform(b.d, op); inked.add(ink); paint();
+    const op = { stroke: simplify((line.every((p) => solidAt(b, p)) ? blob({ points: line, closed: false }).points : own[1]).map((p) => local(b, p))), color: name }, ink = { points: line, color: name, of: b }, foot = b.d.foot, piece = perform(b.d, op); inked.add(ink); paint();
     piece.pop = 0.05; did(b, op); b.life.freeze({ look: [0, -0.4], sway: 0 }); b.script = settle(b, piece, b.d.foot - foot, [ink]); plop(); return;
   }
   const l = { points: line, color: name, closed: kit.isClosed(line) }; if (sheet.length && sheet.every((o) => apart(o, l))) rise(); sheet.push(l); inked.add(l); paint();
