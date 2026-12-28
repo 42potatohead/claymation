@@ -15,6 +15,7 @@
 
 ### Fixed
 - Pad Hop never started where the browser blocks storage, and showed no end card after a record run where storage is full. Both now work, and the best score lasts until the page is closed.
+- A mistyped scene path now prints one line with the missing path and exits 1 instead of Node's import stack. A scene that exists but has a syntax error still shows the full Node diagnostic. (#41)
 - A cartoon face could come out with big black lumps for eyes and a second pair of eyes on its hair. Big round eyes, touching ones and one that hangs over the edge of the face are now the eyes, with the pupils that were drawn in them.
 - An outline that was coloured in stayed a black lump with stripes on it. It now takes the colour it was filled with, and what was drawn inside stays on top.
 - A head drawn in open lines round big eyes stayed a bent wire. It is now a head.
