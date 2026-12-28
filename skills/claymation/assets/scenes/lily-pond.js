@@ -42,7 +42,18 @@ export function build({ THREE, kit, scene, camera, aspect }) {
   // --- The pond: a slab of blue clay with an uneven, hand-cut outline, sunk into a rolled rim of mud.
   const edge = (a) => 2.62 * (1 + 0.07 * Math.sin(2 * a + 0.6) + 0.045 * Math.sin(3 * a + 2.1) + 0.025 * Math.sin(5 * a + 0.3));
   const SX = 1.25, SZ = 0.78;
-  const pond = (x, y, z) => Math.max(Math.hypot(x, z) - edge(Math.atan2(z, x)), Math.abs(y - 0.05) - 0.06);
+  const C2 = Math.cos(0.6), S2 = Math.sin(0.6), C3 = Math.cos(2.1), S3 = Math.sin(2.1), C5 = Math.cos(0.3), S5 = Math.sin(0.3);
+  const pond = (x, y, z) => {
+    const r = Math.sqrt(x * x + z * z);
+    let e = 2.62 * (1 + 0.07 * S2 + 0.045 * S3 + 0.025 * S5);
+    if (r > 1e-12) {
+      const c = x / r, s = z / r, c2 = c * c - s * s, s2 = 2 * s * c;
+      const c3 = c * c2 - s * s2, s3 = s * c2 + c * s2;
+      const s5 = s2 * c3 + c2 * s3, c5 = c2 * c3 - s2 * s3;
+      e = 2.62 * (1 + 0.07 * (s2 * C2 + c2 * S2) + 0.045 * (s3 * C3 + c3 * S3) + 0.025 * (s5 * C5 + c5 * S5));
+    }
+    return Math.max(r - e, Math.abs(y - 0.05) - 0.06);
+  };
   const water = piece(pond, [-3, -0.05, -3, 3, 0.2, 3], 0x5fb3c9, { seed: 31, lumps: 0.6, dents: 4, detail: 22, material: { scale: 2.5, detail: 1.4, prints: 0.3, shine: 0.75 } });
   water.scale.set(SX, 1, SZ); scene.add(water);
   // The rim is one rolled snake of brown clay laid round the water, the way you'd make it by hand.

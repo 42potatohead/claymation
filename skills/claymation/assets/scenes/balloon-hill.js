@@ -84,7 +84,8 @@ export function build({ THREE, kit, scene, camera, aspect }) {
   // panels pressed together; a wicker basket hung on four ropes.
   const balloon = new THREE.Group();
   const envelope = op.blend(0.25, sd.sphere(0, 0, 0, 0.55), sd.drop(0, -0.78, 0, 0.12, 0.3, 0.6));
-  const slice = (sign) => (x, y, z) => sign * Math.sin(4 * Math.atan2(z, x)) * Math.hypot(x, z) / 4 + 0.006;
+  const wedge = op.inflate(op.intersect(sd.box(0, 0, 2, 4, 4, 2, 0), op.rotateY(sd.box(0, 0, -2, 4, 4, 2, 0), -Math.PI / 4)), -0.006);
+  const slice = (sign) => op.union(...[0, 1, 2, 3].map((k) => op.rotateY(wedge, (sign > 0 ? Math.PI / 4 : 0) + k * Math.PI / 2)));
   const B = [-0.62, -0.85, -0.62, 0.62, 0.62, 0.62];
   balloon.add(piece(op.intersect(envelope, slice(1)), B, 0xe5533d, { seed: 30, lumps: 0.5, dents: 2, detail: 80, floor: null }));
   balloon.add(piece(op.intersect(envelope, slice(-1)), B, 0xf6e7c8, { seed: 31, lumps: 0.5, dents: 2, detail: 80, floor: null }));
