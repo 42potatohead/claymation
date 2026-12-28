@@ -107,7 +107,8 @@ test('the site goes together, and its pages find every file they name', () => {
   for (const f of files) {
     const text = fs.readFileSync(path.join(out, f), 'utf8');
     const names = f.endsWith('.html') ? [...text.matchAll(/(?:href|src|poster)="(?![a-z]+:)([^"#$]+)[^"]*"/g)] : [...text.matchAll(/(?:from |import\()'(\.[^']+)'/g)];
-    for (const [, name] of names) { const to = path.join(out, path.dirname(f), name.replace(/[?&].*/, '')); if (!fs.existsSync(to)) missing.push(`${f}: ${name}`); }
+    // A page shown at any address (404.html) names its files from the top of the site, which GitHub Pages serves under /claymation/.
+    for (const [, name] of names) { const at = name.replace(/[?&].*/, ''), to = at.startsWith('/claymation/') ? path.join(out, at.slice('/claymation/'.length)) : path.join(out, path.dirname(f), at); if (!fs.existsSync(to)) missing.push(`${f}: ${name}`); }
   }
   assert.deepEqual(missing, []);
 });
