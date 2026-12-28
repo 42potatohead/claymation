@@ -57,3 +57,15 @@ test('Draw one for me looks unavailable while it is drawing, and comes back when
   assert.ok((await t.until(`!document.querySelector('#one').hasAttribute('aria-disabled')`, 120000)) >= 0, 'the button comes back');
   assert.match(await t.js(`document.querySelector('#say').textContent`), /is on the table$/); await t.close();
 });
+
+test('on a phone a finger lifts a sticker out of the box onto the clay, turns the pages of the box, and undo takes the sticker back', { skip, timeout: 180000 }, async () => {
+  const t = await page(), worn = `draw.beings.flatMap((b) => b.ops).filter((o) => o.sticker).map((o) => o.sticker).join()`, settled = () => t.until(`draw.beings.every((b) => !b.script && !b.after)`, 30000);
+  await t.size(390, 760, { mobile: true }); await t.js(`document.querySelector('#clear').click()`); await t.touch(circle(150, 420, 70)); assert.ok((await t.until(`draw.beings.length === 1 && !draw.beings[0].script`, 60000)) >= 0);
+  await t.js(`document.querySelector('#box').click()`);
+  const [x, y] = await t.js(`(() => { const r = document.querySelector('#tray [data-name=star]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`), to = await t.js(`draw.where(draw.beings[0], [0, 0.35])`), line = (a, b) => Array.from({ length: 13 }, (_, i) => a.map((v, k) => v + (b[k] - v) * i / 12));
+  await t.touch(line([x, y], [x - 120, y + 4])); assert.ok(await t.js(`document.querySelector('#tray').scrollLeft`) > 60, 'along the box it scrolls'); assert.equal(await t.js(worn), '');
+  await t.js(`document.querySelector('#tray').scrollLeft = 0`); await wait(900); await t.js(`document.querySelector('#tray').scrollLeft = 0`);
+  await t.touch(line([x, y], [to[0], to[1] + 46])); assert.equal(await t.js(worn), 'star'); await settled();
+  const [u, v] = await t.js(`draw.beings[0].d.stuck[0].at`); assert.ok(Math.hypot(u, v - 0.35) < 0.12, `it lies where it was let go: ${u}, ${v}`);
+  await t.js(`document.querySelector('#undo').click()`); assert.equal(await t.js(worn), ''); assert.deepEqual(t.logs, []); await t.close();
+});

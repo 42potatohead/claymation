@@ -360,3 +360,39 @@ test('an outline that was coloured in is a shape in that colour, and eyes in an 
   const bart = [line(go([-0.5, 0.1], [-0.5, 1.9], [0.5, 1.9]), 'mustard'), line(go([0.5, 1.88], [0.5, 0.1], [-0.45, 0.1]), 'mustard'), ...[-0.2, 0.25].map((x) => line(ring(0.2, 24, 1, 1.2).map(([a, b]) => [a + x, b]), 'mustard'))];
   const read = mend(bart, () => 'liquorice'); assert.ok(read[0].closed && read[0].points.length > 60); assert.equal(read.length, 3, 'a head and two eyes');
 });
+
+test('stickers: the page counts them in the order the kit has them, and the box has a picture of each in every colour', () => {
+  assert.deepEqual(scene.STICKER_NAMES, Object.keys(kit.STICKERS)); assert.equal(scene.STICKER_NAMES.length, 18, 'the pictures are 6 by 3: change scripts/stickers.mjs and draw.css too');
+  for (const c of ['own', ...Object.keys(scene.COLORS)]) assert.ok(fs.statSync(path.join(out, `draw/stickers/${c}.webp`)).size > 10000, c);
+});
+
+test('every sticker goes on every sort of body, bends with it, and comes off again', () => {
+  const bodies = [[{ points: ring(0.6) }], [{ points: [[0, 0.1], [0, 1.2]] }], SKETCHES.find((s) => s.name === 'somebody').lines.map((l) => ({ points: place(l) }))];
+  for (const [n, body] of bodies.entries()) {
+    const d = kit.doodle(body, { seed: 4 }), was = [d.height, d.width, d.eyes.length].join();
+    for (const name of scene.STICKER_NAMES) { d.stick({ sticker: name, ...kit.fitting(d, name) }); if (n) assert.ok(d.undo()); }
+    for (const p of [{ squash: 0.65, bend: 0.4 }, { twist: 0.4, sway: 1, step: 1, lift: 1 }, {}]) { d.pose(p); solid(d); }
+    if (!n) { const [a, b] = [d.stuck.find((s) => s.sticker === 'star'), d.stuck.find((s) => s.sticker === 'tophat')]; d.restick(a, { at: [0.1, 0.5], size: 0.2 }); d.unstick(b); solid(d); while (d.stuck.length) d.undo(); }
+    assert.equal([d.height, d.width, d.eyes.length].join(), was); d.dispose();
+  }
+});
+
+test('eyes and a mouth out of the box are the face: no second pair, no second mouth, and they can be taken back', () => {
+  const dot = (x) => ring(0.06, 14).map(([a, b]) => [a + x, b - 0.15]), drawn = [{ points: ring(0.6) }, { points: dot(-0.2), color: 0x111111, local: true }, { points: dot(0.2), color: 0x111111, local: true }, { points: [[-0.2, 0.5], [0, 0.42], [0.2, 0.5]], color: 0x111111, local: true }];
+  for (const lines of [drawn.slice(0, 1), drawn]) {
+    const d = kit.doodle(lines, { seed: 2 }), mouths = () => Object.values(d.mouths).filter((m) => m.mesh.visible).length + d.pieces.slice(1).filter((p) => p.path && p.mesh.visible).length;
+    assert.equal(d.eyes.length, 2); assert.equal(mouths(), 1);
+    d.stick({ sticker: 'smile', ...kit.fitting(d, 'smile') }); assert.equal(mouths(), 0); assert.equal(d.eyes.length, 2);
+    d.stick({ sticker: 'eye', at: [0, 0.8], size: 0.3 }); assert.equal(d.eyes.length, 1); assert.deepEqual(d.eyes[0].p.slice(0, 2), [0, 0.8]);
+    d.undo(); d.undo(); d.pose(); assert.equal(d.eyes.length, 2); assert.equal(mouths(), 1); d.dispose();
+  }
+});
+
+test('stickers travel in a link and in the code, and links from before there were any open as they did', () => {
+  const ops = [{ stroke: ring(0.6) , color: 'sky' }, { sticker: 'glasses', at: [0.1, 0.9], size: 0.7, turn: -0.4 }, { sticker: 'eye', at: [-0.2, 0.4], size: 0.2, turn: 0, color: 'leaf' }], [back] = decode(encode([{ seed: 9, ops }]));
+  assert.deepEqual(back.ops.map((o) => [o.sticker, o.color]), [[undefined, 'sky'], ['glasses', undefined], ['eye', 'leaf']]);
+  for (const i of [1, 2]) { assert.ok(Math.hypot(back.ops[i].at[0] - ops[i].at[0], back.ops[i].at[1] - ops[i].at[1]) < 0.003); assert.ok(Math.abs(back.ops[i].size - ops[i].size) < 0.005); assert.ok(Math.abs(back.ops[i].turn - ops[i].turn) < 0.013); }
+  assert.equal(encode([back]), encode([{ seed: 9, ops }])); assert.match(sceneCode([back]), /sticker: 'glasses', at: \[0\.\d+,0\.\d+\]/);
+  // a link made on 28 December 2026, before the box: a circle with a line on it and a dent
+  const old = '2BwMEDoLYW4Do2Xt5O3PZamu5WmUJEGE4nGE4GWUHpWu3W3PXS3t3eoDn3ILYWgYDbBfSccekd3fSQAE9FHd4AH0nHICa'; assert.equal(encode(decode(old)), old); assert.deepEqual(decode(old)[0].ops.map((o) => Object.keys(o)[0]), ['stroke', 'stroke', 'mark']);
+});

@@ -4,6 +4,10 @@ import type * as THREE from 'three';
 export type Point = [number, number];
 export interface FingerMark { r: number; depth: number; path: { p: [number, number, number]; n: [number, number, number] }[] }
 export interface PieceOfDoodle { kind: string; mesh: THREE.Mesh; /** How far it has swollen, 0 to 1. */ pop?: number; [key: string]: unknown }
+export type StickerName = 'eyes' | 'glasses' | 'nose' | 'moustache' | 'smile' | 'ears' | 'tophat' | 'bow' | 'star' | 'heart' | 'shades' | 'bunny' | 'crown' | 'tie' | 'flower' | 'shoes' | 'party' | 'eye';
+/** Where a ready-made piece goes, in the creature's own space. size is how wide it is, turn is in radians. */
+export interface StickerPlace { at: Point; size: number; turn?: number; color?: number }
+export interface Stuck extends StickerPlace { sticker: StickerName; /** How far it has settled, 1 when it has. */ pop: number; [key: string]: unknown }
 export interface DoodlePose {
   /** Height against its own: 0.7 is squashed, 1.2 stretched. The clay keeps its volume. */
   squash: number; bend: number; twist: number; lean: number; turn: number; x: number; y: number;
@@ -27,6 +31,15 @@ export interface Doodle {
   /** Pull a limb out of the body along a path. done melts it in. */
   pull(path: Point[], done?: boolean): void;
   mark(m: FingerMark): FingerMark;
+  /** Press a ready-made piece on: glasses, a hat, a star. Eyes and a mouth become its face. fitting() says where one belongs. */
+  stick(piece: StickerPlace & { sticker: StickerName }): Stuck;
+  restick(piece: Stuck, change?: Partial<StickerPlace>): void;
+  unstick(piece: Stuck): number;
+  stuck: Stuck[];
+  /** How far forward its clay is at (x, y), 0 where there is none. */
+  top(x: number, y: number): number;
+  /** The clay nearest to (x, y). */
+  nearest(x: number, y: number, inset?: number): Point;
   /** Call after changing a mark that is already on it. */
   remark(): void;
   /** Take back the last thing done. False when only the body is left. */
@@ -36,6 +49,11 @@ export interface Doodle {
   dispose(): void;
   [key: string]: unknown;
 }
+/** Where a ready-made piece belongs on this creature, and how big it is there. */
+export declare function fitting(d: Doodle, name: StickerName): Required<Pick<StickerPlace, 'at' | 'size' | 'turn'>>;
+/** One ready-made piece by itself, one unit wide. */
+export declare function sticker(name: StickerName, options?: { color?: number; seed?: number }): THREE.Group;
+export declare const STICKERS: Record<StickerName, { how: 'lay' | 'wear' | 'pair' | 'eyes'; color: number; frame: [number, number]; [key: string]: unknown }>;
 export declare const REST: DoodlePose;
 /** Whether a line ends near enough to where it began to be a filled shape. */
 export declare function isClosed(points: Point[]): boolean;

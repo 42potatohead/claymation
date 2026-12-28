@@ -8,6 +8,7 @@ import { COLORS, SET, view, perform, fall, aloft, bob } from '../scenes/doodle.j
 import { encode, decode, simplify, sceneCode } from './recipe.js';
 import { mend, colourIn, blob } from './mend.js';
 import { SKETCHES } from './sketches.js';
+import { stickerBox } from './stickers.js';
 import { thup, plop, squeak, setSound } from './sound.js';
 
 const $ = (s) => document.querySelector(s), doc = document.documentElement;
@@ -105,7 +106,7 @@ const anySeed = () => 1 + Math.floor(Math.random() * 250);
 function birth(ops, { seed = anySeed(), quick = false, lines, made } = {}) {
   if (beings.length >= MOST) moves.push(goHome(beings.find((q) => q.guest) ?? beings[0]));
   const d = made ?? kit.doodle([], { seed }), b = { d, seed, ops: [], life: kit.alive(d, { seed, calm: calm.matches }) };
-  for (const o of ops) { if (!made) perform(d, o); b.ops.push(o); }
+  for (const o of ops) { if (!made) { const s = perform(d, o); if (o.sticker) s.op = o; } b.ops.push(o); }
   const low = max(0, min(...ops[0].stroke.map((p) => p[1])) + d.foot);
   b.low = low; b.up = aloft(ops, d); stage.scene.add(d.group); beings.push(b);
   if (quick || calm.matches) { b.life.at[1] = b.up; wipe(lines); d.pose(); } else { for (const l of lines ?? []) l.of = b; d.group.visible = false; b.life.at[1] = low; b.script = arrive(b, low, lines); }   // not before its first pose
@@ -277,18 +278,18 @@ function undo() {
   if (sheet.length) { busyDrawing(); wipe([sheet.pop()]); plop(); rest(); store(); return; }
   if (history.at(-1)?.cleared) { const { who, guest } = history.pop().cleared; history = who.map(({ seed, ops }, i) => { const b = birth(ops, { seed, quick: true }); b.guest = guest[i]; return { b, made: true }; }).filter(({ b }) => !b.guest); plop(); fit(); store(); refresh(); return; }
   const last = history.pop(); if (!last || !beings.includes(last.b)) return last && undo();
-  plop(); if (last.made) leave(last.b); else { last.b.d.undo(); last.b.ops.pop(); last.b.script = settle(last.b, null, 0); }
+  plop(); box.let(); if (last.back) last.back(); else if (last.made) leave(last.b); else { last.b.d.undo(); last.b.ops.pop(); last.b.script = settle(last.b, null, 0); }
   if (beings.length) fit(); store(); refresh();
 }
 
 // ---- the hand
 const EYES = new THREE.Vector3();
 let hand = null, pointer = null, seenPointer = 0;
-const things = () => beings.flatMap((b) => [...b.d.pieces.map((p) => p.mesh), ...b.d.eyes.map((e) => e.group)]);
+const things = () => beings.flatMap((b) => [...b.d.pieces.map((p) => p.mesh), ...b.d.eyes.map((e) => e.group), ...b.d.stuck.flatMap((s) => s.lumps.map((l) => l.mesh))]);
 function touched(e) {
   aim(e); const hit = ray.intersectObjects(things(), true)[0]; if (!hit) return null;
-  const b = beings.find((q) => { let o = hit.object; while (o) { if (o === q.d.group) return true; o = o.parent; } return false; });
-  return { ...hit, b, piece: hit.object.userData.piece };
+  let stuck; const b = beings.find((q) => { let o = hit.object; while (o) { stuck ??= o.userData.stuck; if (o === q.d.group) return true; o = o.parent; } return false; });
+  return { ...hit, b, piece: hit.object.userData.piece, stuck };
 }
 // The same spot on the clay at rest, before it was bent into this pose: marks belong to the clay, not to the pose.
 function atRest({ face, piece, point, object }) {
@@ -300,7 +301,7 @@ function atRest({ face, piece, point, object }) {
 function smooth(b, { r, path: [{ p }] }) {
   for (const op of b.ops.filter((o) => o.mark && hypot(...o.mark.path[0].p.map((v, k) => v - p[k])) < r * 1.7)) {
     const same = (m) => m?.path === op.mark.path, at = b.d.marks.findIndex(same); if (at < 0) continue;
-    b.d.marks.splice(at, 1); b.d.done.splice(b.d.done.findIndex((o) => same(o.mark)), 1); b.ops.splice(b.ops.indexOf(op), 1); history.splice(history.findLastIndex((q) => q.b === b && !q.made), 1);
+    b.d.marks.splice(at, 1); b.d.done.splice(b.d.done.findIndex((o) => same(o.mark)), 1); b.ops.splice(b.ops.indexOf(op), 1); history.splice(history.findLastIndex((q) => q.b === b && !q.made && !q.back), 1);
   }
 }
 function poke(e, h) {
@@ -336,7 +337,7 @@ function pull(moves) {
 function* ease(b, mark, to) { for (let i = 0; i < 9 && !b.gone; i++) { mark.depth += (to - mark.depth) * 0.36; if (i === 8) mark.depth = to; b.d.remark(); yield; } }
 // Once per pose while a hand is on the clay: work the clay itself, which costs too much to do for every move.
 const work = () => {
-  if (!hand || hand.kind === 'draw') return;
+  if (!hand || hand.kind === 'draw') return; if (hand.kind === 'sticker') return box.work(hand);
   const { b, mark } = hand;
   if (hand.kind === 'press') { 
     hand.age++; const d = min(mark.most, mark.r * (0.32 + hand.age * 0.03)); if (d !== mark.depth || hand.dirty) { mark.depth = d; b.d.remark(); }
@@ -351,7 +352,7 @@ const work = () => {
 let held = false;
 const moving = (b) => b.script && !b.hangs;
 const letGo = () => { if (held) { held = false; run(); } };
-const step = live.update; live.update = (...a) => { sculptOn(40); if (crowded && !moves.length && (rested() || calm.matches)) seeAll(); work(); for (const b of beings) if (b.up && !b.script && !calm.matches) b.life.at[1] = bob(b.up, floats++ / beings.length); dry(); look(); company(); step(...a); if (hand?.kind === 'draw' && !moves.length && !beings.some(moving)) { held = true; stage.pause(); } };
+const step = live.update; live.update = (...a) => { sculptOn(40); box.follow(); if (crowded && !moves.length && (rested() || calm.matches)) seeAll(); work(); for (const b of beings) if (b.up && !b.script && !calm.matches) b.life.at[1] = bob(b.up, floats++ / beings.length); dry(); look(); company(); step(...a); if (hand?.kind === 'draw' && !moves.length && !beings.some(moving)) { held = true; stage.pause(); } };
 
 // Left alone together they do things to each other: one starts, and the other answers a beat later.
 let quiet = 40, turn = 0, floats = 0;
@@ -378,7 +379,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (e.button || hand) return;
   canvas.setPointerCapture(e.pointerId); pointer = e; seenPointer = performance.now(); begin(); hush(); lieDown();
   const held = sheet.length ? null : waiting(onSheet(e)), h = sheet.length || held ? null : touched(e);                                   // a drawing that is not finished goes on, whoever is behind it
-  busyDrawing(); if (h) h.b.guest = false;
+  busyDrawing(); if (h) h.b.guest = false; box.let(); if (h?.stuck) { hand = box.grab(e, h); return; }
   const eye = h && !h.piece && h.b.ops.length < MOST_OPS ? h.b : null;                  // a tap on an eye is a poke in it, a line from there is a drawing
   if (h && !eye && h.b.ops.length < MOST_OPS) return poke(e, h);
   for (const b of beings) if (!moving(b)) b.life.freeze({ sway: 0, squash: 1 });
@@ -393,6 +394,7 @@ canvas.addEventListener('pointermove', (e) => {
   const moves = eventsOf(e);
   if (hand.kind === 'press') return press(e, moves);
   if (hand.kind === 'pull') return pull(moves);
+  if (hand.kind === 'sticker') return box.move(hand, e);
   for (const m of moves) { const p = onSheet(m), l = hand.points.at(-1); if (hypot(p[0] - l[0], p[1] - l[1]) > 0.012) hand.points.push([p[0], max(-0.35, p[1])]); }
   paint();
 });
@@ -409,7 +411,7 @@ function let_go(e) {
     const [x, y] = h.points[0], r = sheet.length ? 0.05 : 0.17, up = sheet.length ? y : max(y, r);
     if (!onSomebody(h.points)) return drawn(Array.from({ length: 18 }, (_, i) => [x + Math.cos(i * 0.37) * r, up + Math.sin(i * 0.37) * r])); paint(); if (sheet.length) rest(); return;
   }
-  const { b } = h; b.life.hold = null;
+  const { b } = h; b.life.hold = null; if (h.kind === 'sticker') return box.drop(h);
   if (h.kind === 'press') {
     const now = performance.now(), { most, ...mark } = h.mark; b.poked = now - (b.last ?? 0) < 2600 ? b.poked + 1 : 1; b.last = now;
     mark.depth = +min(h.mark.depth * 0.4, mark.r * 0.14).toFixed(3); did(b, { mark }); moves.push(ease(b, h.mark, mark.depth));
@@ -427,7 +429,7 @@ function look() {
 
 // ---- the tools
 const say = (t) => { $('#say').textContent = t; };
-function choose(name, quietly) { color = name; if (!quietly) { chosen = picked = true; lifted = performance.now(); if (sheet.length) rest(); plop(); say(`${name} clay`); } for (const b of lumps.children) { b.setAttribute('aria-checked', String(b.dataset.color === name)); b.tabIndex = b.dataset.color === name ? 0 : -1; } doc.style.setProperty('--now', css(name)); layPalette(); refresh(); }
+function choose(name, quietly) { color = name; if (!quietly) { box.tint(name); chosen = picked = true; lifted = performance.now(); if (sheet.length) rest(); plop(); say(`${name} clay`); } for (const b of lumps.children) { b.setAttribute('aria-checked', String(b.dataset.color === name)); b.tabIndex = b.dataset.color === name ? 0 : -1; } doc.style.setProperty('--now', css(name)); layPalette(); refresh(); }
 for (const name of Object.keys(COLORS)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.color = name; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', name); b.onclick = () => { begin(); choose(name); }; lumps.append(b); }
 lumps.addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const all = [...lumps.children], b = all[(all.findIndex((q) => q.dataset.color === color) + d + all.length) % all.length]; b.focus(); b.click(); });
 $('#undo').onclick = undo;
@@ -452,8 +454,16 @@ const tell = () => { if (noting) return; const mine = history.length, at = doc.c
 const hush = () => { if (noting) { clearTimeout(noting); noting = 0; tell(); } };
 let begun = false; function begin() { if (begun) return; begun = true; doc.classList.add('begun'); }
 
+// The box of ready-made pieces is a file of its own. This is all of the page it can reach.
+const box = stickerBox({
+  kit, canvas, toScreen, onSheet, unit, local, beings, birth, stand, did, note, say, begin, plop, squeak, refresh, room, calm,
+  colour: () => color, last: () => history.findLast((h) => beings.includes(h.b))?.b, full: (b) => b.ops.length >= MOST_OPS, crowd: () => beings.length >= MOST && !beings.some((b) => b.guest),
+  remember(b, back) { b.fresh = null; history.push({ b, back }); fit(); store(); }, watch(e) { pointer = e; seenPointer = performance.now(); },
+  finish() { busyDrawing(); if (sheet.length) rise(); sculptOn(); }, settle(b, piece, from) { b.script = settle(b, piece, from); },
+});
+
 // for scripts/draw-reel.mjs and the console
-window.draw = { stage, beings, kit, birth, drawn, recipe, where: (b, [x, y]) => toScreen(x + b.d.origin[0], y - b.d.foot), get hand() { return hand; }, get sheet() { return sheet; } };
+window.draw = { stage, box, beings, kit, birth, drawn, recipe, where: (b, [x, y]) => toScreen(x + b.d.origin[0], y - b.d.foot), get hand() { return hand; }, get sheet() { return sheet; } };
 
 // ---- a drawing that makes itself, line by line: the first thing on the page, and "Draw one for me"
 let next = Math.floor(Math.random() * SKETCHES.length), drawingOne = false;

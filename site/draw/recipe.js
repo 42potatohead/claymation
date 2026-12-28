@@ -1,7 +1,7 @@
 // Creatures as a short string for a link: a version, then packed bytes. Points are 12 bits, which on this table is a
 // fiftieth of a finger. The hash never reaches a server. The order of COLORS is part of the format: add to its end.
 import { webPage } from '../webpage.js';
-import { COLORS } from '../scenes/doodle.js';
+import { COLORS, STICKER_NAMES } from '../scenes/doodle.js';
 
 const NAMES = Object.keys(COLORS), VERSION = '2';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -23,12 +23,15 @@ export function simplify(p, eps = 0.007) {
   return (out.length > 200 ? simplify(p, eps * 1.6) : out).map(([x, y]) => [u12(q12(x)), u12(q12(y))]);
 }
 
-const KIND = ['stroke', 'limb', 'mark'];
+// A ready-made piece is its place in STICKER_NAMES, counted from 1, then where it is, its size and its turn. Colour 31 is
+// the piece's own. Pages from before there were any read such a link as no drawing.
+const KIND = ['stroke', 'limb', 'mark', 'sticker'], OWN = 31, ROUND = Math.PI * 2;
 export function encode(who) {
   const out = [], pair = (a, b) => { const n = (q12(a) << 12) | q12(b); out.push(n >> 16, (n >> 8) & 255, n & 255); };
   for (const { seed, ops } of who) {
     out.push(seed & 255, ops.length);
     for (const o of ops) {
+      if (o.sticker) { out.push((3 << 5) | (o.color ? NAMES.indexOf(o.color) : OWN), STICKER_NAMES.indexOf(o.sticker) + 1); pair(...o.at); out.push(Math.max(1, Math.round(clamp(o.size / 2, 0, 1) * 255)), Math.round((o.turn ?? 0) / ROUND * 256) & 255); continue; }
       const k = o.stroke ? 0 : o.limb ? 1 : 2, pts = o.stroke ?? o.limb ?? o.mark.path;
       out.push((k << 5) | Math.max(0, NAMES.indexOf(o.color)), pts.length);
       if (k < 2) for (const [x, y] of pts) pair(x, y);
@@ -49,7 +52,10 @@ export function decode(text) {
       const seed = next() || 1, n = next(), ops = [];
       for (let k = 0; k < n; k++) {
         const head = next(), count = next(), kind = KIND[head >> 5], color = NAMES[head & 31];
-        if (!kind || !color || !count) return null;
+        if (kind === 'sticker' && STICKER_NAMES[count - 1] && (color || (head & 31) === OWN)) {
+          const at = pair(), size = Math.max(1, next()) / 255 * 2, t = next(); ops.push({ sticker: STICKER_NAMES[count - 1], at, size, turn: (t > 127 ? t - 256 : t) / 256 * ROUND, ...(color && { color }) }); continue;
+        }
+        if (!kind || kind === 'sticker' || !color || !count) return null;
         if (kind !== 'mark') { ops.push({ [kind]: Array.from({ length: count }, pair), ...(kind === 'stroke' ? { color } : {}) }); continue; }
         const r = Math.max(0.02, next() / 255 * 0.5), depth = next() / 255 * 0.25;
         ops.push({ mark: { r, depth, path: Array.from({ length: count }, () => { const [x, y] = pair(), [z] = pair(), ny = next() / 255 * 2 - 1, a = (next() / 255 - 0.5) * Math.PI * 2, h = Math.sqrt(Math.max(0, 1 - ny * ny)); return { p: [x, y, z], n: [Math.sin(a) * h, ny, Math.cos(a) * h] }; }) } });
@@ -63,7 +69,7 @@ export function decode(text) {
 
 const people = (who) => {
   const q = (v) => +v.toFixed(3), xy = (p) => JSON.stringify(p.map((a) => a.map(q)));
-  const line = (o) => (o.stroke ? `{ stroke: ${xy(o.stroke)}, color: '${o.color}' }` : o.limb ? `{ limb: ${xy(o.limb)} }`
+  const line = (o) => (o.stroke ? `{ stroke: ${xy(o.stroke)}, color: '${o.color}' }` : o.limb ? `{ limb: ${xy(o.limb)} }` : o.sticker ? `{ sticker: '${o.sticker}', at: ${JSON.stringify(o.at.map(q))}, size: ${q(o.size)}, turn: ${q(o.turn ?? 0)}${o.color ? `, color: '${o.color}'` : ''} }`
     : `{ mark: { r: ${q(o.mark.r)}, depth: ${q(o.mark.depth)}, path: ${JSON.stringify(o.mark.path.map(({ p, n }) => ({ p: p.map(q), n: n.map(q) })))} } }`);
   return who.map((w) => `    { seed: ${w.seed}, ops: [\n${w.ops.map((o) => `      ${line(o)},`).join('\n')}\n    ] },`).join('\n');
 };

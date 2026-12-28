@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Added
+- A box of clay stickers on the front page: eyes, glasses, noses, moustaches, hats, ears, ties, shoes, stars, hearts and more. Drag one onto a creature, or tap it and it goes where it belongs. It is real clay that bends and hops along, sticker eyes and mouths become the face, and stickers travel in the link and the film. Links from before still open as they were.
+- `d.stick()`, `kit.fitting()` and `kit.sticker()` do the same in code, for any creature made with `kit.doodle()`.
 - `render.mjs --clear` leaves out the paper behind a scene, so a still or a WebP is see-through round the clay. The title of the README is made with it, from `scripts/title.js`.
 
 ### Changed
