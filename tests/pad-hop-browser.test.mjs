@@ -17,8 +17,10 @@ async function play(init) {
   t.listen('Fetch.requestPaused', ({ requestId, request }) => t.send('Fetch.fulfillRequest', { requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'text/javascript' }, { name: 'access-control-allow-origin', value: '*' }], body: fs.readFileSync(path.join(root, 'node_modules/three', request.url.replace(cdn, ''))).toString('base64') }));
   await t.send('Fetch.enable', { patterns: [{ urlPattern: 'https://cdn.jsdelivr.net/npm/three@*' }] });
   await t.go(`http://127.0.0.1:${srv.address().port}/assets/games/pad-hop/`, { init });
-  // Hop forward without looking until the frog misses a pad.
-  assert.ok((await t.until(`(dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowUp' })), /Splash|reeds/.test(document.querySelector('#card h1')?.textContent))`, 40000, 150)) >= 0, `the end card comes up: ${JSON.stringify(t.logs)}`);
+  // Hop forward without looking, run after run, until one gets past the first row and its card says so. Two seconds
+  // between presses leave time for the card: it comes up 0.7 s after a fall, and a press from 0.6 s on starts a new run.
+  const hop = `(/best yet/.test(document.querySelector('#card')?.textContent) || (dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowUp' })), false))`;
+  assert.ok((await t.until(hop, 120000, 2000)) >= 0, `the end card of a record run comes up: ${JSON.stringify(t.logs)}`);
   const best = Number(await t.js(`document.querySelector('#best').textContent`));
   const errors = t.logs.filter(([kind]) => kind === 'exception');
   await t.close();
