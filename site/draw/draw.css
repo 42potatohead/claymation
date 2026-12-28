@@ -46,7 +46,7 @@ h1 { margin: 0; font-weight: 900; font-stretch: 62.5%; font-size: min(8.3vw, 17s
 .hint { position: absolute; left: 0; right: 0; bottom: 96px; margin: 0; text-align: center; font-weight: 800; font-stretch: 75%; font-size: 25px; pointer-events: none; }
 @media (min-width: 1260px) { .hint { bottom: 25px; left: 43%; right: 32.5%; font-size: 23px; white-space: nowrap; } }          /* between the clay and the buttons, clear of everybody's feet */
 .acts { display: flex; align-items: center; gap: 4px 22px; } .acts button { white-space: nowrap; min-height: 46px; font-weight: 700; } .acts button:hover:not(:disabled) { text-decoration: underline; text-underline-offset: .25em; text-decoration-thickness: 2px; }
-.acts button:disabled { opacity: .35; cursor: default; }
+.acts button:disabled, .acts button[aria-disabled=true] { opacity: .35; cursor: default; text-decoration: none !important; }
 .acts #keep, .go { background: var(--ink); color: #fbf5ea; padding: 0 22px; border-radius: 10px; font-weight: 800; min-height: 48px; }
 .acts #keep:disabled { visibility: hidden; } .acts #keep:hover, .go:hover { background: #000; }
 @media (max-width: 1000px) and (min-aspect-ratio: 1/1) { .lumps button { width: 42px; } .acts .wide { display: none; } }
@@ -70,7 +70,22 @@ footer { border-top: 2px solid var(--edge); padding: 26px var(--side) 40px; disp
 dialog { border: 0; padding: 0; background: none; color: var(--ink); width: 100%; height: 100%; max-width: none; max-height: none; } dialog::backdrop { background: #2b2422d9; }
 .card { position: absolute; inset: 0; margin: auto; width: min(1000px, calc(100vw - 28px)); height: fit-content; max-height: calc(100svh - 28px); overflow: auto; display: grid; grid-template-columns: 1.22fr 1fr; background: var(--paper); border-radius: 14px; }
 .shot { min-width: 0; position: relative; display: flex; flex-direction: column; } .places { background: var(--edge); } #screen { position: relative; aspect-ratio: 1; overflow: hidden; } #screen canvas { width: 100%; height: 100%; display: block; }
-#shelf[data-wait] #screen::after { content: attr(data-wait); position: absolute; inset: 0; display: grid; place-items: center; font-weight: 700; color: var(--soft); }
+/* While the set is made: three lumps of clay hop in turn, on twos like everything else here, over a faded picture of
+   what was drawn. Only transform moves, so they keep hopping while the page is busy building. */
+.making { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 4px; padding: 24px; text-align: center; background: #f3e7d3e0; } .making[hidden] { display: none; }
+.making p { margin: 0; } #makingSay { font-weight: 900; font-stretch: 70%; font-size: clamp(26px, 3.4vw, 38px); line-height: 1.05; max-width: 14ch; text-wrap: balance; }
+#makingSay:lang(th) { line-height: 1.35; font-stretch: 100%; } .making .count { min-height: 1.5em; font-weight: 650; color: var(--soft); font-variant-numeric: tabular-nums; } .making .slow { max-width: 28ch; font-size: 15px; line-height: 1.4; color: var(--soft); } .making .slow:empty { display: none; }
+.making .go { margin-top: 14px; }
+.lumps3 { display: flex; align-items: flex-end; gap: 16px; height: 78px; margin-bottom: 16px; }
+.lumps3 i { width: 32px; height: 30px; border-radius: 52% 48% 46% 54% / 58% 54% 46% 42%; background: radial-gradient(circle at 34% 30%, #fff7 0 14%, #fff0 38%), var(--c); box-shadow: inset -4px -5px 0 #0000001f; transform-origin: 50% 100%; animation: hop 1s steps(1) infinite; }
+.lumps3 i:nth-child(1) { --c: #db3f28; } .lumps3 i:nth-child(2) { --c: #eea64a; animation-delay: -.66s; } .lumps3 i:nth-child(3) { --c: #4f8fd0; animation-delay: -.33s; }
+@keyframes hop {
+  0% { transform: scale(1.22, .78); } 8.3% { transform: translateY(-14px) scale(.9, 1.12); } 16.6% { transform: translateY(-34px) scale(.96, 1.04) rotate(-6deg); } 25% { transform: translateY(-42px) rotate(4deg); }
+  33.3% { transform: translateY(-30px) scale(.95, 1.06); } 41.6% { transform: translateY(-8px) scale(.92, 1.1); } 50% { transform: scale(1.26, .74); } 58.3% { transform: scale(1.06, .94); } 66.6%, 100% { transform: none; }
+}
+#shelf[data-state=failed] .lumps3 i { animation: none; transform: scale(1.35, .55); }
+/* While the page itself builds the set the lumps hold still, so that drawing them is no extra work for a slow graphics chip. */
+#shelf[data-step=light] .lumps3 i { animation-play-state: paused; }
 #recast { align-self: flex-start; min-height: 48px; padding: 0 14px; font-size: 16px; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .25em; text-decoration-color: #2b242244; } #recast:hover { text-decoration-color: currentColor; } #recast[hidden] { display: none; }
 #lost { margin: 0; padding: 0 14px 10px; font-size: 15px; line-height: 1.4; color: var(--soft); } #lost:empty { display: none; }
 #spell { display: flex; align-items: center; gap: 12px; padding: 10px 14px; font-weight: 700; } #spell[hidden] { display: none; } #spell span { white-space: nowrap; }
@@ -96,5 +111,5 @@ dialog { border: 0; padding: 0; background: none; color: var(--ink); width: 100%
   .table { --h: max(300px, calc(100svh - 28px)); } header { padding-top: 4px; padding-bottom: 0; font-size: 15px; } .say { top: 54px; } h1 { font-size: 14.5svh; } .say .what, .acts .wide { display: none; } .acts { gap: 4px 14px; font-size: 15px; } .acts #keep { padding: 0 14px; min-height: 44px; } .bench { gap: 8px; } .hint { bottom: auto; top: 58px; left: 55%; font-size: 18px; } .bench { padding-bottom: 4px; } .lumps { gap: 0; } .lumps button { width: 38px; height: 44px; }
 }
 @media (max-width: 640px) { .wide { display: none !important; } .card { grid-template-columns: minmax(0, 1fr); } .places span { font-size: min(15px, 3.7vw); } .take { padding: 18px 22px; } .take h2 { font-size: 40px; margin-bottom: 6px; } .note { min-height: 1.5em; } }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; animation-duration: 1ms !important; animation-delay: 0s !important; } }
+@media (prefers-reduced-motion: reduce) { .lumps3 i { animation: none !important; } html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; animation-duration: 1ms !important; animation-delay: 0s !important; } }
 @media (max-aspect-ratio: 1/1) and (max-height: 600px) { .hint { display: none; } }

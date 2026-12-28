@@ -18,3 +18,10 @@ for (const d of ['draw', 'playground', 'showcase']) copy(`site/${d}`, d);
 for (const f of fs.readdirSync(path.join(out, 'showcase'))) if (f.endsWith('.mjs')) fs.rmSync(path.join(out, 'showcase', f));
 execFileSync(process.execPath, [path.join(repo, 'site/share.mjs'), out], { stdio: 'inherit' });
 ownThree(repo, out, fresh(out));
+// Every page wears the front page's clay face. Without an icon of its own a browser asks the server for /favicon.ico,
+// which is not there.
+const icon = fs.readFileSync(path.join(out, 'index.html'), 'utf8').match(/<link rel="icon"[^>]*>/)[0];
+for (const f of fs.readdirSync(out, { recursive: true }).filter((f) => f.endsWith('.html'))) {
+  const page = path.join(out, f), html = fs.readFileSync(page, 'utf8');
+  if (!html.includes('rel="icon"') && /<head>/.test(html)) fs.writeFileSync(page, html.replace(/<head>\n?/, (h) => `${h}  ${icon}\n`));
+}

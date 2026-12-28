@@ -23,8 +23,10 @@ export function sceneOf({ place, who, say }, show, kit, work) {
 }
 
 // Everything a job needs sculpted. Nothing is drawn, so this runs where there is no page.
-export async function sculptAll(job, kit) {
-  const work = { pieces: [] }, { meta, build } = sceneOf(job, await PLACES[job.place]?.(), kit, work), { width, height } = SHAPE;
+export async function sculptAll(job, kit, made = () => {}) {
+  const pieces = [], work = { pieces };
+  Object.defineProperty(pieces, 'push', { value: (...p) => { const n = Array.prototype.push.apply(pieces, p); made(n); return n; } });   // so the page can count them as they come
+  const { meta, build } = sceneOf(job, await PLACES[job.place]?.(), kit, work), { width, height } = SHAPE;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, width / height, 0.25, 80), set = kit.claySet(scene, { ...meta.set, light: meta.light });
   build({ THREE, kit, scene, camera, set, renderer: null, aspect: width / height, width, height, headless: false, meta });
   return work.pieces;

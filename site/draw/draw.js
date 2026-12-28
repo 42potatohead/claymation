@@ -458,15 +458,16 @@ function room(w) {                                    // a gap that is wide enou
   const left = lo + h, right = h - hi; return left >= right ? max(lo - w / 2 - 0.15, min(lo - w / 2 - 0.15, -h + left / 2)) : min(hi + w / 2 + 0.15, max(hi + w / 2 + 0.15, h - right / 2));
 }
 $('#one').onclick = async () => {
-  if (drawingOne) return; begin(); drawingOne = true;
+  if (drawingOne) return; begin(); drawingOne = true; $('#one').setAttribute('aria-disabled', 'true');                  // looks pressed until the drawing is done
   const { name, lines } = SKETCHES[next++ % SKETCHES.length], names = Object.keys(COLORS), h = 1.35, x = room(h); say(`Drawing ${name}`); if (Math.abs(x) + h / 2 + 0.1 > half()) { stepBack(Math.abs(x) + h / 2 + 0.1); await new Promise((q) => setTimeout(q, calm.matches ? 50 : 620)); }
   const worn = beings.map((b) => b.ops[0].color); if (!chosen || worn.includes(color)) color = names.slice(0, 6).find((n) => !worn.includes(n)) ?? color;
   for (const [i, line] of lines.entries()) {
+    busyDrawing();                                    // the clay waits for the last line, however long a slow phone takes over each one
     const p = lineOf(line, x, h), c = i ? names[(names.indexOf(color) + (i > 1 && lines.length > 3 ? 2 : 1)) % 6] : color; color = c;
     if (!calm.matches) for (let k = 3; k <= p.length; k += 5) { const l = { points: p, color: c, upTo: k }; inked.add(l); paint(); inked.delete(l); await new Promise((r) => setTimeout(r, 28)); }
     drawn(p, c); await new Promise((r) => setTimeout(r, calm.matches ? 0 : 160));
   }
-  drawingOne = false; say(`${name[0].toUpperCase()}${name.slice(1)} is on the table`);
+  drawingOne = false; $('#one').removeAttribute('aria-disabled'); say(`${name[0].toUpperCase()}${name.slice(1)} is on the table`);
 };
 for (const b of document.querySelectorAll('[data-copy]')) b.onclick = async () => { const el = $(b.dataset.copy); try { await navigator.clipboard.writeText(el.textContent); b.textContent = 'Copied'; } catch { getSelection().selectAllChildren(el); b.textContent = 'Selected'; } setTimeout(() => { b.textContent = 'Copy'; }, 1600); };
 const films = new IntersectionObserver((list) => { for (const { target: v, isIntersecting } of list) { if (isIntersecting && !calm.matches) v.play().catch(() => {}); else v.pause(); } }, { threshold: 0.4 });
@@ -486,4 +487,4 @@ canvas.addEventListener('webglcontextlost', () => setTimeout(() => { if (stage.r
 let seen = true, open = false;
 const run = () => (seen && !open && !held ? stage.play() : stage.pause());
 new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }).observe(table); run();
-import('./keep.js').then((m) => { keeper = m.keep({ finish() { rise(); sculptOn(); }, recipe: () => { const mine = beings.filter((b) => !b.guest); return (mine.length ? cast(mine) : beings).map(({ seed, ops }) => ({ seed, ops })); }, encode, sceneCode, kit, given, still() { stage.redraw(); return canvas; }, setOpen(v) { open = v; run(); } }); keeper.drawnOn(); });
+import('./keep.js').then((m) => { keeper = m.keep({ finish() { rise(); sculptOn(); }, recipe: () => { const mine = beings.filter((b) => !b.guest); return (mine.length ? cast(mine) : beings).map(({ seed, ops }) => ({ seed, ops })); }, encode, sceneCode, kit, given, still() { stage.redraw(); const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = canvas.width; c.height = canvas.height; g.drawImage(canvas, 0, 0); g.drawImage(ink, 0, 0, c.width, c.height); return c; }, focus() { const mine = beings.filter((b) => !b.guest), all = mine.length ? mine : beings; if (!all.length) return null; const xs = all.flatMap(extent), [x, y] = toScreen((min(...xs) + max(...xs)) / 2, all.reduce((s, b) => s + b.d.origin[1] + b.d.foot + b.d.height / 2, 0) / all.length); return [x / canvas.clientWidth, y / canvas.clientHeight]; }, setOpen(v) { open = v; run(); } }); keeper.drawnOn(); });

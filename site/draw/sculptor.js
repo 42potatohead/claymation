@@ -8,6 +8,7 @@ import { sculptAll } from './places.js';
 
 onmessage = async ({ data }) => {
   // No answer would leave the page waiting. Without a list it sculpts for itself.
-  const pieces = await sculptAll(data, { ...claykit, ...claytext, ...claydoodle, alive, ACTS }).catch((e) => { console.error(e); return []; });
+  // Each piece is counted out loud as it is made, so the page can show that the clay is still moving.
+  const pieces = await sculptAll(data, { ...claykit, ...claytext, ...claydoodle, alive, ACTS }, (made) => postMessage({ made })).catch((e) => { console.error(e); return []; });
   postMessage(pieces, pieces.flatMap((p) => [...Object.values(p.attributes), p.index].map((a) => a.buffer)));
 };

@@ -104,7 +104,8 @@
   <div class="card">
     <button type="button" class="cross" id="cross" aria-label="Close">×</button>
     <div class="shot">
-      <div class="frame"><div id="screen"></div></div>
+      <div class="frame"><div id="screen"></div>
+        <div class="making" id="making" hidden><span class="lumps3" aria-hidden="true"><i></i><i></i><i></i></span><p id="makingSay"></p><p class="count" id="makingCount" aria-hidden="true"></p><p class="slow" id="makingSlow"></p><button type="button" class="go" id="retry" hidden>Try again</button></div></div>
       <fieldset class="places"><legend class="sr">Where they perform</legend>
         <label><input type="radio" name="place" value="pond" checked><span>In a pond</span></label><label><input type="radio" name="place" value="hill"><span>On a hill</span></label><label><input type="radio" name="place" value="hello"><span>With words</span></label><label><input type="radio" name="place" value="paper"><span>On paper</span></label>
       </fieldset>
@@ -112,7 +113,7 @@
       <button type="button" id="recast" hidden>Swap who is in front</button>
     </div>
     <div class="take">
-      <h2 id="shelfName" tabindex="-1">Your film is ready.</h2>
+      <h2 id="shelfName" tabindex="-1">Your film is ready.</h2><p class="sr" id="filmState" role="status"></p>
       <button type="button" class="go" id="saveFilm">Save the film</button>
       <button type="button" id="savePicture">Save a picture</button>
       <button type="button" id="copyLink">Copy the link</button>

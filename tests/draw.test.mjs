@@ -286,6 +286,27 @@ test('a worker can sculpt a film ahead of the page, which then builds the very s
   const other = { from: structuredClone(from.slice(3)) }; assert.deepEqual(build(other).map((p) => p.count), alone.map((p) => p.count)); assert.equal(other.from, null, 'a list of something else is put aside');
 });
 
+test('the worker counts the pieces out as it makes them, so the card can show the clay is still moving', async () => {
+  const home = path.join(out, fs.readdirSync(out).find((f) => f.startsWith('worker-'))), { sculptAll } = await load(path.join(home, 'draw/places.js'));
+  const [a, b, c, e] = await Promise.all(['claykit', 'claytext', 'claydoodle', 'clayalive'].map((f) => load(path.join(home, `lib/${f}.js`)))), kit = { ...a, ...b, ...c, alive: e.alive, ACTS: e.ACTS };
+  const told = [], pieces = await sculptAll({ place: 'paper', who: [{ seed: 2, ops: [{ stroke: ring(0.4), color: 'mustard' }] }] }, kit, (n) => told.push(n));
+  assert.ok(pieces.length > 2); assert.deepEqual(told, pieces.map((_, i) => i + 1));
+  assert.equal(structuredClone(pieces).length, pieces.length, 'what goes back to the page carries no counter');
+});
+
+test('a gift card says every step of making the film in its own language', async () => {
+  const { GIFT } = await load(path.join(out, 'draw/gift.js')), keys = Object.keys(GIFT.th);
+  for (const step of ['making', 'light', 'pieces', 'slow', 'ready', 'failed', 'retry', 'later']) assert.ok(keys.includes(step), step);
+  for (const [lang, words] of Object.entries(GIFT)) { assert.deepEqual(Object.keys(words).sort(), [...keys].sort(), lang); assert.ok(words.pieces.includes('#'), lang); }
+  const page = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
+  for (const id of ['making', 'makingSay', 'makingCount', 'makingSlow', 'retry', 'filmState']) assert.match(page, new RegExp(`id="${id}"`), id);
+});
+
+test('every page of the site has an icon, so no browser asks for a /favicon.ico that is not there', () => {
+  const pages = fs.readdirSync(out, { recursive: true }).filter((f) => f.endsWith('.html'));
+  assert.ok(pages.length > 10); for (const f of pages) assert.match(fs.readFileSync(path.join(out, f), 'utf8'), /<link rel="icon"/, f);
+});
+
 test('the worker finds all of its files, three.js too', () => {
   const v = fs.readFileSync(path.join(out, 'index.html'), 'utf8').match(/\?v=([0-9a-f]{10})/)[1], home = path.join(out, `worker-${v}`), files = fs.readdirSync(home, { recursive: true }).filter((f) => f.endsWith('.js'));
   assert.ok(files.includes(path.join('draw', 'sculptor.js')));

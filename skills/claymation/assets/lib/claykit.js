@@ -1231,7 +1231,7 @@ export function reach(camera, from, along, { max = 60, step = 0.05 } = {}) {
 
 export function setupRenderer(renderer, set) {
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = +THREE.REVISION >= 186 ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;      // three.js 186 dropped the soft one and warns when asked for it
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping ?? THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = set ? set.exposure : 1;

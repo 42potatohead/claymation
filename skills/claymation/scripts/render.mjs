@@ -31,6 +31,11 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
+// A scene written as a plain .js file in a project whose package.json names no "type" is an ES module all the same,
+// and Node says so on the way in. That note reads like an error to somebody who only asked for a video.
+const told = process.listeners('warning'); process.removeAllListeners('warning');
+process.on('warning', (w) => { if (w.code !== 'MODULE_TYPELESS_PACKAGE_JSON') for (const f of told) f(w); });
+
 const args = process.argv.slice(2);
 if (!args[0] || args.includes('--help')) { console.log(fs.readFileSync(new URL(import.meta.url)).toString().split('\n').slice(1).filter((l, i, a) => a.slice(0, i + 1).every((m) => m.startsWith('//'))).map((l) => l.replace(/^\/\/ ?/, '')).join('\n')); process.exit(0); }
 const opt = (name, def) => { const i = args.indexOf('--' + name); return i < 0 ? def : (args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : true); };
