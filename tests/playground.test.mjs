@@ -83,3 +83,19 @@ test('the splitter announces its range and value, and Home and End move it to th
   assert.match(js, /e\.key === 'End'\) split\(75\)/, 'End moves the divider to 75');
   assert.match(js, /split = \(pct\) => \{[\s\S]*?setAttribute\('aria-valuenow'/, 'split() keeps aria-valuenow in step, so a drag updates it too');
 });
+
+test('the frame buttons have names, pause first and wrap round the ends', () => {
+  const html = read('site/playground/index.html'), js = read('site/playground/playground.js');
+  assert.match(html, /<button[^>]*id="back"[^>]*aria-label="One frame back"/);
+  assert.match(html, /<button[^>]*id="next"[^>]*aria-label="One frame forward"/);
+  const body = js.match(/function stepFrame\(by\) \{\n([\s\S]*?)\n\}/)[1];
+  const step = (frame, by, { seconds = 2, fps = 12, playing = true } = {}) => {
+    const scrub = {}, did = [], stage = { clock: { frame }, pause: () => did.push('pause'), shoot: (t) => did.push(Math.round(t * fps)) };
+    new Function('by', 'stage', 'meta', 'playing', 'label', '$', body)(by, stage, { seconds, fps }, playing, () => {}, () => scrub);
+    return did;
+  };
+  assert.deepEqual(step(5, 1), ['pause', 6]);
+  assert.deepEqual(step(5, -1, { playing: false }), [4]);
+  assert.deepEqual(step(23, 1), ['pause', 0], 'past the end is the start');
+  assert.deepEqual(step(0, -1), ['pause', 23], 'before the start is the end');
+});

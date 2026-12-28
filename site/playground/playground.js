@@ -281,6 +281,17 @@ $('scrub').oninput = () => {
   if (playing) { playing = false; stage.pause(); label(); }
   stage.shoot(Number($('scrub').value));
 };
+// One frame back or forward, round the ends.
+function stepFrame(by) {
+  if (!stage) return;
+  if (playing) { playing = false; stage.pause(); label(); }
+  const count = Math.max(1, Math.round(meta.seconds * meta.fps));
+  const t = ((Math.max(0, stage.clock.frame) + by + count) % count) / meta.fps;
+  $('scrub').value = String(t);
+  stage.shoot(t);
+}
+$('back').onclick = () => stepFrame(-1);
+$('next').onclick = () => stepFrame(1);
 // Keep the scrubber and clock in step with the scene.
 (function tick() {
   requestAnimationFrame(tick);
