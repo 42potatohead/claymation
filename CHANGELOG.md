@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.0 (2026-12-29)
 
 ### Added
 - A box of clay stickers on the front page: eyes, glasses, noses, moustaches, hats, ears, ties, shoes, stars, hearts and more. Drag one onto a creature, or tap it and it goes where it belongs. It is real clay that bends and hops along, sticker eyes and mouths become the face, and stickers travel in the link and the film. Links from before still open as they were.
@@ -8,14 +8,17 @@
 - `render.mjs --clear` leaves out the paper behind a scene, so a still or a WebP is see-through round the clay. The title of the README is made with it, from `scripts/title.js`.
 - Show it to others, in the Keep it card, copies your drawing's link ready to paste and points to the thread where people post theirs. The bottom of the front page links there too.
 - Everybody who helps gets a clay creature in the README. `scripts/people.js` makes them.
+- A broken link on the site ends on a page of its own, with a squashed lump of clay and the way back to drawing. By yuvvalhushcoder (#61).
 
 ### Changed
 - After Keep it, the card says what it is doing while the film is made: three lumps of clay hop, it counts the pieces as they are shaped, and the heading says the film is being made until it is ready. In a gift it says so in the opener's language.
 - Picking another place is quick: while the card is open the other places are sculpted ahead, and a place you go back to is kept.
 
 ### Fixed
-- Pad Hop never started where the browser blocks storage, and showed no end card after a record run where storage is full. Both now work, and the best score lasts until the page is closed.
-- A mistyped scene path now prints one line with the missing path and exits 1 instead of Node's import stack. A scene that exists but has a syntax error still shows the full Node diagnostic. (#41)
+- Pad Hop never started where the browser blocks storage, and showed no end card after a record run where storage is full. Both now work, and the best score lasts until the page is closed. By imanhaikal (#65).
+- Pad Hop's end card said "1 rows", and called a run that only equalled the best one your best yet. By Song-d-s (#48).
+- A mistyped scene path now prints one line with the missing path and exits 1 instead of Node's import stack. A scene that exists but has a syntax error still shows the full Node diagnostic. By humoge7502 (#69).
+- A misspelt `--light` wrote a black picture. It now stops and lists the names there are. By MalcolmChen97 (#57).
 - A cartoon face could come out with big black lumps for eyes and a second pair of eyes on its hair. Big round eyes, touching ones and one that hangs over the edge of the face are now the eyes, with the pupils that were drawn in them.
 - An outline that was coloured in stayed a black lump with stripes on it. It now takes the colour it was filled with, and what was drawn inside stays on top.
 - A head drawn in open lines round big eyes stayed a bent wire. It is now a head.
@@ -30,6 +33,7 @@
 - `npx claymation bunny.js --still` in a project whose package.json names no `"type"` printed a warning from Node about the module type. It no longer does.
 - When part of the film did not arrive, the card only showed a small note under the buttons. It now says the film did not come out and offers Try again.
 
+## 1.4.0 (2026-12-28)
 
 ### Added
 - **Draw something and it comes alive.** The site's front page is a sheet of paper: draw a line and it swells into clay, opens its eyes and gets up. Pull limbs out of it, press it, draw it friends, then watch it play the lead in a clay pond, on a floating island or beside your own words in clay letters, and save the film.

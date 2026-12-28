@@ -52,8 +52,8 @@ export function stickerBox({ kit, canvas, toScreen, onSheet, unit, local, beings
   // ---- out of the box
   let carry = null, skip = false;
   const box = () => canvas.getBoundingClientRect(), inBox = (e) => [button, tray].some((el) => { const r = el.getBoundingClientRect(); return r.width && e.clientX > r.left && e.clientX < r.right && e.clientY > r.top - 4 && e.clientY < r.bottom; });
-  tray.addEventListener('pointerdown', (e) => { const b = e.target.closest('button'); skip = false; if (!b || e.button || carry) return; carry = { id: e.pointerId, name: b.dataset.name, x: e.clientX, y: e.clientY, up: e.pointerType === 'touch' ? 46 : 0 }; });
-  const seat = (e) => { const p = onSheet({ clientX: e.clientX, clientY: e.clientY - carry.up }), who = whose(p, 0.45); if (who !== carry.who || !carry.px) { carry.who = who; const d = (who ?? last() ?? beings.at(-1))?.d, size = d ? fitting(d, carry.name).size : 0.4; carry.px = size * STICKERS[carry.name].frame[1] * unit(); } return p; };
+  tray.addEventListener('pointerdown', (e) => { const b = e.target.closest('button'); skip = false; if (!b || e.button || carry) return; carry = { id: e.pointerId, name: b.dataset.name, x: e.clientX, y: e.clientY, up: e.pointerType === 'touch' ? 46 : 0 }; for (const c of new Set(beings.map((q) => shade(q, b.dataset.name)))) if (c) new Image().src = sheetOf(c).slice(5, -2); });
+  const seat = (e) => { const p = onSheet({ clientX: e.clientX, clientY: e.clientY - carry.up }), who = whose(p, 0.45); if (who !== carry.who || !carry.px) { carry.who = who; const d = (who ?? last() ?? beings.at(-1))?.d, size = d ? fitting(d, carry.name).size : 0.4; carry.px = size * STICKERS[carry.name].frame[1] * unit(); carry.sheet = sheetOf(who ? shade(who, carry.name) : paint); } return p; };
   addEventListener('pointermove', (e) => {
     if (!carry || e.pointerId !== carry.id) return;
     if (!carry.el) {
@@ -61,9 +61,9 @@ export function stickerBox({ kit, canvas, toScreen, onSheet, unit, local, beings
       const dx = e.clientX - carry.x, dy = e.clientY - carry.y, row = tray.scrollWidth > tray.clientWidth + 1, column = tray.scrollHeight > tray.clientHeight + 1, along = row ? Math.abs(dx) : Math.abs(dy), across = row ? Math.abs(dy) : Math.abs(dx);
       if (hypot(dx, dy) < 7) return; if (carry.up && (row || column) && (carry.roll ? across < 44 : along > across * 1.4)) { carry.roll ??= [tray.scrollLeft, tray.scrollTop]; tray.scrollLeft = carry.roll[0] - dx; tray.scrollTop = carry.roll[1] - dy; carry.speed = row ? (carry.was ?? e.clientX) - e.clientX : (carry.was ?? e.clientY) - e.clientY; carry.was = row ? e.clientX : e.clientY; return; }
       begin(); finish(); let_();
-      const el = carry.el = document.createElement('div'), i = NAMES.indexOf(carry.name); el.className = 'carried'; el.style.cssText = `--x:${i % 6};--y:${Math.floor(i / 6)}`; if (paint) el.style.setProperty('--sheet', sheetOf(paint)); document.body.append(el); squeak();
+      const el = carry.el = document.createElement('div'), i = NAMES.indexOf(carry.name); el.className = 'carried'; el.style.cssText = `--x:${i % 6};--y:${Math.floor(i / 6)}`; document.body.append(el); squeak();
     }
-    e.preventDefault(); watch(e); carry.at = seat(e); const { el, px, up } = carry; el.style.width = el.style.height = `${px}px`; el.style.transform = `translate(${e.clientX - px / 2}px, ${e.clientY - up - px / 2}px) rotate(${carry.who ? 0 : -5}deg)`;
+    e.preventDefault(); watch(e); carry.at = seat(e); const { el, px, up, sheet } = carry; el.style.width = el.style.height = `${px}px`; el.style.setProperty('--sheet', sheet); el.style.transform = `translate(${e.clientX - px / 2}px, ${e.clientY - up - px / 2}px) rotate(${carry.who ? 0 : -5}deg)`;
   }, { passive: false });
   const glide = (v) => { if (Math.abs(v) < 0.6 || carry) return; if (tray.scrollWidth > tray.clientWidth + 1) tray.scrollLeft += v; else tray.scrollTop += v; requestAnimationFrame(() => glide(v * 0.93)); };
   const done = (e) => {
