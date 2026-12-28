@@ -61,3 +61,12 @@ test('three is a peer, from the release the command line renders with onwards', 
   assert.equal(pkg.peerDependencies.three, `>=${skillPkg.dependencies.three}`);
   assert.equal(pkg.optionalDependencies.gl, skillPkg.dependencies.gl);
 });
+
+test('a release has one number everywhere, and its own heading in the changelog', () => {
+  const read = (f) => fs.readFileSync(path.join(root, f), 'utf8'), at = (f, find) => read(f).match(find)?.[1];
+  assert.equal(JSON.parse(read('.claude-plugin/plugin.json')).version, pkg.version);
+  assert.equal(at('site/webpage.js', /VERSION = '([^']+)'/), pkg.version); assert.equal(at('README.md', /npm\/claymation@([^/]+)\//), pkg.version);
+  const heads = [...read('CHANGELOG.md').matchAll(/^## (.+)$/gm)].map((m) => m[1]).filter((h) => h !== 'Unreleased');
+  assert.ok(heads[0].startsWith(`${pkg.version} (`), `the newest heading is ${heads[0]}`);
+  for (const part of read('CHANGELOG.md').split(/^## /m).slice(1)) { const subs = part.match(/^### .+$/gm) ?? []; assert.equal(new Set(subs).size, subs.length, `two releases run together under ${part.split('\n')[0]}`); }
+});
