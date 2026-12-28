@@ -40,6 +40,8 @@ process.on('warning', (w) => { if (w.code !== 'MODULE_TYPELESS_PACKAGE_JSON') fo
 
 const args = process.argv.slice(2);
 if (!args[0] || args.includes('--help')) { console.log(fs.readFileSync(new URL(import.meta.url)).toString().split('\n').slice(1).filter((l, i, a) => a.slice(0, i + 1).every((m) => m.startsWith('//'))).map((l) => l.replace(/^\/\/ ?/, '')).join('\n')); process.exit(0); }
+const scenePath = path.resolve(args[0]);
+if (!fs.existsSync(scenePath)) { console.error(`Scene file not found: ${scenePath}`); process.exit(1); }
 const opt = (name, def) => { const i = args.indexOf('--' + name); return i < 0 ? def : (args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : true); };
 
 const SIZES = { hd: [1280, 720], fullhd: [1920, 1080], '4k': [3840, 2160], square: [1080, 1080], post: [1080, 1350], reel: [1080, 1920], small: [640, 360] };
@@ -58,7 +60,6 @@ try { ({ PNG } = await import('pngjs')); } catch (e) { console.error(`Could not 
 const { createStage, DEFAULT_META } = await import('../assets/lib/claystage.js');
 const { sculptCost, LIGHTS } = await import('../assets/lib/claykit.js');
 
-const scenePath = path.resolve(args[0]);
 const mod = await import(pathToFileURL(scenePath).href);
 const base = { ...DEFAULT_META, ...(mod.meta || {}) };
 const sizeArg = opt('size', null);
