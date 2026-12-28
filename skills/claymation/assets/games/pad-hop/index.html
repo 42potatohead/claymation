@@ -64,7 +64,9 @@
       throw e;
     }
     const live = stage.live;
-    let best = Number(localStorage.getItem('pad-hop-best') || 0);
+    // Storage can be blocked (private mode, a sandboxed frame) or full: the game still runs, the best score just does not stick.
+    let best = 0;
+    try { best = Number(localStorage.getItem('pad-hop-best') || 0); } catch { /* blocked */ }
     $('best').textContent = best;
 
     const touch = matchMedia('(pointer: coarse)').matches;
@@ -105,7 +107,10 @@
       if (g.state === 'over' && !ended) {
         ended = true;
         const newBest = g.score > best;
-        if (newBest) { best = g.score; localStorage.setItem('pad-hop-best', best); $('best').textContent = best; }
+        if (newBest) {
+          best = g.score; $('best').textContent = best;
+          try { localStorage.setItem('pad-hop-best', best); } catch { /* blocked or full */ }
+        }
         if (!live.demo) (g.cause === 'splash' ? sound.splash() : sound.thud());
         if (!live.demo) setTimeout(() => card(`<h1>${g.cause === 'splash' ? 'Splash!' : 'Into the reeds!'}</h1>${g.score} ${g.score === 1 ? 'row' : 'rows'}${newBest ? ', your best yet' : ''}.<br>${touch ? 'Tap' : 'Press any arrow'} to go again.`), 700);
       }
