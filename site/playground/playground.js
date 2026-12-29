@@ -256,6 +256,7 @@ function run() {
     // Swap: the new scene fades in over the old one, then the old iframe goes.
     const old = frame;
     frame = next; stage = s;
+    frame.contentDocument.addEventListener('keydown', playbackKey);
     $('scrub').max = String(meta.seconds || 1);
     if (!playing) { stage.pause(); stage.shoot(Number($('scrub').value) % (meta.seconds || 1)); }
     label();
@@ -292,6 +293,20 @@ function stepFrame(by) {
 }
 $('back').onclick = () => stepFrame(-1);
 $('next').onclick = () => stepFrame(1);
+
+function playbackKey(e) {
+  // The preview's own Space handler would change playback without updating the button.
+  if (e.currentTarget !== document && e.code === 'Space') e.stopPropagation();
+  if (e.target !== e.currentTarget.body || e.defaultPrevented || e.isComposing) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+  if (e.key === ' ') { if (!e.repeat) $('play').click(); }
+  else if (e.key === ',') stepFrame(-1);
+  else if (e.key === '.') stepFrame(1);
+  else return;
+  e.preventDefault();
+}
+document.addEventListener('keydown', playbackKey);
+
 // Keep the scrubber and clock in step with the scene.
 (function tick() {
   requestAnimationFrame(tick);
