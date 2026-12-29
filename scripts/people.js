@@ -8,7 +8,7 @@
 export const SHY = { imanhaikal: { did: 'Pad Hop runs with storage blocked', pr: [65] } };
 export const PEOPLE = {
   fournarin: { color: 0xdf3b2c, ears: 'cat', does: 'wave', did: 'Started it' },
-  flaviomartil: { color: 0x55a63a, ears: 'frog', does: 'umbrella', thing: 0xe2452f, did: 'The sounds in Pad Hop, and the rainy light', pr: [13, 14] },
+  flaviomartil: { color: 0x55a63a, ears: 'frog', does: 'umbrella', thing: 0xe2452f, did: 'The sounds in Pad Hop, the rainy light, and creatures that nod', pr: [13, 14, 91] },
   'Song-d-s': { color: 0x2f8fdc, ears: 'none', does: 'cheer', thing: 0xf7b92b, did: 'Pad Hop tells you your best score right', pr: [48] },
   MalcolmChen97: { color: 0x9a5bd0, ears: 'round', does: 'light', thing: 0xffcf2e, did: 'A wrong light says so instead of a black picture', pr: [57] },
   yuvvalhushcoder: { color: 0xf08a24, ears: 'long', does: 'sit', thing: 0xf3dfbd, did: 'The page you get for a wrong link', pr: [61] },
@@ -24,19 +24,21 @@ export const PEOPLE = {
   MikeFTV: { color: 0xc3aef0, ears: 'none', does: 'dino', thing: 0x4fae57, did: 'Draw one for me knows a dinosaur', pr: [99] },
   'volkan-creator': { color: 0x9fe3c8, ears: 'none', does: 'yawn', thing: 0x4a5fb5, did: 'P pauses Pad Hop, and creatures left alone yawn', pr: [113, 114] },
   sarthakshetty94: { color: 0x5f7a9b, ears: 'round', does: 'spell', thing: 0xfff1d8, did: 'A misspelt option gets the right one suggested', pr: [116] },
+  zeyadsleem: { color: 0xcf6ad0, ears: 'cat', does: 'box', thing: 0xffd66b, did: 'Esc closes the sticker box', pr: [117] },
+  CabbageCannon: { color: 0x9bd07c, ears: 'none', does: 'cabbage', thing: 0xf0563c, did: 'Space plays the playground, comma and full stop step a frame', pr: [119] },
   you: { color: 0xcfc3b4, ears: 'none', does: 'peek' },                                    // the lump that is still waiting for somebody
 };
 
 // The pose of their own loop each starts from, so the first picture is a good photo too.
-const SNAP = { umbrella: 12, rocket: 12, page: 10, cheer: 4, light: 22, wave: 2, mute: 5, search: 6, list: 23, paint: 33, frames: 23, sit: 17, keys: 14, teach: 30, dino: 8, yawn: 13, spell: 30, peek: 24 };
+const SNAP = { umbrella: 12, rocket: 12, page: 10, cheer: 4, light: 22, wave: 2, mute: 5, search: 6, list: 23, paint: 33, frames: 23, sit: 17, keys: 14, teach: 30, dino: 8, yawn: 13, spell: 30, box: 4, cabbage: 0, peek: 24 };
 
 // The group photo: friends squeezed together on a low hill, whoever holds something high at the back and whoever has
 // something in front of them at the front. ROOM is how much width each needs, and how far back they belong.
-const ROOM = { umbrella: [1.2, 9], rocket: [1.3, 8], page: [1.05, 7], cheer: [1.05, 7], dino: [1.15, 7.5], light: [1.2, 6], wave: [1.15, 5], mute: [1.2, 4], search: [1.15, 4], list: [1.05, 2], teach: [1.2, 0.5], yawn: [1.15, 7.2], spell: [1.4, 0.7], paint: [1.2, 1], frames: [1.25, 1], sit: [1.4, 1], keys: [1.65, 1], peek: [1.25, 0] };
+const ROOM = { umbrella: [1.2, 9], rocket: [1.3, 8], page: [1.05, 7], cheer: [1.05, 7], dino: [1.15, 7.5], light: [1.2, 6], wave: [1.15, 5], mute: [1.2, 4], search: [1.15, 4], list: [1.05, 2], teach: [1.2, 0.5], yawn: [1.15, 7.2], spell: [1.4, 0.7], box: [1.15, 0.8], cabbage: [1.2, 0.6], paint: [1.2, 0.9], frames: [1.25, 1], sit: [1.4, 1], keys: [1.65, 0.7], peek: [1.25, 0] };
 const DEEP = 0.86, CLIMB = 0.5;
 function photo() {
   const all = Object.keys(PEOPLE).map((login) => [login, ...ROOM[PEOPLE[login].does]]).sort((a, b) => b[2] - a[2]), total = all.reduce((w, a) => w + a[1], 0);
-  const shape = (rows) => total / rows / (2.1 + 0.8 * (rows - 1)), deep = [1, 2, 3, 4, 5, 6, 7, 8].reduce((a, b) => (Math.abs(Math.log(shape(b) / 1.7)) < Math.abs(Math.log(shape(a) / 1.7)) ? b : a));
+  const shape = (rows) => total / rows / (2.1 + 0.8 * (rows - 1)), deep = [1, 2, 3, 4, 5, 6, 7, 8].reduce((a, b) => (Math.abs(Math.log(shape(b) / 2)) < Math.abs(Math.log(shape(a) / 2)) ? b : a));
   const rows = Array.from({ length: deep }, () => []); let w = 0;
   const ends = rows.map((_, i) => total * ((i + 1) / deep) * (1 - 0.12 * (deep - 1 - i) / 2));                  // a little more room in front
   for (const a of all) { rows[Math.max(0, ends.findIndex((e) => w + a[1] / 2 < e + 1e-6))].push(a); w += a[1]; }
@@ -44,7 +46,7 @@ function photo() {
   const shift = rows.map(() => 0), spots = (row, by) => { let x = by - row.reduce((v, a) => v + a[1], 0) / 2; return row.map((a) => (x += a[1]) - a[1] / 2); };
   const ears = (a, d) => (PEOPLE[a[0]].ears === 'long' && (a[2] > 1 || PEOPLE[a[0]].does === 'sit') ? 14 * (Math.max(0, 0.48 - Math.abs(d - 0.2)) ** 2 + Math.max(0, 0.48 - Math.abs(d + 0.2)) ** 2) : 0);
   const bulb = (a, d) => (PEOPLE[a[0]].does === 'light' ? 60 * Math.max(0, 0.5 - Math.abs(d - 0.5)) ** 2 : 0);      // held up high, right where the next face is
-  const hides = (row, by, i) => { const at = spots(row, by), far = spots(rows[i - 1], shift[i - 1]); return by * by * 0.1 + row.reduce((v, a, k) => v + far.reduce((u, x, n) => u + Math.max(0, 0.8 - Math.abs(x - at[k])) ** 2 * (PEOPLE[a[0]].does === 'yawn' ? 8 : PEOPLE[a[0]].ears === 'cat' || PEOPLE[a[0]].does === 'teach' ? 3 : 1) * ({ list: 2, teach: 5, yawn: 3 }[PEOPLE[rows[i - 1][n][0]].does] ?? 1) + ears(a, x - at[k]) + bulb(a, x - at[k]), 0), 0); };
+  const hides = (row, by, i) => { const at = spots(row, by), far = spots(rows[i - 1], shift[i - 1]); return by * by * 0.1 + row.reduce((v, a, k) => v + far.reduce((u, x, n) => u + Math.max(0, 0.8 - Math.abs(x - at[k])) ** 2 * (PEOPLE[a[0]].does === 'yawn' ? 8 : PEOPLE[a[0]].ears === 'cat' || PEOPLE[a[0]].does === 'teach' ? 3 : 1) * ({ list: 2, teach: 5, yawn: 3, keys: 6 }[PEOPLE[rows[i - 1][n][0]].does] ?? 1) + ears(a, x - at[k]) + bulb(a, x - at[k]), 0), 0); };
   const span = (row) => row.reduce((v, a) => v + a[1], 0), most = Math.max(...rows.map(span));
   for (let i = 1; i < deep; i++) {
     let best = [Infinity];
@@ -87,12 +89,12 @@ function creature({ THREE, kit }, login, scene) {
     long: [-1, 1].map((s) => sd.capsule([s * 0.15, 1.0, 0], [s * 0.24, 1.5, 0], 0.1, 0.085)),
     round: [-1, 1].map((s) => sd.sphere(s * 0.32, 1.08, 0, 0.13)),
   }[ears];
-  const trunk = lump ? op.blend(0.2, sd.ellipsoid(0, 0.33, 0, 0.62, 0.36, 0.46), sd.ellipsoid(0.1, 0.55, 0, 0.36, 0.3, 0.34))
+  const trunk = does === 'cabbage' ? op.union(sd.ellipsoid(0, 0.57, 0, 0.49, 0.48, 0.48), ...[-1, 1].map((s) => sd.ellipsoid(s * 0.2, 0.08, 0.14, 0.16, 0.1, 0.21))) : lump ? op.blend(0.2, sd.ellipsoid(0, 0.33, 0, 0.62, 0.36, 0.46), sd.ellipsoid(0.1, 0.55, 0, 0.36, 0.3, 0.34))
     : op.blend(0.12, sd.ellipsoid(0, 0.5, 0, 0.47, 0.42, 0.4), sd.ellipsoid(0, 0.82, 0, 0.4, 0.34, 0.36), ...EARS, ...[-1, 1].map((s) => sd.ellipsoid(s * 0.22, 0.1, 0.1, 0.17, 0.11, 0.22)));
   const body = piece(trunk, [-0.8, -0.1, -0.65, 0.8, 1.7, 0.65], color, clay(3 + Object.keys(PEOPLE).indexOf(login)));
   all.add(body);
 
-  const at = lump ? { x: 0.13, y: 0.6, z: 0.31, mid: 0.1 } : ears === 'frog' ? { x: 0.2, y: 1.07, z: 0.22, mid: 0 } : { x: 0.135, y: 0.9, z: 0.33, mid: 0 };
+  const at = lump ? { x: 0.13, y: 0.6, z: 0.31, mid: 0.1 } : does === 'cabbage' ? { x: 0.14, y: 0.7, z: 0.4, mid: 0 } : ears === 'frog' ? { x: 0.2, y: 1.07, z: 0.22, mid: 0 } : { x: 0.135, y: 0.9, z: 0.33, mid: 0 };
   const eyes = [-1, 1].map((s) => { const e = eye(0.115, { pupilSize: 0.56 }); e.position.set(at.mid + s * at.x, at.y, at.z); body.add(e); return e; });
   let grin, laugh;
   if (!lump) {
@@ -102,6 +104,7 @@ function creature({ THREE, kit }, login, scene) {
     const half = (rx, ry, top) => op.intersect(sd.ellipsoid(0, top, 0, rx, ry, 0.05), sd.box(0, top - 0.3, 0, 0.4, 0.3, 0.3, 0.012)), flat = clay(8, { lumps: 0, dents: 0, detail: 90 });
     laugh.add(piece(half(0.135, 0.15, 0.06), [-0.2, -0.16, -0.1, 0.2, 0.12, 0.1], 0x3a1512, flat));
     const tongue = piece(sd.ellipsoid(0, 0, 0, 0.07, 0.04, 0.025), [-0.12, -0.09, -0.07, 0.12, 0.09, 0.07], 0xf0605c, flat); tongue.position.set(0, -0.045, 0.04); laugh.add(tongue);
+    if (does === 'cabbage') for (const m of [grin, laugh]) { m.position.y -= 0.21; m.position.z += 0.085; }
   }
 
   // Arms turn at the shoulder.
@@ -272,6 +275,31 @@ function creature({ THREE, kit }, login, scene) {
     put(gape, sd.ellipsoid(0, 0, 0, 0.066, 0.045, 0.025), [-0.12, -0.1, -0.08, 0.12, 0.1, 0.08], 0xf0605c, [0, -0.06, 0.036], 248, { lumps: 0, dents: 0 });
   }
 
+  let lid, inside, kept = [];
+  if (does === 'box') {                                            // the sticker box, which shuts on Esc
+    const box = new THREE.Group(); box.position.set(0, 0.16, 0.58); scene.add(box);
+    const add = (to, f, b, c, n, more) => { const m = piece(f, b, c, clay(n, { lumps: 0.4, dents: 1, ...more })); to.add(m); return m; };
+    add(box, op.carve(0.02, sd.box(0, 0, 0, 0.33, 0.14, 0.15, 0.04), sd.box(0, 0.11, 0, 0.27, 0.17, 0.095, 0.03)), [-0.42, -0.26, -0.26, 0.42, 0.26, 0.26], who.thing, 261);
+    const esc = kit.text('esc', 0x4a5fb5, { size: 0.165, weight: 0.125, seed: 262, wobble: 0.6 }), mid = new THREE.Box3().setFromObject(esc).getCenter(new THREE.Vector3()); esc.position.set(-mid.x, -mid.y - 0.005, 0.165); box.add(esc);
+    lid = new THREE.Group(); lid.position.set(0, 0.14, -0.14); box.add(lid);
+    add(lid, sd.box(0, 0.03, 0.14, 0.35, 0.04, 0.165, 0.036), [-0.44, -0.1, -0.12, 0.44, 0.17, 0.44], 0xf0a83a, 263);
+    inside = new THREE.Group(); box.add(inside);
+    kept = [['star', -0.17, 0xf7c52b, 0.25], ['heart', 0.17, 0xdf3b2c, -0.2], ['glasses', 0, 0x2f8fdc, 0.05]].map(([name, x, c, turn], i) => { const m = kit.sticker(name, { color: c, seed: 264 + i }), g = new THREE.Group(), b = new THREE.Box3().setFromObject(m), o = b.getCenter(new THREE.Vector3()), k = 0.21 / Math.max(b.max.x - b.min.x, b.max.y - b.min.y); m.position.sub(o); g.add(m); g.scale.setScalar(k); g.position.set(x, 0, i === 2 ? 0.06 : -0.02); g.rotation.z = turn; inside.add(g); return g; });
+  }
+
+  let ball;
+  if (does === 'cabbage') {                                        // leaves round a head of cabbage, and headphones on top
+    ball = new THREE.Group(); body.add(ball); body.scale.setScalar(0.94);
+    const leaf = (R, h, back, ruff, n, open) => (x, y, z) => { const a = Math.atan2(x, z), v = y - 0.55, rad = Math.hypot(x, v * 1.02, z), rim = h - back * Math.cos(a) + ruff * Math.sin(a * n + 1), flare = open * Math.max(0, y - rim + 0.3) ** 2 + 0.012 * Math.sin(a * n * 2) * Math.max(0, y - rim + 0.3) * 4; const d = Math.abs(rad - R - flare) - 0.034, q = y - rim, k = 0.04, m = Math.max(k - Math.abs(d - q), 0) / k; return (Math.max(d, q) + m * m * k / 4) * 0.7; };
+    const wrap = (f, c, n) => ball.add(piece(f, [-0.85, 0.0, -0.85, 0.85, 1.25, 0.85], c, clay(n, { lumps: 0.4, dents: 1, detail: 48 })));
+    wrap(leaf(0.51, 0.72, 0.36, 0.05, 6, 0.9), 0x7fbd52, 271); wrap(leaf(0.565, 0.44, 0.2, 0.06, 5, 1.6), 0x4c9440, 272);
+    const top = piece((x, y, z) => { const d = Math.abs(Math.hypot(x / 1.02, y - 0.57, z) - 0.495) - 0.03, q = 0.9 - 0.5 * x + 0.03 * Math.sin(z * 14) - y, k = 0.04, m = Math.max(k - Math.abs(d - q), 0) / k; return (Math.max(d, q) + m * m * k / 4) * 0.7; }, [-0.62, 0.6, -0.62, 0.62, 1.2, 0.62], 0xb5dd8a, clay(273, { lumps: 0.4, dents: 0 })); ball.add(top);
+    const band = Array.from({ length: 13 }, (_, i) => { const a = (i / 12 - 0.5) * Math.PI * 1.02; return [Math.sin(a) * 0.6, 0.62 + Math.cos(a) * 0.55, 0.06]; });
+    body.add(piece(sd.coil(band, 0.045, 0.045), [-0.72, 0.5, -0.06, 0.72, 1.3, 0.18], 0x343a55, clay(274, { lumps: 0.2, dents: 0 })));
+    for (const s of [-1, 1]) { body.add(piece(sd.ellipsoid(s * 0.6, 0.62, 0.08, 0.1, 0.19, 0.19), [s * 0.6 - 0.17, 0.36, -0.18, s * 0.6 + 0.17, 0.88, 0.34], who.thing, clay(275 + s))); }
+    notes = [[-1, 0, 0x4a5fb5], [1, 0.5, 0xf08a24]].map(([s, by, c], i) => { const m = piece(op.union(op.rotateZ(sd.ellipsoid(0, 0, 0, 0.07, 0.052, 0.045), 0.35), sd.capsule([0.06, 0.02, 0], [0.06, 0.25, 0], 0.018, 0.018), sd.capsule([0.06, 0.25, 0], [0.13, 0.17, 0], 0.022, 0.016)), [-0.11, -0.1, -0.08, 0.18, 0.31, 0.08], c, clay(278 + i, { lumps: 0.2, dents: 0, detail: 80 })); scene.add(m); return { m, s, by }; });
+  }
+
   const tiles = [];
   if (does === 'spell') {                                          // four letters, two of them the wrong way round until somebody says so
     body.scale.setScalar(0.92);
@@ -355,6 +383,14 @@ function creature({ THREE, kit }, login, scene) {
         const open = { 4: 0.3, 5: 0.55, 6: 0.8, 21: 0.75, 22: 0.45 }[f] ?? (f > 6 && f < 21 ? 1 + 0.05 * wave(f, 3) : 0); yawning = open > 0; gape.visible = yawning; gape.scale.set(0.75 + 0.25 * open, Math.max(0.01, open), 1); grin.visible = !yawning;
         shut = f > 5 && f < 22 ? 0.1 : f === 5 || f === 22 || (f > 28 && f < 32) ? 0.5 : 0.85; s = 1 + 0.07 * Math.min(1, open) + 0.012 * wave(f, 1); lean = 0.05 * wave(f, 1); look = [0, f > 22 ? -0.25 : 0];
       }
+      if (lid) {                                                        // open, everything out for a look, Esc, shut
+        const open = { 14: 0.8, 15: 0.35, 16: -0.03, 17: 0.06, 32: 0.3, 33: 0.75, 34: 1.08 }[f] ?? (f > 17 && f < 32 ? 0 : 1), out = Math.max(0, open); lid.rotation.x = -1.4 * open; inside.position.y = 0.1 * out; kept.forEach((g, i) => { g.visible = out > 0.2; g.position.y = (i === 2 ? 0.08 : 0.14) * out + 0.015 * wave(f, 3, i / 3) * out; });
+        look = f < 13 ? [0.25 * wave(f, 1), -0.5] : f < 18 ? [0, -0.4] : [0, 0]; if (f === 16 || f === 27) shut = 0.12; s = { 14: 1.04, 15: 0.94, 16: 0.88, 17: 0.97, 18: 1.04 }[f] ?? s; lean = f > 18 && f < 31 ? 0.05 * wave(f - 18, 3) : 0;
+      }
+      if (ball) {                                                       // four beats, and the leaves go along
+        const b = f % 9; s = [0.93, 0.97, 1.02, 1.04, 1.03, 1.01, 1, 0.99, 0.97][b]; lean = 0.09 * wave(f, 2); shut = f > 8 && f < 25 ? 0.12 : 1; look = [0.2 * wave(f, 2), 0]; ball.rotation.y = 0.05 * wave(f, 2, -0.1); left.rotation.z = -0.25 - 0.25 * wave(f, 4); right.rotation.z = 0.25 + 0.25 * wave(f, 4);
+        for (const { m, s: side, by } of notes) { const q = (f / LOOP + by) % 1; m.position.set(side * (0.74 + 0.1 * Math.sin(q * 9)) - 0.03, 0.72 + 0.75 * q, 0.12); m.rotation.z = 0.25 * Math.sin(q * 14); m.scale.setScalar(Math.min(1, q * 9, (1 - q) * 6) || 0.001); }
+      }
       if (tiles.length) {                                               // SZIE, a puzzled look, a swap, SIZE
         const q = f < 14 ? 0 : { 14: 0.15, 15: 0.4, 16: 0.65, 17: 0.9 }[f] ?? (f < 34 ? 1 : { 34: 0.65, 35: 0.25 }[f]), k = Math.sin(q * Math.PI), X = (i) => (i - 1.5) * 0.325;
         tiles.forEach((g, i) => { const swap = i === 1 || i === 2, x = swap ? X(3 - i) + (X(i) - X(3 - i)) * q : X(i); g.position.set(x, 0.17 + (i === 1 ? 0.36 : i === 2 ? 0.05 : 0) * k + ({ 20: 0.06, 21: 0.08, 22: 0.03 }[f] ?? 0), 0.56 + (i === 2 ? 0.13 * k : 0)); g.rotation.set(-0.1, 0, swap ? (i === 1 ? 0.35 : -0.15) * k : 0); });
@@ -377,7 +413,7 @@ export function build(ctx) {
   const { kit, scene, camera, aspect } = ctx, login = process.env.WHO;
   if (!login) return everybody(ctx);
   const { does } = PEOPLE[login];
-  kit.frame(camera, aspect, { target: [{ umbrella: 0.1, light: 0.16 }[does] ?? 0, { sit: 0.78, spell: 0.7 }[does] ?? 0.91, 0], dir: [0, 0.12, 1], width: 1.96, height: 2.0, fov: 16 });
+  kit.frame(camera, aspect, { target: [{ umbrella: 0.1, light: 0.16 }[does] ?? 0, { sit: 0.78, spell: 0.7, cabbage: 0.75, box: 0.76 }[does] ?? 0.91, 0], dir: [0, 0.12, 1], width: 1.96, height: 2.0, fov: 16 });
   return creature(ctx, login, scene);
 }
 
