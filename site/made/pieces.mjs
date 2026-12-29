@@ -20,7 +20,7 @@ export const PIECES = [
     ask: 'Generate a pelican riding a bicycle.',
     see: 'https://mattcruikshank.github.io/pelican-bicycle/', seeLabel: 'Watch it',
     code: 'https://github.com/MattCruikshank/pelican-bicycle/blob/main/scenes/pelican-bicycle.js', colour: 'sea',
-    picture: { still: 'https://mattcruikshank.github.io/pelican-bicycle/pelican-bicycle-still.png', clip: 'https://mattcruikshank.github.io/pelican-bicycle/pelican-bicycle.mp4', aspect: '16 / 9', alt: 'A clay pelican in a blue scarf rides a red bicycle along a seaside boardwalk, two fish in the basket' },
+    picture: { still: 'https://raw.githubusercontent.com/MattCruikshank/pelican-bicycle/main/pelican-bicycle-web.webp', aspect: '16 / 9', alt: 'A clay pelican in a blue scarf rides a red bicycle along a seaside boardwalk, two fish in the basket' },
   },
   {
     id: 'programmer', title: 'A programmer, late at night', by: 'Deepak Jois', who: 'https://github.com/deepakjois',
