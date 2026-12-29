@@ -21,15 +21,16 @@ export const PEOPLE = {
   samccone: { color: 0x5a62d6, ears: 'cat', does: 'rocket', thing: 0xe2452f, did: 'Clay is made many times faster', pr: [84] },
   webdevsamran: { color: 0xffb08f, ears: 'none', does: 'paint', thing: 0xb9804f, did: 'Keys 1 to 8 pick the clay colour on the front page', pr: [92] },
   judelahage: { color: 0xa92f5f, ears: 'none', does: 'teach', thing: 0x2c6653, did: 'A clay film in one lesson, for a classroom', pr: [95] },
+  MikeFTV: { color: 0xc3aef0, ears: 'none', does: 'dino', thing: 0x4fae57, did: 'Draw one for me knows a dinosaur', pr: [99] },
   you: { color: 0xcfc3b4, ears: 'none', does: 'peek' },                                    // the lump that is still waiting for somebody
 };
 
 // The pose of their own loop each starts from, so the first picture is a good photo too.
-const SNAP = { umbrella: 12, rocket: 12, page: 10, cheer: 4, light: 22, wave: 2, mute: 5, search: 6, list: 23, paint: 33, frames: 23, sit: 17, keys: 14, teach: 30, peek: 24 };
+const SNAP = { umbrella: 12, rocket: 12, page: 10, cheer: 4, light: 22, wave: 2, mute: 5, search: 6, list: 23, paint: 33, frames: 23, sit: 17, keys: 14, teach: 30, dino: 8, peek: 24 };
 
 // The group photo: friends squeezed together on a low hill, whoever holds something high at the back and whoever has
 // something in front of them at the front. ROOM is how much width each needs, and how far back they belong.
-const ROOM = { umbrella: [1.2, 9], rocket: [1.3, 8], page: [1.05, 7], cheer: [1.05, 7], light: [1.2, 6], wave: [1.15, 5], mute: [1.2, 4], search: [1.15, 4], list: [1.05, 2], teach: [1.2, 0.5], paint: [1.2, 1], frames: [1.25, 1], sit: [1.4, 1], keys: [1.65, 1], peek: [1.25, 0] };
+const ROOM = { umbrella: [1.2, 9], rocket: [1.3, 8], page: [1.05, 7], cheer: [1.05, 7], dino: [1.15, 7.5], light: [1.2, 6], wave: [1.15, 5], mute: [1.2, 4], search: [1.15, 4], list: [1.05, 2], teach: [1.2, 0.5], paint: [1.2, 1], frames: [1.25, 1], sit: [1.4, 1], keys: [1.65, 1], peek: [1.25, 0] };
 const DEEP = 0.86, CLIMB = 0.5;
 function photo() {
   const all = Object.keys(PEOPLE).map((login) => [login, ...ROOM[PEOPLE[login].does]]).sort((a, b) => b[2] - a[2]), total = all.reduce((w, a) => w + a[1], 0);
@@ -40,7 +41,7 @@ function photo() {
   // Swap people about, and slide the row, until nobody stands right in front of a face. High ears need the most room behind them.
   const shift = rows.map(() => 0), spots = (row, by) => { let x = by - row.reduce((v, a) => v + a[1], 0) / 2; return row.map((a) => (x += a[1]) - a[1] / 2); };
   const ears = (a, d) => (PEOPLE[a[0]].ears === 'long' && (a[2] > 1 || PEOPLE[a[0]].does === 'sit') ? 14 * (Math.max(0, 0.48 - Math.abs(d - 0.2)) ** 2 + Math.max(0, 0.48 - Math.abs(d + 0.2)) ** 2) : 0);
-  const bulb = (a, d) => (PEOPLE[a[0]].does === 'light' ? 12 * Math.max(0, 0.5 - Math.abs(d - 0.5)) ** 2 : 0);      // held up high, right where the next face is
+  const bulb = (a, d) => (PEOPLE[a[0]].does === 'light' ? 60 * Math.max(0, 0.5 - Math.abs(d - 0.5)) ** 2 : 0);      // held up high, right where the next face is
   const hides = (row, by, i) => { const at = spots(row, by), far = spots(rows[i - 1], shift[i - 1]); return by * by * 0.1 + row.reduce((v, a, k) => v + far.reduce((u, x, n) => u + Math.max(0, 0.8 - Math.abs(x - at[k])) ** 2 * (PEOPLE[a[0]].ears === 'cat' || PEOPLE[a[0]].does === 'teach' ? 3 : 1) * ({ list: 2, teach: 5 }[PEOPLE[rows[i - 1][n][0]].does] ?? 1) + ears(a, x - at[k]) + bulb(a, x - at[k]), 0), 0); };
   const span = (row) => row.reduce((v, a) => v + a[1], 0), most = Math.max(...rows.map(span));
   for (let i = 1; i < deep; i++) {
@@ -240,6 +241,27 @@ function creature({ THREE, kit }, login, scene) {
     line([[-0.05, -0.065, 0], [0, -0.09, 0], [0.05, -0.065, 0]], 212);
   }
 
+  let dino, neck;
+  if (does === 'dino') {                                           // the dinosaur they drew, out on their head, and the crayon that did it
+    body.scale.setScalar(0.86);
+    dino = new THREE.Group(); dino.position.set(-0.02, 1.12, 0.02); dino.rotation.y = -0.45; dino.scale.setScalar(1.12); body.add(dino);
+    neck = new THREE.Group(); neck.position.set(0.12, 0.24, 0); dino.add(neck);
+    const put = (to, f, box, c, n, more) => { const m = piece(f, box, c, clay(n, { lumps: 0.4, dents: 0, detail: 90, ...more })); to.add(m); return m; };
+    put(dino, op.blend(0.05, sd.ellipsoid(0, 0.19, 0, 0.2, 0.14, 0.13), sd.capsule([-0.14, 0.19, 0], [-0.32, 0.12, 0], 0.075, 0.045), sd.capsule([-0.32, 0.12, 0], [-0.46, 0.2, 0], 0.045, 0.018), ...[[-0.1, 0.07], [0.1, 0.07], [-0.1, -0.07], [0.1, -0.07]].map(([x, z]) => sd.capsule([x, 0.03, z], [x, 0.14, z], 0.05, 0.05))), [-0.56, -0.06, -0.24, 0.3, 0.42, 0.24], who.thing, 221, { dents: 1 });
+    put(neck, op.blend(0.04, sd.capsule([0, -0.02, 0], [0.09, 0.24, 0], 0.085, 0.06), sd.ellipsoid(0.15, 0.31, 0, 0.13, 0.09, 0.09)), [-0.16, -0.18, -0.18, 0.36, 0.48, 0.18], who.thing, 222);
+    const spike = (to, x, y, a, h, n) => { const m = put(to, sd.drop(0, 0, 0, 0.045, 0.012, h), [-0.1, -0.1, -0.1, 0.1, h + 0.1, 0.1], 0xf08a24, n); m.position.set(x, y, 0); m.rotation.z = a; };
+    spike(dino, -0.15, 0.29, 0.35, 0.12, 223); spike(dino, -0.03, 0.32, 0.1, 0.14, 224); spike(neck, -0.055, 0.11, 0.9, 0.12, 225); spike(neck, 0.02, 0.3, 0.7, 0.11, 226);
+    const e = eye(0.05, { pupilSize: 0.6 }); e.position.set(0.15, 0.35, 0.065); e.rotation.y = 0.35; neck.add(e);
+    put(neck, sd.coil([[0.15, 0.265, 0.09], [0.2, 0.262, 0.085], [0.25, 0.285, 0.06]], 0.011, 0.011), [0.1, 0.2, 0, 0.32, 0.34, 0.15], 0x3a1512, 227, { lumps: 0 });
+    const crayon = put(body, op.blend(0.01, sd.capsule([0, -0.22, 0], [0, 0.2, 0], 0.062, 0.062), sd.drop(0, 0.24, 0, 0.055, 0.014, 0.16)), [-0.13, -0.34, -0.13, 0.13, 0.48, 0.13], 0xf08a24, 228); crayon.position.set(0.56, 0.7, 0.34); crayon.rotation.set(0.1, 0, -0.25);
+    const wrap = put(crayon, sd.cylinder(0, 0, 0, 0.07, 0.11, 0.01), [-0.13, -0.18, -0.13, 0.13, 0.18, 0.13], 0xfff1d8, 229); wrap.position.y = -0.04;
+  }
+  if (lump) {                                                      // so that people know whose place this is
+    const sign = new THREE.Group(); sign.position.set(0.02, 0.23, 0.56); sign.rotation.set(-0.14, 0, 0.03); scene.add(sign);
+    sign.add(piece(sd.box(0, 0, 0, 0.52, 0.185, 0.035, 0.03), [-0.62, -0.28, -0.1, 0.62, 0.28, 0.1], 0xfff1d8, clay(231, { lumps: 0.5, dents: 2 })));
+    const word = kit.text('YOU?', 0xdf3b2c, { size: 0.235, weight: 0.105, seed: 232 }); word.position.set(0, -0.12, 0.06); sign.add(word);
+  }
+
   return {
     laugh(on) { if (laugh) { laugh.visible = on; grin.visible = !on; } },
     update(t) {
@@ -299,6 +321,10 @@ function creature({ THREE, kit }, login, scene) {
       if (tassel) {                                                     // one line after another, and there is a cat
         chalk.forEach((m, i) => { m.visible = f >= 4 + i * 3 && f < 34; }); look = f < 18 ? [f % 6 < 3 ? -0.15 : 0.15, -0.5] : [0, 0]; if (f === 18 || f === 33) shut = 0.12;
         s = { 19: 0.9, 20: 1.07, 21: 1.04, 22: 1.02, 23: 0.9, 24: 1.03 }[f] ?? s; y = { 20: 0.07, 21: 0.1, 22: 0.06 }[f] ?? 0; lean = 0.03 * wave(f, 2); tassel.rotation.z = 0.35 * wave(f, 2, -0.12) + ({ 20: -0.2, 21: 0.4, 22: 0.7, 23: 0.3 }[f] ?? 0);
+      }
+      if (dino) {                                                       // it looks round, stamps twice, and they look up at it
+        const hop = { 14: 0.05, 15: 0.08, 16: 0.03, 19: 0.05, 20: 0.08, 21: 0.03 }[f] ?? 0, tall = { 13: 0.88, 17: 0.86, 18: 0.92, 22: 0.86, 23: 1.04 }[f] ?? 1; dino.position.y = 1.12 + hop; dino.scale.set(1.12 / Math.sqrt(tall), 1.12 * tall, 1.12 / Math.sqrt(tall));
+        neck.rotation.z = 0.1 * wave(f, 2); neck.rotation.y = f > 25 && f < 34 ? 0.7 : -0.15; dino.rotation.z = 0.03 * wave(f, 2, 0.2); look = f > 11 && f < 25 ? [-0.05, 0.5] : [0, 0]; if (f === 11 || f === 25) shut = 0.12; lean = 0.03 * wave(f, 1); right.rotation.z = 0.05 * wave(f, 2);
       }
       if (does === 'peek') {                                          // asleep, one look round, a hopeful bounce, asleep again
         shut = f < 7 || f > 32 ? 0.1 : f === 7 || f === 32 ? 0.5 : f === 19 ? 0.1 : 1;
