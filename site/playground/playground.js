@@ -160,7 +160,9 @@ $('logs-toggle').onclick = () => {
   const open = $('logs').hidden;
   $('logs').hidden = !open;
   $('logs-toggle').setAttribute('aria-expanded', String(open));
+  $('logs-clear').hidden = !open;
 };
+$('logs-clear').onclick = clearLogs;
 
 let toastTimer = 0;
 function toast(text, ms = 2600) {
