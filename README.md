@@ -14,14 +14,26 @@
 
 ## Look what people made
 
-<p align="center"><a href="https://x.com/raulonastool/status/2137916178286752202"><img src="https://raw.githubusercontent.com/Raulonastool/clay-loot/main/assets/pictures/items/head/crown.webp" width="24%" alt="A clay crown with red and blue jewels"><img src="https://raw.githubusercontent.com/Raulonastool/clay-loot/main/assets/pictures/items/chest/dragonskin-armor.webp" width="24%" alt="Green dragonskin armour"><img src="https://raw.githubusercontent.com/Raulonastool/clay-loot/main/assets/pictures/items/hand/ornate-gauntlets.webp" width="24%" alt="Blue and gold gauntlets"><img src="https://raw.githubusercontent.com/Raulonastool/clay-loot/main/assets/pictures/items/foot/silk-slippers.webp" width="24%" alt="Silk slippers with pink pompoms"><img src="https://raw.githubusercontent.com/Raulonastool/clay-loot/main/assets/pictures/items/weapon/tome.webp" width="24%" alt="A thick wooden book with iron hinges"><img src="https://raw.githubusercontent.com/Raulonastool/clay-loot/main/assets/pictures/items/waist/brightsilk-sash.webp" width="24%" alt="A yellow silk sash"><img src="https://raw.githubusercontent.com/Raulonastool/clay-loot/main/assets/pictures/items/neck/necklace.webp" width="24%" alt="A bead necklace"><img src="https://raw.githubusercontent.com/Raulonastool/clay-loot/main/assets/pictures/items/ring/gold-ring.webp" width="24%" alt="A gold ring with a red stone"></a><br><b>Clay Loot</b> by <a href="https://github.com/Raulonastool">raulonastool</a><br>All 101 things an adventurer can carry in Loot, and <a href="https://x.com/raulonastool/status/2137916178286752202">a candlelit film</a> about where they came from</p>
+<p align="center"><a href="https://x.com/raulonastool/status/2137916178286752202"><img src="https://raw.githubusercontent.com/Raulonastool/clay-loot/main/assets/pictures/items/head/crown.webp" width="24%" alt="A clay crown with red and blue jewels"><img src="https://raw.githubusercontent.com/Raulonastool/clay-loot/main/assets/pictures/items/chest/dragonskin-armor.webp" width="24%" alt="Green dragonskin armour"><img src="https://raw.githubusercontent.com/Raulonastool/clay-loot/main/assets/pictures/items/hand/ornate-gauntlets.webp" width="24%" alt="Blue and gold gauntlets"><img src="https://raw.githubusercontent.com/Raulonastool/clay-loot/main/assets/pictures/items/foot/silk-slippers.webp" width="24%" alt="Silk slippers with pink pompoms"><img src="https://raw.githubusercontent.com/Raulonastool/clay-loot/main/assets/pictures/items/weapon/tome.webp" width="24%" alt="A thick wooden book with iron hinges"><img src="https://raw.githubusercontent.com/Raulonastool/clay-loot/main/assets/pictures/items/waist/brightsilk-sash.webp" width="24%" alt="A yellow silk sash"><img src="https://raw.githubusercontent.com/Raulonastool/clay-loot/main/assets/pictures/items/neck/necklace.webp" width="24%" alt="A bead necklace"><img src="https://raw.githubusercontent.com/Raulonastool/clay-loot/main/assets/pictures/items/ring/gold-ring.webp" width="24%" alt="A gold ring with a red stone"></a><br>All 101 things an adventurer can carry in Loot, and <a href="https://x.com/raulonastool/status/2137916178286752202">a candlelit film</a> about where they came from<br><b>Clay Loot</b> by <a href="https://github.com/Raulonastool">raulonastool</a></p>
 
-| | |
-| --- | --- |
-| <a href="https://jjavedapr216.github.io/kite-fighting/"><img src="https://jjavedapr216.github.io/kite-fighting/pictures/share.jpg" width="420" alt="A clay boy on a rooftop holds up a red kite under the title Kite Fighting"></a><br><b>Kite Fighting</b> by [Javed](https://github.com/jjavedapr216) | <a href="https://x.com/dextune/status/2132249216969748982"><img src="https://pbs.twimg.com/amplify_video_thumb/2132033984507138048/img/07ze4ORrsMUcCVyj.jpg" width="420" alt="A clay island with palm trees, two people waving, longtail boats, a monkey, a food stall and a hot air balloon"></a><br><b>A day in clay Krabi</b> by [DEXTUNE](https://x.com/dextune) |
-| <a href="https://mattcruikshank.github.io/pelican-bicycle/"><img src="https://raw.githubusercontent.com/MattCruikshank/pelican-bicycle/main/pelican-bicycle-web.webp" width="420" alt="A clay pelican in a blue scarf rides a red bicycle along a seaside boardwalk, two fish in the basket"></a><br><b>A pelican riding a bicycle</b> by [Matt Cruikshank](https://github.com/MattCruikshank) | <a href="https://slop-drift.vercel.app"><img src="https://github.com/user-attachments/assets/eda01b8c-5352-4c72-a8a4-1e4f990d3bde" width="420" alt="A white racing car laps a clay circuit, past trees, flower beds and a windmill"></a><br><b>Doughnut Meadows</b> by [Harshit Bisht](https://github.com/Harshit17x) |
-| <a href="https://github.com/kinchahoy/speaker-for-the-creds"><img src="site/made/media/castle.webp" width="420" alt="A clay castle room at night: a keeper in a purple hood points the way, a little white robot holds a blue key, and torches light up three small doors"></a><br><b>A castle behind the moon</b> by [Varun Rao](https://github.com/kinchahoy) | <a href="https://github.com/ammelto/clayhack"><img src="site/made/media/clayhack.webp" width="420" alt="ClayHack in fat clay letters on a stone floor. Below them stand a Valkyrie in a winged helmet, a kitten, a gnome in a red hat, a newt and two small monsters"></a><br><b>ClayHack</b> by [Alex Melton](https://github.com/ammelto) |
-| <a href="https://github.com/cottongeeks/playground/tree/main/claymation-programmer"><img src="https://raw.githubusercontent.com/cottongeeks/playground/main/claymation-programmer/out/programmer.webp" width="420" alt="A clay programmer with a beard and round glasses types at night and clicks the desk lamp on"></a><br><b>A programmer, late at night</b> by [Deepak Jois](https://github.com/deepakjois) | <a href="https://pietroppeter.github.io/claude-artifacts/narry-in-clay/"><img src="https://pietroppeter.github.io/claude-artifacts/narry-in-clay/media/launch.jpg" width="420" alt="NARRY in fat coloured clay letters on the snow, with fir trees behind and a snowman in a purple scarf beside them"></a><br><b>A snowman and dancing snowballs</b> by [Pietro Peterlongo](https://github.com/pietroppeter) |
+<table>
+<tr>
+<td width="50%" valign="top"><a href="https://jjavedapr216.github.io/kite-fighting/"><img src="https://jjavedapr216.github.io/kite-fighting/pictures/share.jpg" width="100%" alt="A clay boy on a rooftop holds up a red kite under the title Kite Fighting"></a><br><b>Kite Fighting</b> by <a href="https://github.com/jjavedapr216">Javed</a></td>
+<td width="50%" valign="top"><a href="https://x.com/dextune/status/2132249216969748982"><img src="https://pbs.twimg.com/amplify_video_thumb/2132033984507138048/img/07ze4ORrsMUcCVyj.jpg" width="100%" alt="A clay island with palm trees, two people waving, longtail boats, a monkey, a food stall and a hot air balloon"></a><br><b>A day in clay Krabi</b> by <a href="https://x.com/dextune">DEXTUNE</a></td>
+</tr>
+<tr>
+<td valign="top"><a href="https://mattcruikshank.github.io/pelican-bicycle/"><img src="https://raw.githubusercontent.com/MattCruikshank/pelican-bicycle/main/pelican-bicycle-web.webp" width="100%" alt="A clay pelican in a blue scarf rides a red bicycle along a seaside boardwalk, two fish in the basket"></a><br><b>A pelican riding a bicycle</b> by <a href="https://github.com/MattCruikshank">Matt Cruikshank</a></td>
+<td valign="top"><a href="https://slop-drift.vercel.app"><img src="https://github.com/user-attachments/assets/eda01b8c-5352-4c72-a8a4-1e4f990d3bde" width="100%" alt="A white racing car laps a clay circuit, past trees, flower beds and a windmill"></a><br><b>Doughnut Meadows</b> by <a href="https://github.com/Harshit17x">Harshit Bisht</a></td>
+</tr>
+<tr>
+<td valign="top"><a href="https://github.com/kinchahoy/speaker-for-the-creds"><img src="site/made/media/castle.webp" width="100%" alt="A clay castle room at night: a keeper in a purple hood points the way, a little white robot holds a blue key, and torches light up three small doors"></a><br><b>A castle behind the moon</b> by <a href="https://github.com/kinchahoy">Varun Rao</a></td>
+<td valign="top"><a href="https://github.com/ammelto/clayhack"><img src="site/made/media/clayhack.webp" width="100%" alt="ClayHack in fat clay letters on a stone floor. Below them stand a Valkyrie in a winged helmet, a kitten, a gnome in a red hat, a newt and two small monsters"></a><br><b>ClayHack</b> by <a href="https://github.com/ammelto">Alex Melton</a></td>
+</tr>
+<tr>
+<td valign="top"><a href="https://github.com/cottongeeks/playground/tree/main/claymation-programmer"><img src="https://raw.githubusercontent.com/cottongeeks/playground/main/claymation-programmer/out/programmer.webp" width="100%" alt="A clay programmer with a beard and round glasses types at night and clicks the desk lamp on"></a><br><b>A programmer, late at night</b> by <a href="https://github.com/deepakjois">Deepak Jois</a></td>
+<td valign="top"><a href="https://pietroppeter.github.io/claude-artifacts/narry-in-clay/"><img src="https://pietroppeter.github.io/claude-artifacts/narry-in-clay/media/launch.jpg" width="100%" alt="NARRY in fat coloured clay letters on the snow, with fir trees behind and a snowman in a purple scarf beside them"></a><br><b>A snowman and dancing snowballs</b> by <a href="https://github.com/pietroppeter">Pietro Peterlongo</a></td>
+</tr>
+</table>
 
 And two to watch: a runner, a sunny cemetery and two goofy zombies in [**Just out for a jog**](https://jhic.github.io/) by [jhic](https://github.com/jhic), and a tiny baker at work in [**A fox opens the bakery**](https://x.com/dextune/status/2131992519386808766) by [DEXTUNE](https://x.com/dextune).
 
@@ -49,10 +61,16 @@ In our [test runs](evals/README.md) a scene took an agent 3 to 21 minutes. Those
 
 ## Four scenes that ship with it
 
-| | |
-| --- | --- |
-| <img src="gallery/breakfast.webp" width="420" alt="A clay breakfast: fried egg on toast, strawberries, a steaming mug, jam and daisies"><br>*"A clay breakfast on a wooden table: fried egg on toast, strawberries, a mug of coffee with steam, jam and daisies."* | <img src="gallery/balloon-hill.webp" width="420" alt="A red and cream hot-air balloon beside a floating island with a cottage"><br>*"A hot-air balloon bobbing beside a little floating clay island with a cottage and a tree, birds and clouds drifting by. Loops."* |
-| <img src="gallery/pad-hop.webp" width="420" alt="A clay frog hopping across drifting lily pads"><br>[Play it](https://fournarin.github.io/claymation/games/pad-hop/): *"A frog crosses an endless pond by hopping onto drifting lily pads."* | <img src="gallery/clay-letters.webp" width="420" alt="Clay letters spelling HELLO hop one after another beside a beating clay heart"><br>*"Rolled clay letters spelling HELLO hop one after another on a craft table, then the clay heart cut from a sheet beside them beats twice. Loops."* |
+<table>
+<tr>
+<td width="50%" valign="top"><img src="gallery/breakfast.webp" width="100%" alt="A clay breakfast: fried egg on toast, strawberries, a steaming mug, jam and daisies"><br><i>"A clay breakfast on a wooden table: fried egg on toast, strawberries, a mug of coffee with steam, jam and daisies."</i></td>
+<td width="50%" valign="top"><img src="gallery/balloon-hill.webp" width="100%" alt="A red and cream hot-air balloon beside a floating island with a cottage"><br><i>"A hot-air balloon bobbing beside a little floating clay island with a cottage and a tree, birds and clouds drifting by. Loops."</i></td>
+</tr>
+<tr>
+<td valign="top"><img src="gallery/pad-hop.webp" width="100%" alt="A clay frog hopping across drifting lily pads"><br><a href="https://fournarin.github.io/claymation/games/pad-hop/">Play it</a>: <i>"A frog crosses an endless pond by hopping onto drifting lily pads."</i></td>
+<td valign="top"><img src="gallery/clay-letters.webp" width="100%" alt="Clay letters spelling HELLO hop one after another beside a beating clay heart"><br><i>"Rolled clay letters spelling HELLO hop one after another on a craft table, then the clay heart cut from a sheet beside them beats twice. Loops."</i></td>
+</tr>
+</table>
 
 We polished these by hand over many rounds. The [films page](https://fournarin.github.io/claymation/showcase/) also has the ones made from a single sentence, labelled with how long each took.
 
@@ -64,7 +82,7 @@ Edit a scene in the [playground](https://fournarin.github.io/claymation/playgrou
 npm install claymation three@0.162.0
 ```
 
-<img src="gallery/bunny.webp" align="right" width="300" alt="A pink clay bunny with a red nose hops on the spot">
+<p align="center"><img src="gallery/bunny.webp" width="300" alt="A pink clay bunny with a red nose hops on the spot"></p>
 
 ```js
 // bunny.js

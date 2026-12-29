@@ -22,10 +22,16 @@ Claude Code、Codex、Cursor など<a href="https://github.com/vercel-labs/skill
 
 エージェントは自分の静止画を確認して、おかしい所を直します。以前にスキルを入れた方は `npx skills update` で更新できます。
 
-| | |
-| --- | --- |
-| <img src="gallery/breakfast.webp" width="420" alt=""> | <img src="gallery/balloon-hill.webp" width="420" alt=""> |
-| <img src="gallery/pad-hop.webp" width="420" alt=""> | <img src="gallery/clay-letters.webp" width="420" alt=""> |
+<table>
+<tr>
+<td width="50%" valign="top"><img src="gallery/breakfast.webp" width="100%" alt=""></td>
+<td width="50%" valign="top"><img src="gallery/balloon-hill.webp" width="100%" alt=""></td>
+</tr>
+<tr>
+<td valign="top"><img src="gallery/pad-hop.webp" width="100%" alt=""></td>
+<td valign="top"><img src="gallery/clay-letters.webp" width="100%" alt=""></td>
+</tr>
+</table>
 
 ## エージェントなしで使う
 

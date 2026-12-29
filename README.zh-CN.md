@@ -22,10 +22,16 @@ npx skills add fournarin/claymation
 
 助手会查看自己渲染出的静帧，发现问题就改。装过这个技能的话，运行 `npx skills update` 更新。
 
-| | |
-| --- | --- |
-| <img src="gallery/breakfast.webp" width="420" alt=""> | <img src="gallery/balloon-hill.webp" width="420" alt=""> |
-| <img src="gallery/pad-hop.webp" width="420" alt=""> | <img src="gallery/clay-letters.webp" width="420" alt=""> |
+<table>
+<tr>
+<td width="50%" valign="top"><img src="gallery/breakfast.webp" width="100%" alt=""></td>
+<td width="50%" valign="top"><img src="gallery/balloon-hill.webp" width="100%" alt=""></td>
+</tr>
+<tr>
+<td valign="top"><img src="gallery/pad-hop.webp" width="100%" alt=""></td>
+<td valign="top"><img src="gallery/clay-letters.webp" width="100%" alt=""></td>
+</tr>
+</table>
 
 ## 不用编程助手
 

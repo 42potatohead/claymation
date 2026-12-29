@@ -22,10 +22,16 @@ Funciona en Claude Code, Codex, Cursor y <a href="https://github.com/vercel-labs
 
 El agente revisa imágenes de su propio trabajo y corrige lo que está mal. Si instalaste la skill hace tiempo, actualízala con `npx skills update`.
 
-| | |
-| --- | --- |
-| <img src="gallery/breakfast.webp" width="420" alt=""> | <img src="gallery/balloon-hill.webp" width="420" alt=""> |
-| <img src="gallery/pad-hop.webp" width="420" alt=""> | <img src="gallery/clay-letters.webp" width="420" alt=""> |
+<table>
+<tr>
+<td width="50%" valign="top"><img src="gallery/breakfast.webp" width="100%" alt=""></td>
+<td width="50%" valign="top"><img src="gallery/balloon-hill.webp" width="100%" alt=""></td>
+</tr>
+<tr>
+<td valign="top"><img src="gallery/pad-hop.webp" width="100%" alt=""></td>
+<td valign="top"><img src="gallery/clay-letters.webp" width="100%" alt=""></td>
+</tr>
+</table>
 
 ## Sin agente
 
