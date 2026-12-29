@@ -156,12 +156,14 @@ function log(level, text) {
   $('logs-toggle').textContent = `Console (${logCount})`;
 }
 function clearLogs() { $('logs').textContent = ''; logCount = 0; $('logs-toggle').textContent = 'Console'; }
-$('logs-toggle').onclick = () => {
-  const open = $('logs').hidden;
+function setLogsOpen(open) {
   $('logs').hidden = !open;
   $('logs-toggle').setAttribute('aria-expanded', String(open));
   $('logs-clear').hidden = !open;
-};
+  store.set('logs', open ? '1' : '0');
+}
+if (store.get('logs') === '1') setLogsOpen(true);
+$('logs-toggle').onclick = () => setLogsOpen($('logs').hidden);
 $('logs-clear').onclick = clearLogs;
 
 let toastTimer = 0;
