@@ -41,6 +41,7 @@
     "figures": "node scripts/figures.mjs",
     "bench": "node scripts/bench-build.mjs",
     "showcase": "node site/showcase/build.mjs",
+    "made": "node site/made/build.mjs",
     "site": "node site/build.mjs _site"
   },
   "peerDependencies": { "three": ">=0.162.0" },
