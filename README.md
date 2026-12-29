@@ -121,13 +121,13 @@ The same files play live. This puts the balloon island into a page ([see one](ht
 } }</script>
 <canvas id="hero" style="display: block; background: #9fd3ea; width: 100%; aspect-ratio: 16 / 9"></canvas>
 <script type="module">
-  const kit = 'https://cdn.jsdelivr.net/npm/claymation@1.5.0/skills/claymation/assets/';
+  const kit = 'https://cdn.jsdelivr.net/npm/claymation@1.6.0/skills/claymation/assets/';
   const { mountStage } = await import(kit + 'stage/stage.js');
   await mountStage({ scene: kit + 'scenes/balloon-hill.js', canvas: document.querySelector('#hero'), clear: true });
 </script>
 ```
 
-It downloads about 210 KB, three.js included, and sculpts the island in the browser. `clear` leaves the paper out, so the island floats on any colour of yours. The canvas keeps its size, plays while it is on screen, and holds still for people who ask for less motion.
+It downloads about 240 KB, three.js included, and sculpts the island in the browser. `clear` leaves the paper out, so the island floats on any colour of yours. The canvas keeps its size, plays while it is on screen, and holds still for people who ask for less motion.
 
 With a bundler, `npm install claymation three` and import it. In React:
 
