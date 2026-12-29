@@ -213,8 +213,10 @@ Your agent makes its films without a browser or a screen, and three.js 0.162 is 
 </details>
 <!-- /people -->
 
-Get a pull request merged and you're in the photo too, as a clay creature with something from what you did. The grey lump is keeping your place, so [pick something small](https://github.com/fournarin/claymation/labels/good%20first%20issue).
+**Got an idea, or something you'd love to make? Go for it.** A scene, a game, a new trick for the kit, something we'd never think of. It doesn't have to be on a list and you don't have to ask first, just send a pull request.
 
-Some of it needs no setup at all, like [a translation](CONTRIBUTING.md#something-small). The rest is in [CONTRIBUTING.md](CONTRIBUTING.md). Not sure about something, or have an idea? [Ask here](https://github.com/fournarin/claymation/discussions).
+Once it's merged you're in the photo too, as a clay creature with something from what you did. The grey lump is keeping your place. No idea yet? [Pick something small](https://github.com/fournarin/claymation/labels/good%20first%20issue).
+
+Some of it needs no setup at all, like [a translation](CONTRIBUTING.md#something-small). The rest is in [CONTRIBUTING.md](CONTRIBUTING.md). Not sure about something, or want to talk an idea over? [Ask here](https://github.com/fournarin/claymation/discussions).
 
 MIT licence.
