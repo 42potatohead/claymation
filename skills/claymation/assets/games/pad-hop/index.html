@@ -70,13 +70,26 @@
     $('best').textContent = best;
 
     const touch = matchMedia('(pointer: coarse)').matches;
-    const help = touch ? 'Tap to hop forward.<br>Swipe left, right or back.<br>The sound button turns sound on and off.' : '<b>↑</b> to hop forward, <b>← → ↓</b> to step.<br>Space or W A S D work too. <b>M</b> toggles sound.';
+    const help = touch ? 'Tap to hop forward.<br>Swipe left, right or back.<br>The sound button turns sound on and off.' : '<b>↑</b> to hop forward, <b>← → ↓</b> to step.<br>Space or W A S D work too. <b>P</b> pauses, <b>M</b> toggles sound.';
     if (!live.demo) card(`<h1>Pad Hop</h1>Cross the pond on the lily pads.<br>${help}`);
     else card('');
     stage.play();     // a game runs on the player's input, even when the system asks for reduced motion
 
+    let paused = false, cardBeforePause = '';
+    const togglePause = () => {
+      if (live.demo || live.game.state === 'over') return;
+      paused = !paused;
+      if (paused) {
+        cardBeforePause = $('card').hidden ? '' : $('cardText').innerHTML;
+        stage.pause();
+        card('<h1>Paused</h1>Press <b>P</b> to carry on.');
+      } else {
+        card(cardBeforePause);
+        stage.play();
+      }
+    };
     const press = (cmd) => {
-      if (live.demo) return;
+      if (live.demo || paused) return;
       sound.unlock();          // this press or tap is the gesture browsers ask for before any audio
       const g = live.game;
       if (g.state === 'over') { if (g.t - g.overAt > 0.6) { live.restart(); card(''); } return; }
@@ -85,6 +98,7 @@
     const KEYS = { ArrowUp: 'up', KeyW: 'up', Space: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
     addEventListener('keydown', (e) => {
       if (e.code === 'KeyM') { if (!e.repeat) toggleMute(); return; }
+      if (e.code === 'KeyP' && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) togglePause(); return; }
       const c = KEYS[e.code]; if (c) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) press(c); }
     }, true);
 

@@ -1,0 +1,142 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const html = readFileSync(path.resolve(here, '..', 'skills/claymation/assets/games/pad-hop/index.html'), 'utf8');
+
+function mountPage({ demo = false } = {}) {
+  const elements = {
+    card: { hidden: true },
+    cardText: { innerHTML: '' },
+    score: { textContent: '' },
+    best: { textContent: '' },
+    mute: {
+      textContent: '',
+      attrs: {},
+      addEventListener() {},
+      setAttribute(k, v) { this.attrs[k] = v; },
+      blur() {},
+    },
+  };
+  const calls = { pause: 0, play: 0, hops: [], restarts: 0, unlock: 0, plop: 0, toggles: 0 };
+  const live = {
+    demo,
+    game: { state: 'playing', score: 0, t: 1, overAt: 0, cause: 'splash' },
+    press(cmd) { calls.hops.push(cmd); return true; },
+    restart() { calls.restarts++; this.game.state = 'playing'; },
+  };
+  const stage = {
+    live,
+    renderer: { domElement: { addEventListener() {} } },
+    play() { calls.play++; },
+    pause() { calls.pause++; },
+  };
+  const sound = {
+    muted: false,
+    toggle() { calls.toggles++; this.muted = !this.muted; return this.muted; },
+    unlock() { calls.unlock++; },
+    plop() { calls.plop++; },
+    splash() {},
+    thud() {},
+  };
+  const listeners = new Map();
+  const scriptMatch = html.match(/<script type="module">([\s\S]*?)<\/script>/);
+  assert.ok(scriptMatch, 'module script exists');
+  const body = scriptMatch[1]
+    .replace(/import\s+\{[^}]+\}\s+from\s+'[^']+';\s*/g, '')
+    .replace('stage = await mountStage({ scene: \'./scene.js\', params: q });', 'stage = __stage;');
+  const context = {
+    __stage: stage,
+    createClaySounds: () => sound,
+    URLSearchParams,
+    location: { search: '' },
+    document: { getElementById: (id) => elements[id] ?? null },
+    localStorage: { getItem: () => null, setItem() {} },
+    matchMedia: () => ({ matches: false }),
+    addEventListener: (type, fn) => listeners.set(type, fn),
+    requestAnimationFrame: () => 0,
+    setTimeout: () => 0,
+  };
+  const fn = vm.runInNewContext(`(async () => { ${body} })`, context);
+  return fn().then(() => {
+    const keydown = (code, extra = {}) => {
+      const state = { prevented: false, stopped: false };
+      const event = {
+        code,
+        repeat: false,
+        metaKey: false,
+        ctrlKey: false,
+        altKey: false,
+        preventDefault() { state.prevented = true; },
+        stopImmediatePropagation() { state.stopped = true; },
+        ...extra,
+      };
+      listeners.get('keydown')(event);
+      return state;
+    };
+    return { elements, calls, live, keydown };
+  });
+}
+
+test('P pauses and resumes, restores the card, ignores hop keys while paused, and lists P in help text', async () => {
+  const { elements, calls, keydown } = await mountPage();
+  assert.equal(calls.play, 1);
+  assert.match(elements.cardText.innerHTML, /<b>P<\/b> pauses/);
+  const initialCard = elements.cardText.innerHTML;
+
+  // Pause from the title card, then resume and verify the card comes back.
+  const firstPause = keydown('KeyP');
+  assert.equal(firstPause.prevented, true);
+  assert.equal(firstPause.stopped, true);
+  assert.equal(calls.pause, 1);
+  assert.equal(elements.card.hidden, false);
+  assert.match(elements.cardText.innerHTML, /Paused/);
+
+  // Key repeat, hop keys, and Space do nothing while paused (and Space does not leak to stage.js).
+  keydown('KeyP', { repeat: true });
+  assert.equal(calls.pause, 1);
+  assert.equal(calls.play, 1);
+  for (const code of ['ArrowUp', 'KeyW', 'Space']) {
+    const s = keydown(code);
+    assert.equal(s.prevented, true);
+    assert.equal(s.stopped, true);
+  }
+  assert.deepEqual(calls.hops, []);
+
+  // Resume restores the title card and starts the stage again.
+  keydown('KeyP');
+  assert.equal(calls.play, 2);
+  assert.equal(elements.cardText.innerHTML, initialCard);
+  assert.equal(elements.card.hidden, false);
+
+  // Mid-run pause shows the Paused card and resuming clears it cleanly.
+  keydown('ArrowUp');
+  assert.deepEqual(calls.hops, ['up']);
+  assert.equal(elements.card.hidden, true);
+  keydown('KeyP');
+  assert.equal(calls.pause, 2);
+  assert.match(elements.cardText.innerHTML, /Paused/);
+  keydown('KeyP');
+  assert.equal(calls.play, 3);
+  assert.equal(elements.card.hidden, true);
+
+  // Modifier shortcuts like Ctrl+P / Cmd+P are left to the browser.
+  keydown('KeyP', { ctrlKey: true });
+  keydown('KeyP', { metaKey: true });
+  assert.equal(calls.pause, 2);
+});
+
+test('P does nothing in demo mode or after game over', async () => {
+  const demo = await mountPage({ demo: true });
+  demo.keydown('KeyP');
+  assert.equal(demo.calls.pause, 0);
+
+  const over = await mountPage();
+  over.live.game.state = 'over';
+  over.keydown('KeyP');
+  assert.equal(over.calls.pause, 0);
+});
