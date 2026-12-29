@@ -13,6 +13,8 @@
 - The docs list everything a creature can do, by devkappiushon (#73), and show the kit in Vue, by AbdulJAbbarMahar (#76).
 
 ### Changed
+- On a phone, saving a film or copying its link brings the answer into view. It used to come up below the edge of the card.
+- The site's menu shows how many stars the repo has. The number is written in when the site is published, so your browser asks nobody.
 - Sculpting and rendering are much faster: shapes made of `kit.sd` and `kit.op` are compiled to WebAssembly. On an M1 Max a still takes about half a second where it took over two. By samccone (#84).
 
 ### Fixed
