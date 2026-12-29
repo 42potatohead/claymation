@@ -18,7 +18,7 @@ Open **<https://fournarin.github.io/claymation/>**. A red cat is there to start 
 4. **Pick a place.** Press **Keep it**, then choose **In a pond**, **On a hill**, **With words** (type a word) or **On paper**. Making the set can take half a minute on a phone.
 5. **Save the film.** Press **Save the film**. Some phones and tablets then ask for one more tap and open their sharing menu, where the button reads **Send the film**. **Save a picture** works too.
 
-No idea what to draw? **Draw one for me** shows how one is made.
+No idea what to draw? **Draw one for me** (on a phone, **Draw one**) shows how one is made.
 
 ## What tends to go wrong
 
