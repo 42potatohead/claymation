@@ -41,6 +41,13 @@ test('anything somebody can draw becomes a creature that stands on the table', (
   for (const { name, lines } of SKETCHES) { const d = kit.doodle(lines.map((l) => ({ points: place(l), color: 0x00ff00 }))); assert.equal(d.pieces.length, lines.length, name); solid(d); }
 });
 
+test('every drawing stays in its 100 by 100 box and its first line, the body, comes back to where it began', () => {
+  for (const { name, lines } of SKETCHES) {
+    for (const [x, y] of lines.flat()) assert.ok(x >= 0 && x <= 100 && y >= 0 && y <= 100, `${name} has a point at ${x}, ${y}`);
+    const body = lines[0]; assert.ok(Math.hypot(body[0][0] - body.at(-1)[0], body[0][1] - body.at(-1)[1]) < 8, `${name}: the body does not close`);
+  }
+});
+
 test('it bends without tearing: neighbours in the clay stay neighbours', () => {
   const d = kit.doodle([{ points: ring(0.6) }], { seed: 3 }); d.pull([[-0.4, 0.7], [-0.9, 1], [-1.3, 1.3]], true);
   const longest = () => { const g = d.body.mesh.geometry, p = g.attributes.position, ix = g.index.array, a = new THREE.Vector3(), b = new THREE.Vector3(); let l = 0; for (let i = 0; i < ix.length; i += 3) l = Math.max(l, a.fromBufferAttribute(p, ix[i]).distanceTo(b.fromBufferAttribute(p, ix[i + 1]))); return l; };

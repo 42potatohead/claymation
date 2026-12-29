@@ -7,6 +7,7 @@
 - `render.mjs --watch` draws a still again every time you save the scene, `--serve` keeps a renderer warm and takes scenes as lines of JSON, and `--fast` skips the PNG compression. By samccone (#84).
 - `op.noise()` adds lumps to a shape without slowing the sculpting down. By samccone (#84).
 - Keys 1 to 8 pick the clay colour on the front page. By webdevsamran (#92).
+- "Draw one for me" can draw a dinosaur.
 - The playground steps one frame back or forward. By hansliu-dev (#80).
 - Home and End move the playground's divider all the way, and screen readers hear where it is. By jay23606 (#71).
 - Double click the playground's divider to put it back in the middle. By VSK-18 (#83).
