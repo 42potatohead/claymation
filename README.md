@@ -6,7 +6,7 @@
 
 <p align="center"><a href="https://fournarin.github.io/claymation/"><img src="gallery/draw.webp" width="960" alt="A red clay cat stands on paper. A finger draws a blue circle beside it, which swells into clay and opens its eyes, then gets two legs and two arms pulled out of it. The pair turn up in a clay pond, on a floating island and beside HAPPY NEW YEAR in clay letters"></a></p>
 
-<p align="center"><a href="https://fournarin.github.io/claymation/"><b>Draw your own in the browser</b></a><br>Nothing to install, nothing uploaded, and it works on a phone, so hand it to a child. Put your creature in a clay pond, on a floating island or beside your own words, and keep the film. Then <a href="https://github.com/fournarin/claymation/discussions/32">show us what came out</a>, the ugly ones too.</p>
+<p align="center"><a href="https://fournarin.github.io/claymation/"><b>Draw your own in the browser</b></a><br>Nothing to install, nothing uploaded, and it works on a phone, so hand it to a child. Stick on clay eyes, a hat or a moustache, put your creature in a clay pond, on a floating island or beside your own words, and keep the film or send it as a link. Then <a href="https://github.com/fournarin/claymation/discussions/32">show us what came out</a>, the ugly ones too.</p>
 
 ## Look what people made
 
@@ -31,6 +31,8 @@ It works in Claude Code, Codex, Cursor and [many others](https://github.com/verc
 
 > A clay cat asleep on a windowsill while rain runs down the glass, as a 6 second loop.
 
+The agent looks at stills of its own work and fixes what's off. On an M1 Max each one takes about half a second. Installed the skill a while ago? `npx skills update` makes it that quick.
+
 In our [test runs](evals/README.md) a scene took an agent 3 to 21 minutes. Those runs are all published, misses included.
 
 ## Four scenes that ship with it
@@ -44,7 +46,7 @@ We polished these by hand over many rounds. The [films page](https://fournarin.g
 
 ## Without an agent
 
-Edit a scene in the [playground](https://fournarin.github.io/claymation/playground/), or use the kit from npm:
+Edit a scene in the [playground](https://fournarin.github.io/claymation/playground/) and step through it frame by frame, or use the kit from npm:
 
 ```bash
 npm install claymation three@0.162.0
@@ -88,6 +90,13 @@ npx claymation bunny.js --mp4      # or --webp, --gif, --still 0.5 --size 4k, --
 ```
 
 The command line needs three.js 0.162. In a page of your own, newer releases work too.
+
+From a clone of this repo, `--watch` draws the still again every time you save. It comes to npm with the next release.
+
+```bash
+npm run setup      # once
+node skills/claymation/scripts/render.mjs bunny.js --still 0.5 --watch
+```
 
 npm 12 skips the install scripts of packages you haven't approved, so `gl` is left unbuilt and the render stops with "Could not locate the bindings file". Approve it once and build it:
 
@@ -134,7 +143,7 @@ export function Clay({ scene = island }) {
 }
 ```
 
-[Using the kit in your own code](docs/library.md) covers Vue, clay letters and logos, drawings, and exporting.
+[Using the kit in your own code](docs/library.md) covers Vue, clay letters and logos, drawings and stickers, and exporting.
 
 ## What makes it look like clay
 
@@ -154,7 +163,7 @@ A video model is still the better choice for a crowd, a real face or a camera fl
 
 ## Limits
 
-Your agent makes its films without a browser or a screen, and three.js 0.162 is the last release that can do that. In a page of your own, newer releases work too, up to 0.188 when we last looked. Detailed scenes take a few seconds to sculpt before the first frame. Hands and human faces are hard to do well.
+Your agent makes its films without a browser or a screen, and three.js 0.162 is the last release that can do that on any machine. In a page of your own, newer releases work too, up to 0.188 when we last looked. The clay is sculpted on the spot, so a detailed scene can take a few seconds before its first frame. Hands and human faces are hard to do well.
 
 ## Come and help
 
@@ -177,7 +186,7 @@ Your agent makes its films without a browser or a screen, and three.js 0.162 is 
 <a href="https://github.com/fournarin/claymation/labels/good%20first%20issue" title="You? Pick something small"><img src="gallery/people/you.svg" width="50" alt="You? Pick something small"></a>
 </p>
 
-<p align="center"><img src="gallery/people/everyone.webp" width="830" alt="A group photo in clay: 13 creatures squeezed together on a green hill, laughing under confetti, each holding something from what they did, with a plain lump of clay among them"></p>
+<p align="center"><img src="gallery/people/everyone.webp" width="830" alt="A group photo in clay: 13 creatures squeezed together on a green hill, hopping and laughing under confetti, each holding something from what they did, with a plain lump of clay among them"></p>
 
 <details>
 <summary><b>Who is who, and what they did</b></summary>

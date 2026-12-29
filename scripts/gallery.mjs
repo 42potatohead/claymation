@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Re-render the README gallery into gallery/: an animated WebP for every example, and a still of everybody who helped. The showreel is
+// Re-render the README gallery into gallery/: an animated WebP for every example, and the group photo of everybody who helped. The showreel is
 // scripts/reel.mjs, and the explainer pictures and the social preview are scripts/figures.mjs.
 //   npm run gallery
 //   npm run gallery -- lily-pond pad-hop   (only these)
@@ -23,7 +23,7 @@ const SHOTS = [
   { name: 'snail-log', scene: 'assets/scenes/snail-log.js', width: 360 },
   { name: 'clay-letters', scene: 'assets/scenes/clay-letters.js' },
   { name: 'title', scene: '../../scripts/title.js', width: 1280, args: ['--clear', '--ss', '3'] },
-  { name: 'everyone', folder: 'people', scene: '../../scripts/people.js', still: true },
+  { name: 'everyone', folder: 'people', scene: '../../scripts/people.js', big: true },
 ];
 
 // GitHub takes the CSS out of a README, so a round picture has to be round in the file. The ring has the colour of
@@ -44,10 +44,11 @@ async function face(login) {
 // The part of the README between the two "people" marks: everybody's picture, the photo, and who did what, folded up.
 function credits() {
   const file = path.join(root, 'README.md'), md = fs.readFileSync(file, 'utf8'), all = [...Object.entries(PEOPLE).filter(([login]) => login !== 'you'), ...Object.entries(SHY)];
-  const repo = 'https://github.com/fournarin/claymation', link = (href, name, says) => `<a href="${href}" title="${says}"><img src="gallery/people/${name}" width="56" alt="${says}"></a>`;
+  const line = all.length + 1 > 16 ? Math.ceil((all.length + 1) / Math.ceil((all.length + 1) / 14)) : all.length + 1, size = Math.min(56, Math.floor(830 / line) - 5);      // full rows, nobody alone on the last one
+  const repo = 'https://github.com/fournarin/claymation', link = (href, name, says) => `<a href="${href}" title="${says}"><img src="gallery/people/${name}" width="${size}" alt="${says}"></a>`;
   const faces = all.map(([login, { did }]) => link(`https://github.com/${login}`, `${login}.png`, `${login}: ${did}`));
   const list = all.map(([login, { did, pr = [] }]) => `${login in PEOPLE ? `<img src="gallery/people/${login}-clay.png" width="44" align="absmiddle" alt=""> ` : ''}<a href="https://github.com/${login}"><b>${login}</b></a>: ${[did, ...pr.map((n) => `<a href="${repo}/pull/${n}">#${n}</a>`)].join(' ')}`);
-  const block = `<p align="center">\n${[...faces, link(`${repo}/labels/good%20first%20issue`, 'you.svg', 'You? Pick something small')].join('\n')}\n</p>\n\n<p align="center"><img src="gallery/people/everyone.webp" width="830" alt="A group photo in clay: ${Object.keys(PEOPLE).length - 1} creatures squeezed together on a green hill, laughing under confetti, each holding something from what they did, with a plain lump of clay among them"></p>\n\n<details>\n<summary><b>Who is who, and what they did</b></summary>\n\n${list.join('<br>\n')}\n\n</details>`;
+  const block = `<p align="center">\n${[...faces, link(`${repo}/labels/good%20first%20issue`, 'you.svg', 'You? Pick something small')].join('\n')}\n</p>\n\n<p align="center"><img src="gallery/people/everyone.webp" width="830" alt="A group photo in clay: ${Object.keys(PEOPLE).length - 1} creatures squeezed together on a green hill, hopping and laughing under confetti, each holding something from what they did, with a plain lump of clay among them"></p>\n\n<details>\n<summary><b>Who is who, and what they did</b></summary>\n\n${list.join('<br>\n')}\n\n</details>`;
   const parts = md.split(/(<!-- \/?people -->)/); if (parts.length !== 5) throw new Error('README.md has lost its people marks');
   parts[2] = `\n${block}\n`; fs.writeFileSync(file, parts.join(''));
 }
@@ -99,9 +100,10 @@ try {
       console.log(`\n${s.name}`);
       await runChild(process.execPath, [
         path.join(skill, 'scripts/render.mjs'), path.join(skill, s.scene),
-        ...(s.args || []), ...(s.still ? ['--clear', '--still', '0'] : [...(concurrency > 1 ? ['--workers', '1'] : []), '--webp', '--width', String(s.width || 640)]), '--out', tmpBase,
+        ...(s.args || []), ...(concurrency > 1 ? ['--workers', '1'] : []), ...(s.big ? ['--clear', '--frames'] : ['--webp', '--width', String(s.width || 640)]), '--out', tmpBase,
       ], childEnv);
-      if (s.still && !aborted) await runChild('ffmpeg', ['-y', '-v', 'error', '-i', `${tmpBase}.png`, '-c:v', 'libwebp', '-quality', '88', `${tmpBase}.webp`]);
+      // A see-through picture this wide is heavy. Sixteen steps of see-through on the edges look the same and save a fifth.
+      if (s.big && !aborted) await runChild('ffmpeg', ['-y', '-v', 'error', '-framerate', '12', '-i', path.join(`${tmpBase}-frames`, 'f%04d.png'), '-vf', "scale=1200:-2:flags=lanczos,format=rgba,lutrgb=a='round(val/17)*17'", '-c:v', 'libwebp_anim', '-quality', '60', '-compression_level', '6', '-loop', '0', `${tmpBase}.webp`]);
       if (!aborted) {
         fs.renameSync(`${tmpBase}.webp`, path.join(out, s.folder || '', `${s.name}.webp`));
         if (s.name === 'everyone') credits();
