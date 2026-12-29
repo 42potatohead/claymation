@@ -3,12 +3,13 @@
 // scripts/reel.mjs, and the explainer pictures and the social preview are scripts/figures.mjs.
 //   npm run gallery
 //   npm run gallery -- lily-pond pad-hop   (only these)
+//   npm run gallery -- <login>             (somebody new in the group photo, see people.js)
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PEOPLE } from './people.js';
+import { PEOPLE, SHY } from './people.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const skill = path.join(root, 'skills/claymation');
@@ -22,18 +23,32 @@ const SHOTS = [
   { name: 'snail-log', scene: 'assets/scenes/snail-log.js', width: 360 },
   { name: 'clay-letters', scene: 'assets/scenes/clay-letters.js' },
   { name: 'title', scene: '../../scripts/title.js', width: 1280, args: ['--clear', '--ss', '3'] },
-  ...Object.keys(PEOPLE).map((who) => ({ name: who, folder: 'people', scene: '../../scripts/people.js', width: 480, args: ['--clear'], env: { WHO: who } })),
+  { name: 'everyone', folder: 'people', scene: '../../scripts/people.js', width: 1600, args: ['--clear'] },
 ];
 
-// GitHub takes the CSS out of a README, so a round picture has to be round in the file. The thin rim keeps a
-// picture with a white background round on a white page.
+// GitHub takes the CSS out of a README, so a round picture has to be round in the file. The ring has the colour of
+// their clay creature, which is how you find each other's picture and creature.
 async function face(login) {
   const got = await fetch(`https://avatars.githubusercontent.com/${login}?s=144`); if (!got.ok) throw new Error(`no picture of ${login}: ${got.status}`);
-  execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', '-', '-vf', `scale=144:144:flags=lanczos,format=rgba,geq=${[...'rgb'].map((c) => `${c}='${c}(X,Y)-(${c}(X,Y)-140)*0.4*clip(hypot(X-71.5,Y-71.5)-67,0,1)'`).join(':')}:a='255*clip(72-hypot(X-71.5,Y-71.5),0,1)'`, '-frames:v', '1', path.join(out, 'people', `${login}.png`)], { input: Buffer.from(await got.arrayBuffer()) });
+  const ring = PEOPLE[login]?.color ?? 0xb9b2a8, part = { r: ring >> 16, g: (ring >> 8) & 255, b: ring & 255 }, far = 'hypot(X-71.5,Y-71.5)';
+  execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', '-', '-vf', `scale=124:124:flags=lanczos,format=rgba,pad=144:144:10:10,geq=${[...'rgb'].map((c) => `${c}='if(gt(${far},63),${part[c]},${c}(X,Y))'`).join(':')}:a='255*max(clip(61.5-${far},0,1),min(clip(${far}-64.5,0,1),clip(72-${far},0,1)))'`, '-frames:v', '1', path.join(out, 'people', `${login}.png`)], { input: Buffer.from(await got.arrayBuffer()) });
 }
 
-const only = process.argv.slice(2);
+// The part of the README between the two "people" marks: everybody's picture, in the order they stand in the photo.
+function credits() {
+  const file = path.join(root, 'README.md'), md = fs.readFileSync(file, 'utf8'), all = Object.entries(PEOPLE).filter(([login]) => login !== 'you');
+  const link = (href, name, says) => `<a href="${href}" title="${says}"><img src="gallery/people/${name}" width="56" alt="${says}"></a>`;
+  const faces = [...all.map(([login, { did }]) => [login, did]), ...Object.entries(SHY)].map(([login, did]) => link(`https://github.com/${login}`, `${login}.png`, `${login}: ${did}`));
+  const easy = 'https://github.com/fournarin/claymation/labels/good%20first%20issue';
+  const block = `<p align="center">\n${[...faces, link(easy, 'you.svg', 'You? Pick something small')].join('\n')}\n</p>\n\n<p align="center"><img src="gallery/people/everyone.webp" width="830" alt="A group photo in clay: ${all.length} creatures on big steps, each with a name under it and something from what they did, and at the front a plain lump of clay marked you?"></p>`;
+  const parts = md.split(/(<!-- \/?people -->)/); if (parts.length !== 5) throw new Error('README.md has lost its people marks');
+  parts[2] = `\n${block}\n`; fs.writeFileSync(file, parts.join(''));
+}
+
+const asked = process.argv.slice(2), people = asked.filter((a) => a !== 'you' && (a in PEOPLE || a in SHY));
+const only = people.length ? [...asked.filter((a) => !people.includes(a)), 'everyone'] : asked;
 fs.mkdirSync(path.join(out, 'people'), { recursive: true });
+for (const login of asked.length ? people : [...Object.keys(PEOPLE).filter((a) => a !== 'you'), ...Object.keys(SHY)]) await face(login);
 const tmp = fs.mkdtempSync(path.join(out, '.frames-'));
 const active = new Set();
 let aborted = false, signalExit = null, stopPromise = null;
@@ -80,7 +95,7 @@ try {
       ], s.env ? { ...childEnv, ...s.env } : childEnv);
       if (!aborted) {
         fs.renameSync(`${tmpBase}.webp`, path.join(out, s.folder || '', `${s.name}.webp`));
-        if (s.folder === 'people' && s.name !== 'you') await face(s.name);
+        if (s.name === 'everyone') credits();
       }
     }
   });

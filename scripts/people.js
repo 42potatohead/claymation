@@ -1,34 +1,50 @@
-// The clay creatures in the README, one for everybody who has helped, with nothing behind them.
-//   npm run gallery -- <login>     writes gallery/people/<login>.webp, and their GitHub picture, round, to <login>.png
-// To add somebody: a line here, then a cell in the README like the others. Give them something from what they did.
+// Everybody who has helped, in clay: the group photo in the README.
+//   npm run gallery -- <login>     fetches their GitHub picture, takes the photo again and puts both in the README
+//   WHO=<login> node skills/claymation/scripts/render.mjs scripts/people.js --clear --still 0.5     only this one, to look at
+// To add somebody: a line in PEOPLE, before `you`, with something from what they did. `did` shows when you point at their picture.
+import { text } from '../skills/claymation/assets/lib/claytext.js';
+
+const STEPS = [0xfff6e4, 0xfdeed4, 0xfae6c4];
+
+// Helped, and would rather not be a clay creature. They are among the pictures, not in the photo.
+export const SHY = { imanhaikal: 'Pad Hop without storage' };
 export const PEOPLE = {
-  fournarin: { color: 0xdf3b2c, ears: 'cat', does: 'wave' },
-  flaviomartil: { color: 0x55a63a, ears: 'frog', does: 'umbrella', thing: 0xe2452f },      // the rainy light, and the sounds of a frog game
-  'Song-d-s': { color: 0x2f8fdc, ears: 'none', does: 'cheer', thing: 0xf7b92b },               // the best score in Pad Hop, told right
-  MalcolmChen97: { color: 0x9a5bd0, ears: 'round', does: 'light', thing: 0xffcf2e },             // a light that isn't there says so, and no more black pictures
-  yuvvalhushcoder: { color: 0xf08a24, ears: 'long', does: 'sit', thing: 0xf3dfbd },             // the page for wrong links: "Someone sat on this page"
-  humoge7502: { color: 0x22a699, ears: 'round', does: 'search', thing: 0xf7b92b },               // a scene that isn't where you said
-  jay23606: { color: 0xf7c52b, ears: 'frog', does: 'keys', thing: 0x4a4f63 },                     // Home and End in the playground
-  devkappiushon: { color: 0xf0709c, ears: 'long', does: 'list', thing: 0xfff6e8 },               // everything a creature can do, written down
-  AbdulJAbbarMahar: { color: 0xa9cc3b, ears: 'cat', does: 'page', thing: 0xfff6e8 },             // the island on a page, for people who use Vue
-  'VSK-18': { color: 0x9b6a48, ears: 'none', does: 'mute', thing: 0xf0709c },             // Mute stays pressed
-  'hansliu-dev': { color: 0x7fc9ee, ears: 'round', does: 'frames', thing: 0x3a3d4d },             // one frame back, one frame on
-  samccone: { color: 0x5a62d6, ears: 'cat', does: 'rocket', thing: 0xe2452f },             // sculpting and rendering, many times faster
+  fournarin: { color: 0xdf3b2c, ears: 'cat', does: 'wave', did: 'started it' },
+  flaviomartil: { color: 0x55a63a, ears: 'frog', does: 'umbrella', thing: 0xe2452f, did: "Pad Hop's sounds, the rainy light" },
+  'Song-d-s': { color: 0x2f8fdc, ears: 'none', does: 'cheer', thing: 0xf7b92b, did: "Pad Hop's best score" },
+  MalcolmChen97: { color: 0x9a5bd0, ears: 'round', does: 'light', thing: 0xffcf2e, did: 'no more black pictures' },
+  yuvvalhushcoder: { color: 0xf08a24, ears: 'long', does: 'sit', thing: 0xf3dfbd, did: 'the page for wrong links' },
+  humoge7502: { color: 0x22a699, ears: 'round', does: 'search', thing: 0xf7b92b, did: "scenes that aren't there" },
+  jay23606: { color: 0xf7c52b, ears: 'frog', does: 'keys', thing: 0x4a4f63, did: 'Home and End in the playground' },
+  devkappiushon: { color: 0xf0709c, ears: 'long', does: 'list', thing: 0xfff6e8, did: 'everything a creature can do' },
+  AbdulJAbbarMahar: { color: 0xa9cc3b, ears: 'cat', does: 'page', thing: 0xfff6e8, did: 'the island on a Vue page' },
+  'VSK-18': { color: 0x9b6a48, ears: 'none', does: 'mute', thing: 0xf0709c, did: 'Mute that stays muted' },
+  'hansliu-dev': { color: 0x7fc9ee, ears: 'round', does: 'frames', thing: 0x3a3d4d, did: 'one frame at a time' },
+  samccone: { color: 0x5a62d6, ears: 'cat', does: 'rocket', thing: 0xe2452f, did: 'clay made many times faster' },
   you: { color: 0xcfc3b4, ears: 'none', does: 'peek' },                                    // the lump that is still waiting for somebody
 };
 
+// The group photo: rows of steps, the first to help at the back and the newest in front, with a name on every place. The
+// more there are, the more rows, so nobody gets much smaller. A row in front is never shorter than one behind.
+const PLACE = 1.82, RISE = 1.92, FRONT = 0.44, DEEP = 1.3;
+function photo(n = Object.keys(PEOPLE).length) {
+  const most = Math.max(4, Math.min(7, Math.round(Math.sqrt(n * 1.9)))), deep = Math.ceil(n / most), row = Array.from({ length: deep }, (_, i) => Math.floor((n + i) / deep));
+  const W = row.at(-1) * PLACE + 0.3, top = FRONT + (deep - 1) * RISE + 1.95;
+  return { row, W, top, wide: W + 0.5, high: top + 0.2 * DEEP * (deep - 1) + 0.22 };
+}
+
 export const meta = {
-  size: [480, 520], seconds: 3, light: [0xfff3e6, 2.9, [-2.6, 4.2, 3.4], 0xfffaf4, 0xc9b6b0, 1.25, 0xffffff, 0.9, 1.0], still: 0.5,
-  set: { size: 5 }, lens: { blur: 0, vignette: 0, grain: 0 },
+  size: process.env.WHO ? [480, 520] : [1600, Math.round(1600 * photo().high / photo().wide)], seconds: 3, light: [0xfff3e6, 2.9, [-2.6, 4.2, 3.4], 0xfffaf4, 0xc9b6b0, 1.25, 0xffffff, 0.9, 1.0], still: 0.5,
+  set: { size: process.env.WHO ? 5 : photo().wide * 1.15 }, lens: { blur: 0, vignette: 0, grain: 0 },
 };
 
 const LOOP = 36;                                                        // poses, twelve to the second
 const wave = (f, n, by = 0) => Math.sin((f / LOOP * n + by) * Math.PI * 2);
 
-export function build({ THREE, kit, scene, camera, aspect }) {
-  const { sd, op, piece, eye } = kit, who = PEOPLE[process.env.WHO || 'fournarin'], { color, ears, does } = who;
+// One creature with everything it holds, put into `scene`, which may be a group.
+function creature({ THREE, kit }, login, scene) {
+  const { sd, op, piece, eye } = kit, who = PEOPLE[login], { color, ears, does } = who;
   const clay = (seed, more) => ({ seed, lumps: 0.8, dents: 2, detail: 60, floor: null, material: { hand: 1, boil: 0 }, ...more });
-  kit.frame(camera, aspect, { target: [{ umbrella: 0.1, light: 0.16 }[who.does] ?? 0, does === 'sit' ? 0.78 : 0.91, 0], dir: [0, 0.12, 1], width: 1.96, height: 2.0, fov: 16 });
 
   const all = new THREE.Group(); scene.add(all);
   const lump = does === 'peek';
@@ -41,7 +57,7 @@ export function build({ THREE, kit, scene, camera, aspect }) {
   }[ears];
   const trunk = lump ? op.blend(0.2, sd.ellipsoid(0, 0.33, 0, 0.62, 0.36, 0.46), sd.ellipsoid(0.1, 0.55, 0, 0.36, 0.3, 0.34))
     : op.blend(0.12, sd.ellipsoid(0, 0.5, 0, 0.47, 0.42, 0.4), sd.ellipsoid(0, 0.82, 0, 0.4, 0.34, 0.36), ...EARS, ...[-1, 1].map((s) => sd.ellipsoid(s * 0.22, 0.1, 0.1, 0.17, 0.11, 0.22)));
-  const body = piece(trunk, [-0.8, -0.1, -0.65, 0.8, 1.7, 0.65], color, clay(3 + Object.keys(PEOPLE).indexOf(process.env.WHO)));
+  const body = piece(trunk, [-0.8, -0.1, -0.65, 0.8, 1.7, 0.65], color, clay(3 + Object.keys(PEOPLE).indexOf(login)));
   all.add(body);
 
   const at = lump ? { x: 0.13, y: 0.6, z: 0.31, mid: 0.1 } : ears === 'frog' ? { x: 0.2, y: 1.07, z: 0.22, mid: 0 } : { x: 0.135, y: 0.9, z: 0.33, mid: 0 };
@@ -223,4 +239,32 @@ export function build({ THREE, kit, scene, camera, aspect }) {
       if (glass) eyes[1].scale.set(1.55, 1.55 * shut, 1.1);
     },
   };
+}
+
+// WHO=<login> makes one of them, on its own. Without it, everybody is in the picture.
+export function build(ctx) {
+  const { kit, scene, camera, aspect } = ctx, login = process.env.WHO;
+  if (!login) return everybody(ctx);
+  const { does } = PEOPLE[login];
+  kit.frame(camera, aspect, { target: [{ umbrella: 0.1, light: 0.16 }[does] ?? 0, does === 'sit' ? 0.78 : 0.91, 0], dir: [0, 0.12, 1], width: 1.96, height: 2.0, fov: 16 });
+  return creature(ctx, login, scene);
+}
+
+function everybody({ THREE, kit, scene, camera, aspect }) {
+  const { sd, piece } = kit, all = Object.keys(PEOPLE), { row, W, top, wide, high } = photo();
+  const live = []; let k = 0;
+  row.forEach((n, i) => {
+    const back = row.length - 1 - i, y = FRONT + back * RISE, z = -back * DEEP, tall = i === row.length - 1 ? FRONT : RISE + 0.2;
+    const step = piece(sd.box(0, -tall / 2, 0, W / 2, tall / 2, DEEP / 2 + 0.1, 0.07), [-W / 2 - 0.1, -tall - 0.1, -DEEP / 2 - 0.2, W / 2 + 0.1, 0.1, DEEP / 2 + 0.2], STEPS[back % STEPS.length], { seed: 300 + i, lumps: 0.4, dents: 3, detail: 26, floor: null, material: { hand: 1, boil: 0 } });
+    step.position.set(0, y, z); scene.add(step);
+    for (let c = 0; c < n; c++, k++) {
+      const login = all[k], g = new THREE.Group(); g.position.set((c - (n - 1) / 2) * (W - 0.3) / n, y - 0.035, z + 0.05); scene.add(g);
+      live.push([creature({ THREE, kit }, login, g), (k * 7) % LOOP]);          // out of step with the neighbours
+      const label = text(login === 'you' ? 'you?' : login, 0x3a3d4d, { size: 0.15, weight: 0.1, spacing: 0.16, wobble: 0.5, lumps: 0.1, dents: 0, material: { boil: 0 } });
+      label.scale.setScalar(Math.min(1, (PLACE - 0.2) / new THREE.Box3().setFromObject(label).getSize(new THREE.Vector3()).x));
+      label.position.set(g.position.x, y - 0.29, z + DEEP / 2 + 0.1); scene.add(label);
+    }
+  });
+  kit.frame(camera, aspect, { target: [0, top / 2 - 0.27, -(row.length - 1) * DEEP / 2], dir: [0, 0.2, 1], width: wide, height: high, fov: 12 });
+  return { update: (t) => live.forEach(([c, by]) => c.update(t + by / 12)) };
 }
