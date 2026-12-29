@@ -116,6 +116,20 @@ test('the menu shows the star count when the site is published with one, and say
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('the README pictures say what was looked up, and claim nothing when nothing was', async () => {
+  const { facts } = await import('../site/proof/facts.mjs'), { proof } = await import('../site/proof/draw.mjs');
+  const look = (conclusion) => facts(async () => ({ workflow_runs: [{ conclusion: 'cancelled' }, { conclusion }] }), async () => ({ version: '1.5.0' }));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clay-proof-')), file = path.join(dir, 'f.json'), said = (name) => ['light', 'dark'].map((mode) => fs.readFileSync(path.join(dir, `${name}-${mode}.svg`), 'utf8').match(/<title>(.*)<\/title>/)[1]);
+  try {
+    for (const [conclusion, tests] of [['success', 'Tests are passing'], ['failure', 'Tests are failing'], ['cancelled', 'Tests']]) {
+      fs.writeFileSync(file, JSON.stringify(await look(conclusion))); proof(dir, file);
+      assert.deepEqual([said('tests'), said('npm')], [[tests, tests], ['Version 1.5.0 on npm', 'Version 1.5.0 on npm']]);
+    }
+    proof(dir, path.join(dir, 'missing.json')); assert.deepEqual([said('tests')[0], said('npm')[0]], ['Tests', 'On npm']);
+    assert.doesNotMatch(fs.readFileSync(path.join(dir, 'npm-dark.svg'), 'utf8'), /NaN|undefined/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('a link that leaves the site opens in a new tab, on every page, and ours stay in the same one', async () => {
   const { newTab } = await import('../site/tabs.mjs');
   assert.equal(newTab('<a class="x" href="https://github.com/a">a</a>'), '<a class="x" href="https://github.com/a" target="_blank" rel="noopener">a</a>');

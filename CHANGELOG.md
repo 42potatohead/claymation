@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- The README shows the version on npm and whether the tests pass. The site draws these pictures again whenever it is published, and every 6 hours.
+
 ## 1.6.0 (2026-12-29)
 
 ### Added
