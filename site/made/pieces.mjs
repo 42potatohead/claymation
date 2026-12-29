@@ -1,8 +1,8 @@
-// Things other people made with claymation. The page puts the ones with the most stars first (votes.mjs), and where the stars are
+// Things other people made with claymation. The page puts the ones with the most likes first (votes.mjs), and where the likes are
 // even it keeps the order here, so put the one to open with first. The first four with a picture go on the front page. Only work that really uses the kit or the skill goes here: open
 // it, and find the kit in its code. A clip on social media may come in on the word of the post, with `post`. Work that was only inspired by claymation, or is still a plan, stays out.
-//   id:      its stars hang on this, so it never changes
-//   pin:     for a maker everybody knows: who they are, in a few words. A pinned piece stays on top, whatever the stars say
+//   id:      its likes hang on this, so it never changes
+//   pin:     for a maker everybody knows: who they are, in a few words. A pinned piece stays on top, whatever the likes say
 //   front:   its name on the front page, when that should say more than the title
 //   what:    one line on what it is, in our words
 //   by, who: the maker's name and their page
@@ -99,12 +99,4 @@ export const PIECES = [
 // Somebody big who passed claymation on, without making a piece. Pinned in a line above the pieces, with a link to where they did.
 export const SHARED = [
   { by: 'Three.js', what: 'shared claymation on X', see: 'https://x.com/threejs/status/2137535652090810645' },
-];
-
-// What people wrote about it, word for word, each with a link to where. On the front page. When somebody wants their words
-// gone, take them out here and run npm run made.
-export const SAID = [
-  { words: 'just showed this to my 5 year old, shes a BIG fan.', by: 'Em', see: 'https://x.com/em_tbh/status/2137536601009914144', where: 'on X' },
-  { words: 'I love that the first thing I can do with a 3D library is put a mustache on a potato. I can read the docs later.', by: 'Tal Weiss', see: 'https://x.com/Tal_Weiss7/status/2137664175161712822', where: 'on X' },
-  { words: 'a fun claymation is now just a prompt away', by: 'Mark Pesce', see: 'https://www.linkedin.com/feed/update/urn:li:share:7543446460483428352/', where: 'on LinkedIn' },
 ];

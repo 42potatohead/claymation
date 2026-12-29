@@ -1,15 +1,15 @@
-// The stars on the page of things people made. A star is a 👍 on GitHub: one issue in this repo holds one comment for each
+// The likes on the page of things people made. A like is a 👍 on GitHub: one issue in this repo holds one comment for each
 // piece, and the Pages workflow makes both, so a new piece in pieces.mjs gets its comment by itself. Our own 👍 is there so the
 // button is ready to press, and it is never counted. The workflow keeps the numbers in a file for build.mjs:
 //   GH_TOKEN=... GITHUB_REPOSITORY=owner/name node site/made/votes.mjs votes.json
 import fs from 'node:fs';
 import { PIECES } from './pieces.mjs';
 
-const BOT = 'github-actions[bot]', ISSUE = '<!-- made: stars -->';
+const BOT = 'github-actions[bot]', ISSUE = '<!-- made: likes -->';
 const mark = (id) => `<!-- made: ${id} -->`;
 
 const intro = `${ISSUE}
-Here is everything on [the page of things people made](https://fournarin.github.io/claymation/made/). Press 👍 under the ones you like. That is a star, and the pieces with the most stars come first on the page.
+Here is everything on [the page of things people made](https://fournarin.github.io/claymation/made/). Press 👍 under the ones you like. The pieces with the most come first on the page.
 
 Made something yourself? [Show us](https://github.com/fournarin/claymation/issues/new?template=made.yml).`;
 
@@ -32,7 +32,7 @@ export async function votes(api, pieces = PIECES) {
   };
   const ours = (x, start) => x.user?.login === BOT && (x.body || '').startsWith(start);
   const issue = (await all(`issues?state=all&sort=created&direction=asc&creator=${encodeURIComponent(BOT)}`)).find((i) => ours(i, ISSUE))
-    ?? await api('issues', 'POST', { title: 'Star the things people made', body: intro });
+    ?? await api('issues', 'POST', { title: 'Like the things people made', body: intro });
   const there = (await all(`issues/${issue.number}/comments`)).filter((c) => ours(c, '<!-- made: '));
   // Taken off the page is taken off here too.
   for (const c of there) if (!pieces.some((p) => ours(c, mark(p.id)))) await api(`issues/comments/${c.id}`, 'DELETE');
@@ -42,7 +42,7 @@ export async function votes(api, pieces = PIECES) {
     if (!c) c = await api(`issues/${issue.number}/comments`, 'POST', { body: comment(p) });
     else if (c.body.replace(/\r/g, '') !== comment(p)) await api(`issues/comments/${c.id}`, 'PATCH', { body: comment(p) });
     await api(`issues/comments/${c.id}/reactions`, 'POST', { content: '+1' });      // no second one if it is there already
-    out[p.id] = { stars: count(c), url: c.html_url, comment: c.id };
+    out[p.id] = { likes: count(c), url: c.html_url, comment: c.id };
   }
   return out;
 }
@@ -56,5 +56,5 @@ if (process.argv[1] === import.meta.filename) {
   };
   const got = await votes(api);
   fs.writeFileSync(process.argv[2], JSON.stringify(got, null, 2));
-  console.log(Object.entries(got).map(([id, v]) => `${id} ${v.stars}`).join(', '));
+  console.log(Object.entries(got).map(([id, v]) => `${id} ${v.likes}`).join(', '));
 }
