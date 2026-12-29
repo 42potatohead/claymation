@@ -37,6 +37,8 @@ const card = (s) => `
   </article>`;
 
 const css = `
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); align-items: start; columns: auto; } .grid .card { margin: 0 0 20px; }   /* row by row, so the most stars come first to the eye too */
+.lead b { color: var(--ink); font-weight: 700; }
 .card h2:has(.tile) { margin: 0 0 14px; }
 .card h2 .tile, .card h2 .tile:hover { display: flex; align-items: flex-end; min-height: 250px; padding: 22px 24px; font-stretch: 62.5%; font-weight: 900; font-size: clamp(50px, 5.4vw, 76px); line-height: .88; letter-spacing: -.01em; text-wrap: balance; text-decoration: none; }
 .sea { background: #a9d3dc; } .butter { background: #f0c453; } .night { background: #2f3350; color: #ffd48a; } .lilac { background: #c9bce6; } .leaf { background: #9fc37a; } .you { background: #d8452e; color: #fff6ea; }
@@ -77,8 +79,7 @@ fs.writeFileSync(path.join(out, 'index.html'), page({
   body: `
   <header>
     <h1>Made by you</h1>
-    <p class="lead">Clay that other people made with claymation. Take an idea, read the code, then make one of your own.</p>${pieces.some((p) => votes[p.id]) ? `
-    <p class="lead">Star the ones you like and they move up. Stars are kept on GitHub: press the 👍 there.</p>` : ''}
+    <p class="lead">Clay that other people made with claymation. Take an idea, read the code, then make one of your own.${pieces.some((p) => votes[p.id]) ? ' <b>Star the ones you like and they move up.</b> Stars are kept on GitHub: press the 👍 there.' : ''}</p>
   </header>
   <div class="grid">${pieces.map(card).join('')}
   <article class="card" id="yours">

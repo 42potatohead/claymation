@@ -41,6 +41,8 @@ h1 { font-size: clamp(56px, 9vw, 132px); padding: 40px 0 20px; } .part { font-si
 footer { margin-top: 64px; padding-top: 24px; border-top: 2px solid var(--edge); color: var(--soft); max-width: none; }
 @media (max-width: 520px) { .bar { gap: 0 14px; font-size: 16px; } .bar .home { font-size: 23px; } .bar .wide { display: none; } }
 
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); align-items: start; columns: auto; } .grid .card { margin: 0 0 20px; }   /* row by row, so the most stars come first to the eye too */
+.lead b { color: var(--ink); font-weight: 700; }
 .card h2:has(.tile) { margin: 0 0 14px; }
 .card h2 .tile, .card h2 .tile:hover { display: flex; align-items: flex-end; min-height: 250px; padding: 22px 24px; font-stretch: 62.5%; font-weight: 900; font-size: clamp(50px, 5.4vw, 76px); line-height: .88; letter-spacing: -.01em; text-wrap: balance; text-decoration: none; }
 .sea { background: #a9d3dc; } .butter { background: #f0c453; } .night { background: #2f3350; color: #ffd48a; } .lilac { background: #c9bce6; } .leaf { background: #9fc37a; } .you { background: #d8452e; color: #fff6ea; }
@@ -60,7 +62,7 @@ footer { margin-top: 64px; padding-top: 24px; border-top: 2px solid var(--edge);
   </header>
   <div class="grid">
   <article class="card" id="clayhack">
-    <a class="media" href="https://github.com/ammelto/clayhack" style="aspect-ratio: 4 / 3" tabindex="-1"><img src="https://raw.githubusercontent.com/ammelto/clayhack/main/docs/title.jpg" alt="ClayHack in fat clay letters on a stone floor. Below them stand a Valkyrie in a winged helmet, a kitten, a gnome in a red hat, a newt and two small monsters" loading="lazy"></a>
+    <a class="media" href="https://github.com/ammelto/clayhack" style="aspect-ratio: 16 / 9" tabindex="-1"><img src="https://raw.githubusercontent.com/ammelto/clayhack/main/docs/title.jpg" alt="ClayHack in fat clay letters on a stone floor. Below them stand a Valkyrie in a winged helmet, a kitten, a gnome in a red hat, a newt and two small monsters" loading="lazy"></a>
     <h2><a href="https://github.com/ammelto/clayhack">ClayHack</a></h2>
     <p class="by">by <a href="https://github.com/ammelto">Alex Melton</a></p>
     <p class="how">The whole of NetHack, the dungeon game from 1987, with a clay model for every monster, object and trap. Stand on something and the hero looks it over. You run it on your own computer.</p>

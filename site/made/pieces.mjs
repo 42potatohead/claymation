@@ -22,7 +22,7 @@ export const PIECES = [
     what: 'The whole of NetHack, the dungeon game from 1987, with a clay model for every monster, object and trap. Stand on something and the hero looks it over. You run it on your own computer.',
     see: 'https://github.com/ammelto/clayhack', seeLabel: 'Get the game',
     code: 'https://github.com/ammelto/clayhack/tree/main/src/models', colour: 'night',
-    picture: { still: 'https://raw.githubusercontent.com/ammelto/clayhack/main/docs/title.jpg', aspect: '4 / 3', alt: 'ClayHack in fat clay letters on a stone floor. Below them stand a Valkyrie in a winged helmet, a kitten, a gnome in a red hat, a newt and two small monsters' },
+    picture: { still: 'https://raw.githubusercontent.com/ammelto/clayhack/main/docs/title.jpg', aspect: '16 / 9', alt: 'ClayHack in fat clay letters on a stone floor. Below them stand a Valkyrie in a winged helmet, a kitten, a gnome in a red hat, a newt and two small monsters' },
   },
   {
     id: 'jog', title: 'Just out for a jog', by: 'jhic', who: 'https://github.com/jhic',
