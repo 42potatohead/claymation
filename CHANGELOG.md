@@ -19,6 +19,7 @@
 - Sculpting and rendering are much faster: shapes made of `kit.sd` and `kit.op` are compiled to WebAssembly. On an M1 Max a still takes about half a second where it took over two. By samccone (#84).
 
 ### Fixed
+- `render.mjs` stops on a misspelled option (`Unknown option --szie. Did you mean --size?`) instead of quietly ignoring it and rendering the wrong thing.
 - The little clay face in the browser tab was cut short on every page but the front one.
 - The front page remembers Mute. By VSK-18 (#78).
 

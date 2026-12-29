@@ -1,4 +1,4 @@
-// render.mjs: a mistyped scene path is one readable line; a broken scene keeps Node's diagnostic.
+// render.mjs: a mistyped scene path or option is one readable line; a broken scene keeps Node's diagnostic.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -29,4 +29,27 @@ test('a syntax error in an existing scene keeps the full Node diagnostic', () =>
   assert.match(result.stderr, /SyntaxError/);
   assert.match(result.stderr, /broken-scene\.js/);
   assert.doesNotMatch(result.stderr, /Scene file not found/);
+});
+
+test('a misspelled option stops with one line and a suggestion', () => {
+  const scene = path.join(root, 'skills', 'claymation', 'assets', 'scenes', 'bunny.js');
+  for (const [typo, meant] of [['--szie', '--size'], ['--sill', '--still']]) {
+    const result = run(scene, typo, '4k');
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, '');
+    assert.equal(result.stderr.trim(), `Unknown option ${typo}. Did you mean ${meant}?`);
+  }
+  const far = run(scene, '--banana');
+  assert.equal(far.status, 1);
+  assert.equal(far.stderr.trim(), 'Unknown option --banana.');
+});
+
+test('known options, negative numbers and 1280x720 are not rejected', () => {
+  // A missing scene proves option checking passed: it fails later, on the path.
+  const missing = path.join(tmp, 'nope.js');
+  const result = run(missing, '--still', '-1', '--size', '1280x720', '--grain', '-0.5', '--crop', '0,0,10,10');
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr.trim(), `Scene file not found: ${missing}`);
+  const eqForm = run(missing, '--size=4k', '--still=0');
+  assert.equal(eqForm.stderr.trim(), `Scene file not found: ${missing}`);
 });

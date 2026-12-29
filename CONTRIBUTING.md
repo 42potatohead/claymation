@@ -1,6 +1,8 @@
 # Contributing
 
-Thanks for wanting to help. New scenes, fixes to the look, translations and better docs are all welcome.
+Thanks for wanting to help. Bring your own idea: a scene, a game, a new trick for the kit, a fix, a translation, better docs. It doesn't have to be on the issue list and you don't have to ask first, a pull request is enough. If it's a big one, [tell us what you're up to](https://github.com/fournarin/claymation/discussions) before you put days into it.
+
+Two things to keep in mind: characters are your own, not from films or studios, and children use this too.
 
 Once your first pull request is merged you get a clay creature in the README, next to your GitHub picture. Tell us in the pull request if you'd like a certain colour or animal, or if you'd rather not have one.
 
@@ -12,7 +14,7 @@ No install needed for these, the pencil button on GitHub is enough:
 - **A sentence in the docs** that confused you.
 - **A drawing that came out wrong.** Post it in [the drawings thread](https://github.com/fournarin/claymation/discussions/32) and say what it was meant to be. That is how the eyes and mouths got fixed.
 
-There are more under [good first issue](https://github.com/fournarin/claymation/labels/good%20first%20issue). Leave a comment on the one you want so two people don't do the same thing. The tests run by themselves on your pull request.
+No idea yet? There are more under [good first issue](https://github.com/fournarin/claymation/labels/good%20first%20issue). Leave a comment on the one you want so two people don't do the same thing. The tests run by themselves on your pull request.
 
 Children use this too, so be kind and keep it suitable for them.
 
