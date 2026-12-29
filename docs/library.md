@@ -120,6 +120,7 @@ The acts it knows:
 | `creep` | ripples along like a caterpillar, and back |
 | `waddle` | rocks from edge to edge a little way, and back |
 | `bow` | dips its head to one side with its eyes shut |
+| `nod` | a little dip, a lift, then two nods down, as if saying yes |
 | `amazed` | pops up with its mouth open |
 | `go` | picks the walk that suits the body: `walk` with legs, `creep` if it is long and low, `waddle` for the rest |
 
