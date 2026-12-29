@@ -66,13 +66,13 @@
     <div class="bench">
       <div class="lumps" id="lumps" role="radiogroup" aria-label="Clay colour"></div>
       <div class="acts">
-        <button type="button" id="undo" disabled>Undo</button>
+        <button type="button" id="undo" title="Undo (Ctrl+Z)" disabled>Undo</button>
         <button type="button" id="clear">Clear</button>
         <button type="button" id="one">Draw one<span class="wide"> for me</span></button>
         <button type="button" id="keep" disabled>Keep it</button>
       </div>
     </div>
-    <p class="sr" id="say" role="status"></p>
+    <p class="sr" id="say" role="status"></p>    <script>if (/Mac|iPhone|iPad/.test(navigator.platform)) document.getElementById('undo').title = 'Undo (Cmd+Z)';</script>
   </section>
 
   <a class="under" href="#made"><span>Look what people made<span class="wide"> with it, free and open source</span></span><span class="peek" aria-hidden="true"><img src="made/media/clayhack.jpg" alt=""><img src="https://raw.githubusercontent.com/Harshit17x/Slop-Drift/main/src/assets/maps/previews/clay.jpg" alt=""></span><span aria-hidden="true">↓</span></a>
