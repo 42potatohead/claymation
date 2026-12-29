@@ -13,6 +13,7 @@ export const PEOPLE = {
   AbdulJAbbarMahar: { color: 0xa9cc3b, ears: 'cat', does: 'page', thing: 0xfff6e8 },             // the island on a page, for people who use Vue
   'VSK-18': { color: 0x9b6a48, ears: 'none', does: 'mute', thing: 0xf0709c },             // Mute stays pressed
   'hansliu-dev': { color: 0x7fc9ee, ears: 'round', does: 'frames', thing: 0x3a3d4d },             // one frame back, one frame on
+  samccone: { color: 0x5a62d6, ears: 'cat', does: 'rocket', thing: 0xe2452f },             // sculpting and rendering, many times faster
   you: { color: 0xcfc3b4, ears: 'none', does: 'peek' },                                    // the lump that is still waiting for somebody
 };
 
@@ -53,7 +54,7 @@ export function build({ THREE, kit, scene, camera, aspect }) {
   // Arms turn at the shoulder.
   const arm = (s, to) => { const a = piece(sd.capsule([0, 0, 0], to, 0.09, 0.105), [-0.6, -0.6, -0.3, 0.6, 0.9, 0.5], color, clay(20 + s, { dents: 1 })); a.position.set(s * 0.4, 0.62, 0.05); body.add(a); return a; };
   const up = does === 'cheer' || does === 'page', keys = does === 'keys', left = !lump && arm(-1, does === 'frames' ? [-0.02, -0.16, 0.46] : does === 'list' ? [0.1, -0.2, 0.42] : keys ? [-0.32, 0.06, 0.14] : up ? [0.05, 0.74, 0.14] : [-0.17, -0.24, 0.12]);
-  const right = !lump && arm(1, does === 'frames' ? [0.02, -0.16, 0.46] : does === 'list' ? [-0.1, -0.2, 0.42] : keys ? [0.32, 0.06, 0.14] : does === 'search' ? [0.02, 0.06, 0.3] : up ? [-0.05, 0.74, 0.14] : does === 'wave' || does === 'light' ? [0.22, 0.3, 0.05] : [0.14, 0.02, 0.24]);
+  const right = !lump && arm(1, does === 'rocket' ? [0.13, 0.56, 0.1] : does === 'frames' ? [0.02, -0.16, 0.46] : does === 'list' ? [-0.1, -0.2, 0.42] : keys ? [0.32, 0.06, 0.14] : does === 'search' ? [0.02, 0.06, 0.3] : up ? [-0.05, 0.74, 0.14] : does === 'wave' || does === 'light' ? [0.22, 0.3, 0.05] : [0.14, 0.02, 0.24]);
 
   let shade, drops = [];
   if (does === 'umbrella') {
@@ -145,6 +146,21 @@ export function build({ THREE, kit, scene, camera, aspect }) {
     }
   }
 
+  let flames = [];
+  if (does === 'rocket') {                                         // two rockets on the back, and the fire under them
+    body.scale.setScalar(0.78);
+    for (const s of [-1, 1]) {
+      const tank = new THREE.Group(); tank.position.set(s * 0.56, 0.3, -0.2); tank.rotation.z = s * 0.1; body.add(tank);
+      const add = (f, box, c, n) => { const m = piece(f, box, c, clay(n, { lumps: 0.4, dents: 1 })); tank.add(m); return m; };
+      add(sd.capsule([0, 0.06, 0], [0, 0.42, 0], 0.17, 0.17), [-0.25, -0.2, -0.25, 0.25, 0.68, 0.25], who.thing, 161 + s);
+      add(sd.drop(0, 0.5, 0, 0.15, 0.04, 0.27), [-0.24, 0.28, -0.24, 0.24, 0.92, 0.24], 0xfff1d8, 164 + s);
+      add(sd.cone(0, -0.2, 0, 0.15, 0.09, 0.14, 0.03), [-0.24, -0.3, -0.24, 0.24, 0.04, 0.24], 0x4a4f63, 167 + s);
+      const fire = new THREE.Group(); fire.position.set(0, -0.17, 0); tank.add(fire);
+      const lick = (rad, h, c, n, z) => { const m = piece(op.rotateZ(sd.drop(0, 0, 0, rad, 0.015, h), Math.PI), [-0.2, -h - 0.12, -0.2, 0.2, 0.2, 0.2], c, clay(n, { lumps: 0.5, dents: 0, detail: 70 })); m.position.set(0, -0.07, z); m.material.emissive.set(c); m.material.emissiveIntensity = 0.25; fire.add(m); };
+      lick(0.12, 0.42, 0xf58a1f, 171 + s, 0); lick(0.075, 0.26, 0xffd23f, 174 + s, 0.085); flames.push(fire);
+    }
+  }
+
   return {
     update(t) {
       const f = Math.round(t * 12) % LOOP; let s = 1 + 0.018 * wave(f, 2), shut = 1, look = [0, 0], y = 0, lean = 0;
@@ -190,6 +206,12 @@ export function build({ THREE, kit, scene, camera, aspect }) {
       if (film) {                                                       // on, on, back, back: one picture at a time, with a stop after each
         const step = [0, -1, 0, 1][Math.floor(f / 9)], from = [1, 0, -1, 0][Math.floor(f / 9)], q = f % 9, k = [0.3, 0.8, 1.08][q] ?? 1, at = from + (step - from) * k;
         film.position.x = at * 0.215; lean = -at * 0.04; look = [Math.sign(step - from) * (q < 4 ? 0.4 : 0.1), -0.4]; s = [0.97, 1.02, 1.01][q] ?? 1; if (f === 15 || f === 33) shut = 0.12;
+      }
+      if (flames.length) {                                              // a splutter, up in three poses, a wobble in the air, down again
+        const up = { 5: 0.02, 6: 0.2, 7: 0.42, 8: 0.56, 9: 0.6, 28: 0.44, 29: 0.3, 30: 0.16, 31: 0.05 }[f] ?? (f > 9 && f < 28 ? 0.54 + 0.035 * wave(f, 4) : 0), power = f === 2 ? 0.35 : f > 4 && f < 10 ? 1.3 : f > 9 && f < 28 ? 0.85 : f > 27 && f < 32 ? 0.55 : 0;
+        flames.forEach((g, i) => { g.visible = power > 0; g.scale.set(0.9 + 0.12 * ((f + i) % 2), Math.max(0.01, power * [1, 0.78, 1.1][(f + i) % 3]), 0.95); });
+        y = up + 0.02; lean = f > 7 && f < 29 ? 0.07 * wave(f, 2) : 0; s = { 2: 0.97, 3: 0.92, 4: 0.86, 5: 0.9, 6: 1.12, 7: 1.09, 8: 1.05, 31: 1.04, 32: 0.86, 33: 0.95, 34: 1.03 }[f] ?? 1;
+        right.rotation.z = f < 5 || f > 31 ? -2.35 : { 5: -1.6, 6: -0.5, 30: -0.8, 31: -1.7 }[f] ?? 0.1 * wave(f, 3); look = f > 4 && f < 14 ? [0.1, 0.45] : f > 27 ? [0, -0.4] : [0, 0]; if (f === 17 || f === 32) shut = 0.12;
       }
       if (does === 'peek') {                                          // asleep, one look round, a hopeful bounce, asleep again
         shut = f < 7 || f > 32 ? 0.1 : f === 7 || f === 32 ? 0.5 : f === 19 ? 0.1 : 1;
