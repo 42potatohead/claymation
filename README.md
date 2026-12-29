@@ -188,11 +188,12 @@ Your agent makes its films without a browser or a screen, and three.js 0.162 is 
 <a href="https://github.com/sarthakshetty94" title="sarthakshetty94: A misspelt option gets the right one suggested"><img src="gallery/people/sarthakshetty94.png" width="56" alt="sarthakshetty94: A misspelt option gets the right one suggested"></a>
 <a href="https://github.com/zeyadsleem" title="zeyadsleem: Esc closes the sticker box"><img src="gallery/people/zeyadsleem.png" width="56" alt="zeyadsleem: Esc closes the sticker box"></a>
 <a href="https://github.com/CabbageCannon" title="CabbageCannon: Space plays the playground, comma and full stop step a frame"><img src="gallery/people/CabbageCannon.png" width="56" alt="CabbageCannon: Space plays the playground, comma and full stop step a frame"></a>
+<a href="https://github.com/ruchipotamsetti" title="ruchipotamsetti: A candle light, low and warm with long shadows"><img src="gallery/people/ruchipotamsetti.png" width="56" alt="ruchipotamsetti: A candle light, low and warm with long shadows"></a>
 <a href="https://github.com/imanhaikal" title="imanhaikal: Pad Hop runs with storage blocked"><img src="gallery/people/imanhaikal.png" width="56" alt="imanhaikal: Pad Hop runs with storage blocked"></a>
 <a href="https://github.com/fournarin/claymation/labels/good%20first%20issue" title="You? Pick something small"><img src="gallery/people/you.svg" width="56" alt="You? Pick something small"></a>
 </p>
 
-<p align="center"><img src="gallery/people/everyone.webp" width="830" alt="A group photo in clay: 19 creatures squeezed together on a green hill, hopping and laughing under confetti, each holding something from what they did, with a plain lump of clay among them"></p>
+<p align="center"><img src="gallery/people/everyone.webp" width="830" alt="A group photo in clay: 20 creatures squeezed together on a green hill, hopping and laughing under confetti, each holding something from what they did, with a plain lump of clay among them"></p>
 
 <details>
 <summary><b>Who is who, and what they did</b></summary>
@@ -216,6 +217,7 @@ Your agent makes its films without a browser or a screen, and three.js 0.162 is 
 <img src="gallery/people/sarthakshetty94-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/sarthakshetty94"><b>sarthakshetty94</b></a>: A misspelt option gets the right one suggested <a href="https://github.com/fournarin/claymation/pull/116">#116</a><br>
 <img src="gallery/people/zeyadsleem-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/zeyadsleem"><b>zeyadsleem</b></a>: Esc closes the sticker box <a href="https://github.com/fournarin/claymation/pull/117">#117</a><br>
 <img src="gallery/people/CabbageCannon-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/CabbageCannon"><b>CabbageCannon</b></a>: Space plays the playground, comma and full stop step a frame <a href="https://github.com/fournarin/claymation/pull/119">#119</a><br>
+<img src="gallery/people/ruchipotamsetti-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/ruchipotamsetti"><b>ruchipotamsetti</b></a>: A candle light, low and warm with long shadows <a href="https://github.com/fournarin/claymation/pull/121">#121</a><br>
 <a href="https://github.com/imanhaikal"><b>imanhaikal</b></a>: Pad Hop runs with storage blocked <a href="https://github.com/fournarin/claymation/pull/65">#65</a>
 
 </details>
