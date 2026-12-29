@@ -272,7 +272,12 @@ function run() {
 // ---------------------------------------------------------------------------------------------------------------
 // Preview controls.
 
-function label() { $('play').textContent = playing ? '❚❚' : '▶'; $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play'); }
+function label() {
+  const does = playing ? 'Pause' : 'Play';
+  $('play').textContent = playing ? '❚❚' : '▶';
+  $('play').setAttribute('aria-label', does);
+  $('play').title = `${does} (Space)`;
+}
 $('play').onclick = () => {
   if (!stage) return;
   playing = !playing;
