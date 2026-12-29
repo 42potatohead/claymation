@@ -4,7 +4,7 @@
 // After changing pieces.mjs or this file:  npm run made
 import fs from 'node:fs';
 import path from 'node:path';
-import { PIECES, SHARED, SAID } from './pieces.mjs';
+import { PIECES, SHARED } from './pieces.mjs';
 import { site, repo, esc, page } from '../showcase/shell.mjs';
 
 const here = import.meta.dirname;
@@ -67,10 +67,8 @@ const row = front.map((p) => {
   const still = p.picture.still.startsWith('https://') ? p.picture.still : `made/media/${p.picture.still}`;
   return `      <li><a href="${p.see}"><img src="${still}" alt="${esc(p.picture.alt)}" loading="lazy"><p>${esc(p.front ?? p.title)}<small>by ${esc(p.by)}${p.ask ? ', from that one sentence' : ''}${likesOf(p) ? ` · 👍 ${likesOf(p)}` : ''}</small></p></a></li>\n`;
 }).join('') + `      <li><a href="made/"><span class="more">See them all</span><p>And ${rest.length} more<small>by ${esc(names)}</small></p></a></li>\n`;
-const said = SAID.map((q) => `    <li><a href="${esc(q.see)}"><q>${esc(q.words)}</q><small>${esc(q.by)}, ${q.where}</small></a></li>\n`).join('');
 const home = path.join(out, '../index.html');
-if (fs.existsSync(home)) fs.writeFileSync(home, fs.readFileSync(home, 'utf8').replace(/(<section id="made">[^]*?<ul class="films">\n)[^]*?(    <\/ul>)/, (_, a, b) => a + row + b)
-  .replace(/(<ul class="said"[^>]*>\n)[^]*?(  <\/ul>)/, (_, a, b) => a + said + b));
+if (fs.existsSync(home)) fs.writeFileSync(home, fs.readFileSync(home, 'utf8').replace(/(<section id="made">[^]*?<ul class="films">\n)[^]*?(    <\/ul>)/, (_, a, b) => a + row + b));
 
 fs.mkdirSync(out, { recursive: true });
 if (out !== here) fs.cpSync(path.join(here, 'media'), path.join(out, 'media'), { recursive: true });

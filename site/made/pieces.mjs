@@ -100,11 +100,3 @@ export const PIECES = [
 export const SHARED = [
   { by: 'Three.js', what: 'shared claymation on X', see: 'https://x.com/threejs/status/2137535652090810645' },
 ];
-
-// What people wrote about it, word for word, each with a link to where. On the front page. When somebody wants their words
-// gone, take them out here and run npm run made.
-export const SAID = [
-  { words: 'just showed this to my 5 year old, shes a BIG fan.', by: 'Em', see: 'https://x.com/em_tbh/status/2137536601009914144', where: 'on X' },
-  { words: 'I love that the first thing I can do with a 3D library is put a mustache on a potato. I can read the docs later.', by: 'Tal Weiss', see: 'https://x.com/Tal_Weiss7/status/2137664175161712822', where: 'on X' },
-  { words: 'a fun claymation is now just a prompt away', by: 'Mark Pesce', see: 'https://www.linkedin.com/feed/update/urn:li:share:7543446460483428352/', where: 'on LinkedIn' },
-];
