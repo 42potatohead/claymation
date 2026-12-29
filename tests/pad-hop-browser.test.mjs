@@ -10,9 +10,9 @@ const root = path.join(import.meta.dirname, '../skills/claymation'), cdn = /^htt
 let srv, browser;
 after(() => { browser?.close(); srv?.close(); });
 
-async function open({ init, mobile = false } = {}) {
+async function open({ init, mobile = false, size = [640, 480] } = {}) {
   srv ??= await serve(root); browser ??= await launch({ chrome });
-  const t = await browser.open(); await t.size(640, 480, { mobile });
+  const t = await browser.open(); await t.size(...size, { mobile });
   // The page asks a CDN for three.js. Answer with the installed copy, so the test needs no network.
   t.listen('Fetch.requestPaused', ({ requestId, request }) => t.send('Fetch.fulfillRequest', { requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'text/javascript' }, { name: 'access-control-allow-origin', value: '*' }], body: fs.readFileSync(path.join(root, 'node_modules/three', request.url.replace(cdn, ''))).toString('base64') }));
   await t.send('Fetch.enable', { patterns: [{ urlPattern: 'https://cdn.jsdelivr.net/npm/three@*' }] });
@@ -43,8 +43,10 @@ test('the game runs to the end card when storage is full', { skip, timeout: 1800
 });
 
 const card = `(document.querySelector('#card').hidden ? '' : document.querySelector('#cardText').textContent)`;
-// The page keeps its stage to itself, so the test reads the picture: two looks half a second apart differ while it moves.
-const moves = async (t) => { const look = () => t.send('Page.captureScreenshot', { format: 'png' }).then((r) => r.data), a = await look(); await wait(500); return a !== await look(); };
+// The page keeps its stage to itself, so the test counts what it draws: a paused stage draws nothing.
+const countDraws = `window.draws = 0; for (const k of ['drawElements', 'drawArrays']) { const f = WebGL2RenderingContext.prototype[k]; WebGL2RenderingContext.prototype[k] = function (...a) { window.draws++; return f.apply(this, a); }; }`;
+const moves = async (t) => { const n = await t.js('draws'); return (await t.until(`draws > ${n}`, 30000)) >= 0; };
+const waits = async (t) => { const n = await t.js('draws'); await wait(500); return n === await t.js('draws'); };
 // A second tab in front hides the first, as it does for a player.
 async function switchAway(t) {
   const other = await browser.open(); await other.send('Page.bringToFront');
@@ -53,11 +55,10 @@ async function switchAway(t) {
   assert.ok((await t.until('!document.hidden', 10000)) >= 0, 'the page is back'); await wait(300);
 }
 
-// One test for each kind of screen: the two together ran past the time limit on a slow machine.
 for (const mobile of [false, true]) {
-  test(`switching tabs mid-run pauses until the player carries on, ${mobile ? 'by touch' : 'with keys'}`, { skip, timeout: 180000 }, async () => {
-    const t = await open({ mobile });
-    const carryOn = () => (mobile ? t.touch([[320, 300]]) : t.js(`dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyP' }))`));
+  test(`switching tabs mid-run pauses until the player carries on, ${mobile ? 'on a phone' : 'at a desk'}`, { skip, timeout: 180000 }, async () => {
+    const t = await open({ init: countDraws, mobile, size: [320, 240] });   // small, for machines that draw without a graphics chip
+    const carryOn = () => (mobile ? t.touch([[160, 150]]) : t.js(`dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyP' }))`));
     assert.ok((await t.until(`/hop forward/.test(${card})`, 60000)) >= 0, 'the title card comes up');
     await switchAway(t);
     assert.match(await t.js(card), /hop forward/, 'the title card stays');
@@ -66,9 +67,9 @@ for (const mobile of [false, true]) {
     assert.equal(await t.js(card), ''); assert.ok(await moves(t), 'the pond moves');
     await switchAway(t);
     assert.match(await t.js(card), mobile ? /Tap to carry on/ : /Press P to carry on/);
-    assert.equal(await moves(t), false, 'the pond waits');
+    assert.ok(await waits(t), 'the pond waits');
     await carryOn();
-    assert.equal(await t.js(card), ''); assert.ok(await moves(t), 'the pond moves again');
+    assert.ok((await t.until(`${card} === ''`, 10000)) >= 0, 'the card goes'); assert.ok(await moves(t), 'the pond moves again');
     assert.deepEqual(t.logs.filter(([kind]) => kind === 'exception'), []);
     await t.close();
   });
