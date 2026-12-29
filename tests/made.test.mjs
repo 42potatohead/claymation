@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { PIECES } from '../site/made/pieces.mjs';
+import { PIECES, ROW } from '../site/made/pieces.mjs';
 import { votes, count, comment } from '../site/made/votes.mjs';
 
 const dir = path.resolve(import.meta.dirname, '../site/made');
@@ -68,7 +68,16 @@ test('the pieces with the most likes come first, and even ones keep the order of
   const { page, home } = build({ votes: given });
   assert.deepEqual([...page.matchAll(/<article class="card" id="([^"]+)"/g)].map((m) => m[1]), [...PIECES.filter((p) => p.pin), last, ...PIECES.filter((p) => p !== last && !p.pin)].map((p) => p.id).concat('yours'));
   assert.equal([...page.matchAll(/class="give"/g)].length, PIECES.length);
-  const row = home.split('<section id="made">')[1], unpinned = PIECES.find((p) => p.picture && !p.pin && !p.post); assert.ok(row.indexOf(last.see) < row.indexOf(unpinned.see)); assert.match(home, /👍 5/);
+  const row = home.split('<section id="made">')[1], picked = [...row.matchAll(/<li><a href="(https:[^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(picked, ROW.map((id) => PIECES.find((p) => p.id === id).see), 'likes leave the picked row alone');
+});
+
+test('a piece that plays live comes from one commit of its maker\'s repository, in a closed frame', () => {
+  for (const p of PIECES.filter((p) => p.live)) {
+    assert.match(p.live.from, new RegExp(`^https://cdn\\.jsdelivr\\.net/gh/${p.who.split('/').at(-1)}/[^/@]+@[0-9a-f]{40}/$`), p.id); assert.ok(p.live.alt);
+  }
+  for (const id of ROW) { const p = PIECES.find((p) => p.id === id); assert.ok(p.picture || p.live, `${id} has something to show`); }
+  assert.match(fs.readFileSync(path.join(dir, 'alive.js'), 'utf8'), /sandbox = 'allow-scripts';/);
 });
 
 test('likes: one issue, one comment for each piece, and nobody else can add or count for one', async () => {

@@ -4,7 +4,7 @@
 // After changing pieces.mjs or this file:  npm run made
 import fs from 'node:fs';
 import path from 'node:path';
-import { PIECES, SHARED } from './pieces.mjs';
+import { PIECES, ROW, SHARED } from './pieces.mjs';
 import { site, repo, esc, page } from '../showcase/shell.mjs';
 
 const here = import.meta.dirname;
@@ -60,13 +60,15 @@ document.addEventListener('visibilitychange', async () => {
 });
 </script>`;
 
-// The row on the front page: the first four with a picture whose code we have seen, then a card for the rest.
-const front = pieces.filter((p) => p.picture && !p.post).slice(0, 4), rest = pieces.filter((p) => !front.includes(p));
+// The row on the front page: the ones picked by hand (ROW in pieces.mjs), then a card for the rest.
+const front = ROW.map((id) => PIECES.find((p) => p.id === id)), rest = pieces.filter((p) => !front.includes(p));
 const names = new Intl.ListFormat('en').format(rest.length > 3 ? [...rest.slice(0, 2).map((p) => p.by), 'others'] : rest.map((p) => p.by));
-const row = front.map((p) => {
-  const still = p.picture.still.startsWith('https://') ? p.picture.still : `made/media/${p.picture.still}`;
-  return `      <li><a href="${p.see}"><img src="${still}" alt="${esc(p.picture.alt)}" loading="lazy"><p>${esc(p.front ?? p.title)}<small>by ${esc(p.by)}${p.ask ? ', from that one sentence' : ''}${likesOf(p) ? ` · 👍 ${likesOf(p)}` : ''}</small></p></a></li>\n`;
-}).join('') + `      <li><a href="made/"><span class="more">See them all</span><p>And ${rest.length} more<small>by ${esc(names)}</small></p></a></li>\n`;
+const show = ({ picture: p, live, title }) => {
+  if (!p) return `<div class="onair" data-from="${live.from}" data-stage="${live.stage}" data-scene="${live.scene}" role="img" aria-label="${esc(live.alt)}">${esc(title)}</div>`;
+  return `<img src="${p.still.startsWith('https://') ? '' : 'made/media/'}${p.still}" alt="${esc(p.alt)}" loading="lazy"${p.from ? ` style="object-position: ${p.from}"` : ''}>`;
+};
+const row = front.map((p) => `      <li><a href="${p.see}">${show(p)}<p>${esc(p.front ?? p.title)}<small>by ${esc(p.by)}${p.ask ? ', from that one sentence' : ''}${likesOf(p) ? ` · 👍 ${likesOf(p)}` : ''}</small></p></a></li>\n`
+).join('') + `      <li><a href="made/"><span class="more">See them all</span><p>And ${rest.length} more<small>by ${esc(names)}</small></p></a></li>\n`;
 const home = path.join(out, '../index.html');
 if (fs.existsSync(home)) fs.writeFileSync(home, fs.readFileSync(home, 'utf8').replace(/(<section id="made">[^]*?<ul class="films">\n)[^]*?(    <\/ul>)/, (_, a, b) => a + row + b));
 

@@ -1,5 +1,5 @@
 // Things other people made with claymation. The page puts the ones with the most likes first (votes.mjs), and where the likes are
-// even it keeps the order here, so put the one to open with first. The first four with a picture go on the front page. Only work that really uses the kit or the skill goes here: open
+// even it keeps the order here, so put the one to open with first. ROW, at the end, is the hand-picked row on the front page. Only work that really uses the kit or the skill goes here: open
 // it, and find the kit in its code. A clip on social media may come in on the word of the post, with `post`. Work that was only inspired by claymation, or is still a plan, stays out.
 //   id:      its likes hang on this, so it never changes
 //   pin:     for a maker everybody knows: who they are, in a few words. A pinned piece stays on top, whatever the likes say
@@ -14,7 +14,9 @@
 //   picture: { still, clip, aspect, alt, from }. `from` is the part to show of a tall one, such as '50% 82%'. Shown straight from the address where its maker published it, so it is never copied
 //            into this MIT repository, and it is gone here when they take it down there. Only with a `yes`, the address where
 //            the maker allows a copy (their licence, or their answer), may it be a file in site/made/media.
-// When a maker wants theirs gone: take it out here, out of the README and out of the two little pictures (.peek) in
+//   live:    { from, stage, scene, alt } for a scene with no picture to show: the front page plays it from the maker's repository, at the one commit named in
+//            `from` (alive.js). Read that commit's code before you put it in or move it on
+// When a maker wants theirs gone: take it out here (ROW too), out of the README and out of the two little pictures (.peek) in
 // site/index.html, the same day. tests/made.test.mjs fails while one of them still shows it.
 // After a change here:  npm run made
 
@@ -29,13 +31,14 @@ export const PIECES = [
     what: 'The whole of NetHack, the dungeon game from 1987, with a clay model for every monster, object and trap. Stand on something and the hero looks it over. You run it on your own computer.',
     see: 'https://github.com/ammelto/clayhack', seeLabel: 'Get the game',
     code: 'https://github.com/ammelto/clayhack/tree/main/src/models', colour: 'night',
-    picture: { still: 'https://raw.githubusercontent.com/ammelto/clayhack/main/docs/title.jpg', aspect: '16 / 9', alt: 'ClayHack in fat clay letters on a stone floor. Below them stand a Valkyrie in a winged helmet, a kitten, a gnome in a red hat, a newt and two small monsters' },
+    picture: { still: 'https://raw.githubusercontent.com/ammelto/clayhack/main/docs/title.jpg', aspect: '16 / 9', from: '50% 0%', alt: 'ClayHack in fat clay letters on a stone floor. Below them stand a Valkyrie in a winged helmet, a kitten, a gnome in a red hat, a newt and two small monsters' },
   },
   {
     id: 'jog', title: 'Just out for a jog', by: 'jhic', who: 'https://github.com/jhic',
     what: 'A runner in a striped sweater looks back at the two goofy, gap-toothed zombies behind. A little film on a home page, sculpted live.',
     see: 'https://jhic.github.io/', seeLabel: 'Watch it',
     code: 'https://github.com/jhic/jhic.github.io/blob/main/jog.js', colour: 'butter',
+    live: { from: 'https://cdn.jsdelivr.net/gh/jhic/jhic.github.io@b85a87ccfb1632b083fe3ecde1aebe81aee51f18/', stage: 'clay/stage/stage.js', scene: 'jog.js', alt: 'A dark-haired runner in a striped navy sweater looks back as two goofy, gap-toothed zombies chase him through a sunny cemetery' },
   },
   {
     id: 'pelican', title: 'A pelican riding a bicycle', by: 'Matt Cruikshank', who: 'https://github.com/MattCruikshank',
@@ -100,3 +103,7 @@ export const PIECES = [
 export const SHARED = [
   { by: 'Three.js', what: 'shared claymation on X', see: 'https://x.com/threejs/status/2137535652090810645' },
 ];
+
+// The row on the front page, picked by eye: the first one is the biggest, then two, then two and a card for the rest. Likes don't
+// move these. The README shows the ones with a picture. No piece with `post` here.
+export const ROW = ['jog', 'pelican', 'doughnut-meadows', 'clayhack', 'programmer'];
