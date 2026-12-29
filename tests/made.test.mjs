@@ -25,7 +25,7 @@ test('a picture comes from its maker\'s own address, or is a copy they allow', (
   for (const { id, picture: p } of PIECES) {
     if (!p) continue;
     assert.ok(p.alt && p.aspect, `${id}: alt and aspect`);
-    for (const f of [p.still, p.clip].filter(Boolean)) {
+    for (const f of [p.still, p.clip, p.moving].filter(Boolean)) {
       if (f.startsWith('https://')) continue;
       assert.match(p.yes || '', /^https:\/\//, `${id}: a copy needs the address of the maker's yes`);
       allowed.add(f); assert.ok(fs.existsSync(path.join(dir, 'media', f)), `${id}: ${f}`);
