@@ -27,7 +27,7 @@ const card = (s) => `
     ${s.picture ? `<a class="media" href="${s.see}" style="aspect-ratio: ${s.picture.aspect}" tabindex="-1">${face(s)}</a>
     <h2><a href="${s.see}">${esc(s.title)}</a></h2>` : tile(s.see, s.colour, s.title)}
     <p class="by">by <a href="${s.who}">${esc(s.by)}</a>${s.pin ? `, ${esc(s.pin)} <span class="pin">Pinned</span>` : ''}</p>
-    <p class="how">${esc(s.what)}${s.post ? ' <i>We know this one from the post and have not seen its code.</i>' : ''}</p>${s.ask ? `
+    <p class="how">${esc(s.what)}${s.post ? ' <i>We have the post, not the code.</i>' : ''}</p>${s.ask ? `
     <p class="how">Made from one sentence: “${esc(s.ask)}”</p>` : ''}
     <div class="actions">${votes[s.id] ? `
       <a class="give" href="${votes[s.id].url}" target="_blank" rel="noopener" data-comment="${votes[s.id].comment}" aria-label="Star ${esc(s.title)} on GitHub">★ Star it <b>${starsOf(s) || ''}</b></a>` : ''}
