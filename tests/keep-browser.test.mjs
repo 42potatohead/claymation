@@ -22,11 +22,14 @@ async function page() {
 }
 
 test('the card says the film is being made, never that it is ready before it is, and then that it is', { skip, timeout: 180000 }, async () => {
-  const t = await page(); await t.click('#keep');
+  const t = await page();
+  let arrive; const held = new Promise((r) => { arrive = r; }); srv.hold = (url) => url.endsWith('/draw/film.js') && held;   // however fast the clay is made, the film waits for the early press
+  await t.click('#keep');
   assert.ok((await t.until(`document.querySelector('#shelf').open`, 1000, 20)) >= 0, 'the card opens at once');
   const first = await t.js(card);
   assert.equal(first.state, 'making'); assert.equal(first.heading, 'Making your film'); assert.ok(first.making); assert.match(first.say, /Rolling the clay|Lighting the set/); assert.equal(first.status, first.say);
   await t.click('#savePicture'); assert.equal((await t.js(card)).picture, 'Saves when it is ready', 'a press too early says what will happen');
+  srv.hold = null; arrive();
   for (let seen = first; !seen.live; seen = await t.js(card)) { assert.notEqual(seen.heading, 'Your film is ready.'); assert.ok(seen.making); assert.match(seen.count, /^$|^([2-9]|\d\d+) pieces shaped$/); await wait(50); }
   const done = await t.js(card);
   assert.equal(done.state, 'ready'); assert.equal(done.heading, 'Your film is ready.'); assert.ok(!done.making); assert.equal(done.status, 'Your film is ready.');
