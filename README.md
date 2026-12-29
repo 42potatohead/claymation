@@ -149,26 +149,45 @@ Your agent makes its films without a browser or a screen, and three.js 0.162 is 
 
 <!-- people -->
 <p align="center">
-<a href="https://github.com/fournarin" title="fournarin: started it"><img src="gallery/people/fournarin.png" width="56" alt="fournarin: started it"></a>
-<a href="https://github.com/flaviomartil" title="flaviomartil: Pad Hop's sounds, the rainy light"><img src="gallery/people/flaviomartil.png" width="56" alt="flaviomartil: Pad Hop's sounds, the rainy light"></a>
-<a href="https://github.com/Song-d-s" title="Song-d-s: Pad Hop's best score"><img src="gallery/people/Song-d-s.png" width="56" alt="Song-d-s: Pad Hop's best score"></a>
-<a href="https://github.com/MalcolmChen97" title="MalcolmChen97: no more black pictures"><img src="gallery/people/MalcolmChen97.png" width="56" alt="MalcolmChen97: no more black pictures"></a>
-<a href="https://github.com/yuvvalhushcoder" title="yuvvalhushcoder: the page for wrong links"><img src="gallery/people/yuvvalhushcoder.png" width="56" alt="yuvvalhushcoder: the page for wrong links"></a>
-<a href="https://github.com/humoge7502" title="humoge7502: scenes that aren't there"><img src="gallery/people/humoge7502.png" width="56" alt="humoge7502: scenes that aren't there"></a>
-<a href="https://github.com/jay23606" title="jay23606: Home and End in the playground"><img src="gallery/people/jay23606.png" width="56" alt="jay23606: Home and End in the playground"></a>
-<a href="https://github.com/devkappiushon" title="devkappiushon: everything a creature can do"><img src="gallery/people/devkappiushon.png" width="56" alt="devkappiushon: everything a creature can do"></a>
-<a href="https://github.com/AbdulJAbbarMahar" title="AbdulJAbbarMahar: the island on a Vue page"><img src="gallery/people/AbdulJAbbarMahar.png" width="56" alt="AbdulJAbbarMahar: the island on a Vue page"></a>
-<a href="https://github.com/VSK-18" title="VSK-18: Mute that stays muted"><img src="gallery/people/VSK-18.png" width="56" alt="VSK-18: Mute that stays muted"></a>
-<a href="https://github.com/hansliu-dev" title="hansliu-dev: one frame at a time"><img src="gallery/people/hansliu-dev.png" width="56" alt="hansliu-dev: one frame at a time"></a>
-<a href="https://github.com/samccone" title="samccone: clay made many times faster"><img src="gallery/people/samccone.png" width="56" alt="samccone: clay made many times faster"></a>
-<a href="https://github.com/imanhaikal" title="imanhaikal: Pad Hop without storage"><img src="gallery/people/imanhaikal.png" width="56" alt="imanhaikal: Pad Hop without storage"></a>
+<a href="https://github.com/fournarin" title="fournarin: Started it"><img src="gallery/people/fournarin.png" width="56" alt="fournarin: Started it"></a>
+<a href="https://github.com/flaviomartil" title="flaviomartil: The sounds in Pad Hop, and the rainy light"><img src="gallery/people/flaviomartil.png" width="56" alt="flaviomartil: The sounds in Pad Hop, and the rainy light"></a>
+<a href="https://github.com/Song-d-s" title="Song-d-s: Pad Hop tells you your best score right"><img src="gallery/people/Song-d-s.png" width="56" alt="Song-d-s: Pad Hop tells you your best score right"></a>
+<a href="https://github.com/MalcolmChen97" title="MalcolmChen97: A wrong light says so instead of a black picture"><img src="gallery/people/MalcolmChen97.png" width="56" alt="MalcolmChen97: A wrong light says so instead of a black picture"></a>
+<a href="https://github.com/yuvvalhushcoder" title="yuvvalhushcoder: The page you get for a wrong link"><img src="gallery/people/yuvvalhushcoder.png" width="56" alt="yuvvalhushcoder: The page you get for a wrong link"></a>
+<a href="https://github.com/humoge7502" title="humoge7502: A missing scene file gets one clear line"><img src="gallery/people/humoge7502.png" width="56" alt="humoge7502: A missing scene file gets one clear line"></a>
+<a href="https://github.com/jay23606" title="jay23606: Home and End keys in the playground"><img src="gallery/people/jay23606.png" width="56" alt="jay23606: Home and End keys in the playground"></a>
+<a href="https://github.com/devkappiushon" title="devkappiushon: Wrote down everything a creature can do"><img src="gallery/people/devkappiushon.png" width="56" alt="devkappiushon: Wrote down everything a creature can do"></a>
+<a href="https://github.com/AbdulJAbbarMahar" title="AbdulJAbbarMahar: How to put the island on a Vue page"><img src="gallery/people/AbdulJAbbarMahar.png" width="56" alt="AbdulJAbbarMahar: How to put the island on a Vue page"></a>
+<a href="https://github.com/VSK-18" title="VSK-18: Mute stays muted, and a double click puts the playground divider back"><img src="gallery/people/VSK-18.png" width="56" alt="VSK-18: Mute stays muted, and a double click puts the playground divider back"></a>
+<a href="https://github.com/hansliu-dev" title="hansliu-dev: One frame back or forward in the playground"><img src="gallery/people/hansliu-dev.png" width="56" alt="hansliu-dev: One frame back or forward in the playground"></a>
+<a href="https://github.com/samccone" title="samccone: Clay is made many times faster"><img src="gallery/people/samccone.png" width="56" alt="samccone: Clay is made many times faster"></a>
+<a href="https://github.com/imanhaikal" title="imanhaikal: Pad Hop runs with storage blocked"><img src="gallery/people/imanhaikal.png" width="56" alt="imanhaikal: Pad Hop runs with storage blocked"></a>
 <a href="https://github.com/fournarin/claymation/labels/good%20first%20issue" title="You? Pick something small"><img src="gallery/people/you.svg" width="56" alt="You? Pick something small"></a>
 </p>
 
-<p align="center"><img src="gallery/people/everyone.webp" width="830" alt="A group photo in clay: 12 creatures squeezed together on a green hill, laughing and jumping in falling confetti, each holding something from what they did, with a plain lump of clay among them"></p>
+<p align="center"><img src="gallery/people/everyone.webp" width="830" alt="A group photo in clay: 12 creatures squeezed together on a green hill, laughing under confetti, each holding something from what they did, with a plain lump of clay among them"></p>
+
+<details>
+<summary><b>Who is who, and what they did</b></summary>
+
+<img src="gallery/people/fournarin-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/fournarin"><b>fournarin</b></a>: Started it<br>
+<img src="gallery/people/flaviomartil-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/flaviomartil"><b>flaviomartil</b></a>: The sounds in Pad Hop, and the rainy light <a href="https://github.com/fournarin/claymation/pull/13">#13</a> <a href="https://github.com/fournarin/claymation/pull/14">#14</a><br>
+<img src="gallery/people/Song-d-s-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/Song-d-s"><b>Song-d-s</b></a>: Pad Hop tells you your best score right <a href="https://github.com/fournarin/claymation/pull/48">#48</a><br>
+<img src="gallery/people/MalcolmChen97-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/MalcolmChen97"><b>MalcolmChen97</b></a>: A wrong light says so instead of a black picture <a href="https://github.com/fournarin/claymation/pull/57">#57</a><br>
+<img src="gallery/people/yuvvalhushcoder-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/yuvvalhushcoder"><b>yuvvalhushcoder</b></a>: The page you get for a wrong link <a href="https://github.com/fournarin/claymation/pull/61">#61</a><br>
+<img src="gallery/people/humoge7502-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/humoge7502"><b>humoge7502</b></a>: A missing scene file gets one clear line <a href="https://github.com/fournarin/claymation/pull/69">#69</a><br>
+<img src="gallery/people/jay23606-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/jay23606"><b>jay23606</b></a>: Home and End keys in the playground <a href="https://github.com/fournarin/claymation/pull/71">#71</a><br>
+<img src="gallery/people/devkappiushon-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/devkappiushon"><b>devkappiushon</b></a>: Wrote down everything a creature can do <a href="https://github.com/fournarin/claymation/pull/73">#73</a><br>
+<img src="gallery/people/AbdulJAbbarMahar-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/AbdulJAbbarMahar"><b>AbdulJAbbarMahar</b></a>: How to put the island on a Vue page <a href="https://github.com/fournarin/claymation/pull/76">#76</a><br>
+<img src="gallery/people/VSK-18-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/VSK-18"><b>VSK-18</b></a>: Mute stays muted, and a double click puts the playground divider back <a href="https://github.com/fournarin/claymation/pull/78">#78</a> <a href="https://github.com/fournarin/claymation/pull/83">#83</a><br>
+<img src="gallery/people/hansliu-dev-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/hansliu-dev"><b>hansliu-dev</b></a>: One frame back or forward in the playground <a href="https://github.com/fournarin/claymation/pull/80">#80</a><br>
+<img src="gallery/people/samccone-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/samccone"><b>samccone</b></a>: Clay is made many times faster <a href="https://github.com/fournarin/claymation/pull/84">#84</a><br>
+<a href="https://github.com/imanhaikal"><b>imanhaikal</b></a>: Pad Hop runs with storage blocked <a href="https://github.com/fournarin/claymation/pull/65">#65</a>
+
+</details>
 <!-- /people -->
 
-Get a pull request merged and you're in the photo too, as a clay creature with something from what you did. The ring round each picture is the colour of their creature. The grey lump is keeping your place, so [pick something small](https://github.com/fournarin/claymation/labels/good%20first%20issue).
+Get a pull request merged and you're in the photo too, as a clay creature with something from what you did. The grey lump is keeping your place, so [pick something small](https://github.com/fournarin/claymation/labels/good%20first%20issue).
 
 Some of it needs no setup at all, like [a translation](CONTRIBUTING.md#something-small). The rest is in [CONTRIBUTING.md](CONTRIBUTING.md). Not sure about something, or have an idea? [Ask here](https://github.com/fournarin/claymation/discussions).
 
