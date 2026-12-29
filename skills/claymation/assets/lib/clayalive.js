@@ -93,9 +93,26 @@ export const ACTS = {
     { squash: 0.99, shut: 0.2 },
     {},
   ),
+  // hooray: a short crouch, two quick little jumps with the arms thrown up, and a moment to enjoy it
+  cheer: S(
+    { squash: 0.9, sway: -0.2, look: [0, 0.3] },
+    { squash: 0.78, sway: -0.35, look: [0, 0.4], mouth: 'laugh' },
+    { squash: 1.2, y: 0.15, sway: 0.6, bend: 0.03, look: [0, 0.3], mouth: 'laugh' },
+    { squash: 1.06, y: 0.28, sway: 0.8, bend: 0.05, look: [0, 0.3], mouth: 'laugh' },
+    { squash: 1.12, y: 0.14, sway: 0.75, bend: 0.03, look: [0, 0.2], mouth: 'laugh' },
+    { squash: 0.8, sway: 0.5, shut: 1, mouth: 'laugh' },
+    { squash: 1.18, y: 0.15, sway: 0.7, bend: -0.03, look: [0, 0.3], mouth: 'laugh' },
+    { squash: 1.06, y: 0.28, sway: 0.8, bend: -0.05, look: [0, 0.3], mouth: 'laugh' },
+    { squash: 1.12, y: 0.14, sway: 0.75, bend: -0.03, look: [0, 0.2], mouth: 'laugh' },
+    { squash: 0.78, sway: 0.5, shut: 1, mouth: 'laugh' },
+    { squash: 1.06, sway: 0.75, mouth: 'laugh' },
+    ...hold({ sway: 0.75, look: [0, 0.1], mouth: 'laugh' }, 3),
+    { squash: 0.97, sway: 0.3, mouth: 'laugh' },
+    {},
+  ),
   amazed: S({ squash: 0.9, mouth: 'oh' }, { squash: 1.12, mouth: 'oh' }, ...hold({ squash: 1.03, mouth: 'oh' }, 6), { shut: 1 }, {}),
 };
-const IDLE = ['look', 'hop', 'wave', 'peek', 'dance', 'stretch', 'sneeze', 'puzzled', 'yawn', 'nod', 'no', 'shiver', 'go'];
+const IDLE = ['look', 'hop', 'wave', 'peek', 'dance', 'stretch', 'sneeze', 'puzzled', 'yawn', 'nod', 'no', 'shiver', 'cheer', 'go'];
 
 export function alive(d, { seed = 1, calm = false } = {}) {
   let s = (seed * 7919 + 17) % 2147483647, frame = 0, act = null, at = 0, wait = 10; const turns = [...IDLE];
