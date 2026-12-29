@@ -84,7 +84,7 @@ And in Svelte:
 
 ```svelte
 <script>
-  import { onMount } from 'svelte';
+  import { onMount } from 'svelte'; `kit.spelling(d, [..."MIA"])` says where the letters of a word go (they are stickers too, `A` to `Z` and `n0` to `n9`).
   import { mountStage } from 'claymation/mount';
   import * as island from 'claymation/scenes/balloon-hill.js';
 
