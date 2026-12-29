@@ -6,7 +6,7 @@
 
 <p align="center"><a href="https://fournarin.github.io/claymation/"><img src="gallery/draw.webp" width="960" alt="A red clay cat stands on paper. A finger draws a blue circle beside it, which swells into clay and opens its eyes, then gets two legs and two arms pulled out of it. The pair turn up in a clay pond, on a floating island and beside HAPPY NEW YEAR in clay letters"></a></p>
 
-<p align="center"><a href="https://fournarin.github.io/claymation/"><b>Draw your own in the browser</b></a><br>Nothing to install, nothing uploaded, and it works on a phone, so hand it to a child. Stick on clay eyes, a hat or a moustache, put your creature in a clay pond, on a floating island or beside your own words, and keep the film or send it as a link. Then <a href="https://github.com/fournarin/claymation/discussions/32">show us what came out</a>, the ugly ones too.</p>
+<p align="center"><a href="https://fournarin.github.io/claymation/"><b>Draw your own in the browser</b></a><br>Nothing to install, nothing uploaded, and it works on a phone, so hand it to a child. Stick on clay eyes, a hat or a moustache, put your creature in a clay pond, on a floating island or beside your own words, and keep the film or send it as a link. Then <a href="https://github.com/fournarin/claymation/discussions/32">show us what came out</a>, the ugly ones too. With a class or children at home, there is a <a href="docs/classroom.md">one page activity</a>.</p>
 
 ## Look what people made
 
