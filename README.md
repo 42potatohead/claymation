@@ -12,6 +12,33 @@
 
 <p align="center"><a href="https://fournarin.github.io/claymation/"><b>Draw your own in the browser</b></a><br>Nothing to install, nothing uploaded, and it works on a phone, so hand it to a child. Stick on clay eyes, a hat or a moustache, put your creature in a clay pond, on a floating island or beside your own words, and keep the film or send it as a link. Then <a href="https://github.com/fournarin/claymation/discussions/32">show us what came out</a>, the ugly ones too. With a class or children at home, there is a <a href="docs/classroom.md">one page activity</a>.</p>
 
+## Fix the video in the code
+
+A video model gives you a new take every time you ask. Ask for "the same shot, but at night" and you get a different shot. A claymation film is a file of code, so a change stays a change.
+
+<p align="center"><img src="gallery/one-line.jpg" width="960" alt="The same clay island with a house, a tree and a hot-air balloon, on the left in morning light and on the right at night"></p>
+
+Both pictures are the balloon island that ships with the kit. Between them, one word on line 9 of [`balloon-hill.js`](skills/claymation/assets/scenes/balloon-hill.js) changed: `light: 'morning'` became `light: 'night'`. The island, the camera and the frame are where they were. A colour, a speed or a prop in the wrong place is the same kind of fix: edit the line and render again, which takes about a second for a still.
+
+## How well it works, scored by us
+
+We ran the same ten prompts again, each once, with a fresh agent that saw only the prompt and a copy of the skill. We gave the scores ourselves, and the agents' own lists of faults are next to them. Nobody reran a prompt for a better result.
+
+| Prompt | Round 1 | Round 2 | **Round 3** |
+|---|---|---|---|
+| [Robot watering a plant](evals/round3/robot/) | good | | **ok** |
+| [Ramen with steam](evals/round3/ramen/) | good | | **good** |
+| [Birthday cake](evals/round3/cake/) | good | | **good** |
+| [Penguin slide game](evals/round3/penguin/) | weak | ok | **ok** |
+| [Cat on a windowsill](evals/round3/cat/) | ok | ok | **ok** |
+| [Bread in the oven](evals/round3/bread/) | ok | ok | **ok** |
+| [Lighthouse at night](evals/round3/lighthouse/) | weak | good | **ok** |
+| [Balloon festival](evals/round3/balloons/) | ok | good | **ok** |
+| [Fox under a tree](evals/round3/fox/) | ok | good | **ok** |
+| [Snail and turtle race](evals/round3/snail/) | ok | good | **weak** |
+
+Round 3 came out at 2 good, 7 ok and 1 weak. That is not better than round 2, where the seven prompts that were rerun came out at 4 good, 3 ok and 0 weak. A scene took an agent 1 to 7 minutes this time and 3 to 21 in round 1, but the machines were different, so don't compare them. [All results, pictures and the scenes](evals/round3/README.md), and the [round 1 write-up](evals/README.md), misses included.
+
 ## Look what people made
 
 <p align="center"><a href="https://x.com/raulonastool/status/2137916178286752202"><img src="https://raw.githubusercontent.com/Raulonastool/clay-loot/main/assets/pictures/items/head/crown.webp" width="24%" alt="A clay crown with red and blue jewels"><img src="https://raw.githubusercontent.com/Raulonastool/clay-loot/main/assets/pictures/items/chest/dragonskin-armor.webp" width="24%" alt="Green dragonskin armour"><img src="https://raw.githubusercontent.com/Raulonastool/clay-loot/main/assets/pictures/items/hand/ornate-gauntlets.webp" width="24%" alt="Blue and gold gauntlets"><img src="https://raw.githubusercontent.com/Raulonastool/clay-loot/main/assets/pictures/items/foot/silk-slippers.webp" width="24%" alt="Silk slippers with pink pompoms"><img src="https://raw.githubusercontent.com/Raulonastool/clay-loot/main/assets/pictures/items/weapon/tome.webp" width="24%" alt="A thick wooden book with iron hinges"><img src="https://raw.githubusercontent.com/Raulonastool/clay-loot/main/assets/pictures/items/waist/brightsilk-sash.webp" width="24%" alt="A yellow silk sash"><img src="https://raw.githubusercontent.com/Raulonastool/clay-loot/main/assets/pictures/items/neck/necklace.webp" width="24%" alt="A bead necklace"><img src="https://raw.githubusercontent.com/Raulonastool/clay-loot/main/assets/pictures/items/ring/gold-ring.webp" width="24%" alt="A gold ring with a red stone"></a><br>All 101 things an adventurer can carry in Loot, and <a href="https://x.com/raulonastool/status/2137916178286752202">a candlelit film</a> about where they came from<br><b>Clay Loot</b> by <a href="https://github.com/Raulonastool">raulonastool</a></p>
@@ -56,8 +83,6 @@ It works in Claude Code, Codex, Cursor and [many others](https://github.com/verc
 > A clay cat asleep on a windowsill while rain runs down the glass, as a 6 second loop.
 
 The agent looks at stills of its own work and fixes what's off. On an M1 Max each one takes about half a second. Installed the skill a while ago? `npx skills update` makes it that quick.
-
-In our [test runs](evals/README.md) a scene took an agent 3 to 21 minutes. Those runs are all published, misses included.
 
 ## Four scenes that ship with it
 

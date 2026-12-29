@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Penguin Slide</title>
+  <!-- Serve the folder that holds claymation/assets and this game over http, with scene.js able to reach ../lib via
+       the stage. Easiest: copy this folder next to assets/games/ (so ../../stage/stage.js resolves), then open it.
+       ?demo watches the penguin play itself. -->
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.min.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/"
+    } }
+  </script>
+  <style>
+    :root { --ink: #2f3f5c; --paper: #fff8ee; --clay: #d8493e; }
+    html, body { margin: 0; height: 100%; background: #cfdfee; overflow: hidden; -webkit-user-select: none; user-select: none; }
+    canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; }
+    .hud { position: fixed; top: max(14px, env(safe-area-inset-top)); left: 16px; right: 16px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+           font: 800 22px/1 system-ui, sans-serif; color: var(--ink); pointer-events: none; }
+    .hud span, .hud button { background: var(--paper); padding: 8px 14px; border-radius: 10px; white-space: nowrap; }
+    .hud button { pointer-events: auto; border: 0; cursor: pointer; font: 800 16px/1 system-ui, sans-serif; color: var(--ink); }
+    .hud small { font-size: 13px; font-weight: 700; opacity: .7; margin-right: 6px; letter-spacing: .04em; }
+    #card { position: fixed; inset: 0 0 30svh; display: grid; place-items: center; pointer-events: none; }
+    #card div { background: var(--paper); color: var(--ink); text-align: center; padding: 22px 28px 20px; border-radius: 14px; font: 600 16px/1.45 system-ui, sans-serif; max-width: min(80vw, 340px); }
+    #card h1 { margin: 0 0 6px; font-size: 30px; font-weight: 900; }
+    #card[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <div class="hud" aria-live="polite"><span><small>SLIDE</small><b id="score">0</b></span><span><small>FISH</small><b id="fish">0</b></span><span><small>BEST</small><b id="best">0</b></span><button id="pause" type="button" aria-pressed="false" aria-label="Pause (p)">&#10074;&#10074;</button></div>
+  <div id="card"><div id="cardText"><h1>Penguin Slide</h1>Rolling the clay...</div></div>
+  <script type="module">
+    import { mountStage } from '../../stage/stage.js';
+    const q = new URLSearchParams(location.search);
+    const $ = (id) => document.getElementById(id);
+    const card = (html) => { $('cardText').innerHTML = html; $('card').hidden = !html; };
+    let stage;
+    try { stage = await mountStage({ scene: './scene.js', params: q }); }
+    catch (e) {
+      card(/webgl/i.test(e.message) ? '<h1>Penguin Slide</h1>This game draws with WebGL, which this browser has turned off.' : '<h1>Penguin Slide</h1>The game could not load.<br>Reload to try again.');
+      throw e;
+    }
+    const live = stage.live;
+    let best = 0;
+    try { best = Number(localStorage.getItem('penguin-slide-best') || 0); } catch { /* blocked */ }
+    $('best').textContent = best;
+    const touch = matchMedia('(pointer: coarse)').matches;
+    if (!live.demo) card(`<h1>Penguin Slide</h1>Slide down the hill. Dodge the trees and rocks, scoop up fish.<br>${touch ? 'Tap the left or right half to steer.' : '<b>&larr; &rarr;</b> or A / D to steer. <b>P</b> pauses.'}`);
+    else card('');
+    stage.play();                 // a game runs on the player's input, even under reduced motion
+    let paused = false;
+    const pauseButton = $('pause');
+    if (live.demo) pauseButton.hidden = true;
+    const togglePause = () => {
+      if (live.demo || live.game.state === 'over') return;
+      paused = !paused; pauseButton.setAttribute('aria-pressed', String(paused));
+      pauseButton.innerHTML = paused ? '&#9654;' : '&#10074;&#10074;';
+      if (paused) { stage.pause(); card('<h1>Paused</h1>' + (touch ? 'Tap to carry on.' : 'Press <b>P</b> to carry on.')); } else { card(''); stage.play(); }
+    };
+    pauseButton.addEventListener('click', (e) => { togglePause(); e.currentTarget.blur(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && !paused && live.game.state === 'playing') togglePause(); });
+    const press = (cmd) => {
+      if (live.demo || paused) return;
+      const g = live.game;
+      if (g.state === 'over') { if (g.t - g.overAt > 0.8) { live.restart(); card(''); live.press(cmd); } return; }
+      if (live.press(cmd)) card('');
+    };
+    const KEYS = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'go', Space: 'go', KeyW: 'go' };
+    addEventListener('keydown', (e) => {
+      if (e.code === 'KeyP' && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) togglePause(); return; }
+      const c = KEYS[e.code]; if (c) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) press(c); }
+    }, true);
+    // Touch: the left half steers left, the right half right.
+    stage.renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (paused && touch) return togglePause();
+      const r = e.currentTarget.getBoundingClientRect(); press(e.clientX < r.left + r.width / 2 ? 'left' : 'right');
+    });
+    let shown = -1, fishShown = -1, ended = false;
+    const tick = () => {
+      requestAnimationFrame(tick);
+      const g = live.game;
+      if (g.score !== shown) { shown = g.score; $('score').textContent = g.score; }
+      if (g.fish !== fishShown) { fishShown = g.fish; $('fish').textContent = g.fish; }
+      if (g.state === 'over' && !ended) {
+        ended = true;
+        const newBest = g.score > best;
+        if (newBest) { best = g.score; $('best').textContent = best; try { localStorage.setItem('penguin-slide-best', best); } catch { /* blocked */ } }
+        if (!live.demo) setTimeout(() => card(`<h1>${g.cause === 'tree' ? 'Into a tree!' : 'Bonk, a rock!'}</h1>${g.score} points, ${g.fish} fish${newBest ? ', your best yet' : ''}.<br>${touch ? 'Tap' : 'Press an arrow'} to go again.`), 900);
+      }
+      if (g.state !== 'over') ended = false;
+    };
+    tick();
+  </script>
+</body>
+</html>

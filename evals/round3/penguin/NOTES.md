@@ -1,0 +1,4 @@
+Prompt: Penguin sliding down an endless hill, small game
+Rounds: 6 (cap) | Time: 391s wall clock (agent start to my save) | Build: 0.1 s (--stats; probably does not count the full sculpt) | Triangles: 1.53 M | Logic tests: 17 of 17 pass | Tested commit: c514a0f
+Agent's own report: big empty shadowed snow area in the lower left; the hill reads as a gentle slope with no horizon or sky; snow spray clumps into a white blob; penguin seen from behind so the face barely shows; rocks and fish small; fish can look like carrots; no kit.overlap run, no fresh-eyes review. Phone reach passes (3.6 s ahead at start, 2.1 s at top speed).
+Skill problems found: no example of tilting the world into a slope with a following camera; web-and-games.md points to tests/pad-hop.test.mjs which is not in the skill folder; reach needed a temporary debug hook; no trail or snow spray helper.

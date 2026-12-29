@@ -1,0 +1,4 @@
+Prompt: Hot air balloon festival over hills, wide loop
+Rounds: 5 | Time: 131s wall clock (agent start to my save) | Build: 0.1 s (--stats) | Triangles: 1.39 M | Tested commit: c514a0f
+Agent's own report: far hills barely paler than near ones and the sky is a flat blue wall (top third empty); a bare green hill fills the left and lower-left third; a small balloon is clipped at the top-right; hills are smooth scaled spheres and look more CG than clay; balloon shadows hard and dark; stripe edges slightly soft and jagged. No fresh-eyes review, no tall render. Loop closes.
+Skill problems found: backdrop colour is heavily changed by the light and set-light-lens.md has no guidance for sky colours; kit.paintGeometry has one sentence in shapes.md and no call signature; the sheet render looks darker than the still.

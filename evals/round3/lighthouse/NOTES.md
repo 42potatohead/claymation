@@ -1,0 +1,4 @@
+Prompt: Lighthouse on a rock, waves, night, 9:16 reel
+Rounds: 4 | Time: 121s wall clock (agent start to my save) | Build: 0.2 s (--stats) | Triangles: 0.51 M | Tested commit: c514a0f
+Agent's own report: tower's white bands go grey-blue so the whole image is dim and low in contrast; beams faint and read as vague smears; rock is a smooth dark mound; foreground rocks are dark blurred blobs and the bottom ~20% is empty water; moon blurred and crowded in the top-left; red cap glows orange from the lamp light; faint ring seam on the rock. No fresh-eyes review. Loop closes.
+Skill problems found: nothing says a ConeGeometry beam must be flipped so its tip sits at the lamp; no warning that a close warm PointLight turns red clay orange; night preset leaves white clay grey-blue; kit.sea shores coordinates not clearly explained.
