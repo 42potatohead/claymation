@@ -32,7 +32,7 @@ export const PEOPLE = {
   wooruang: { color: 0x2463b8, ears: 'none', does: 'penguin', thing: 0xf6a12c, did: 'A shared film says hello in Korean', pr: [138] },
   rohith200589: { color: 0x4b4957, ears: 'round', does: 'coin', thing: 0xf5b72e, did: 'Clay letters can spell $ € £ ¥, and Pad Hop pauses when the tab is hidden', pr: [139, 166] },
   'rickyjohndeluna-sys': { color: 0x17b4cf, ears: 'frog', does: 'ball', thing: 0xf2503b, did: 'The bouncing ball, the first scene to try in the playground', pr: [156] },
-  StarAtNyte: { color: 0x7b3f78, ears: 'cat', does: 'model', thing: 0x3f9be0, did: 'Make clay from a picture, by measuring it', pr: [161] },
+  StarAtNyte: { color: 0x7b3f78, ears: 'cat', does: 'model', thing: 0x3f9be0, did: 'Make clay from a picture, by measuring it, and thick or thin lines for your drawings', pr: [161, 175] },
   '73anthonyL': { color: 0xff7d68, ears: 'round', does: 'tip', thing: 0x343a55, did: 'The playground buttons name their keyboard shortcuts', pr: [162] },
   pkray2012: { color: 0xd9a868, ears: 'frog', does: 'help', thing: 0xdf3b2c, did: 'The command line answers --version and -h', pr: [164] },
   lschiaffino: { color: 0x8c2f3e, ears: 'none', does: 'snow', thing: 0x2f6fc4, did: 'A snow light, so white clay stays white', pr: [170] },
