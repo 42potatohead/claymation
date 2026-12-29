@@ -1557,6 +1557,7 @@ const untrackClay = (m) => {
 
 // color: any three color. Options:
 //   detail   depth of the finger marks (0 for a perfectly smooth piece, 1 is normal, 2 is rough hand-rolled)
+//   fast     keep only the broadest variation in tint and roughness, without changing the bumps
 //   prints   how many fingerprints show (0..1)
 //   scale    marks per world unit; raise it for big pieces seen from far away
 //   boil     how far the surface crawls between stop-motion frames (world units), 0 to switch it off
@@ -1568,7 +1569,7 @@ const untrackClay = (m) => {
 //   hand     1 for close-ups: thumbed cups that meet in soft ridges, drag lines and light through the edges, in
 //            place of the plainer marks. Costs more to draw, so leave it off for sets and anything small
 //   rest     the geometry has a `rest` attribute, its shape before it was bent: marks stay on the clay as it moves
-export function clay(color, { detail = 1, prints = 0.6, scale = 4, boil = 0.004, shine = 0.35, tint = 0.5, wax = 1, grip = 0, offset = 0, rest = false, hand = 0, side = THREE.FrontSide, vertexColors = false } = {}) {
+export function clay(color, { detail = 1, prints = 0.6, scale = 4, boil = 0.004, shine = 0.35, tint = 0.5, wax = 1, grip = 0, offset = 0, rest = false, hand = 0, fast = false, side = THREE.FrontSide, vertexColors = false } = {}) {
   const base = new THREE.Color(color);
   const sheen = base.clone().lerp(new THREE.Color(0xffffff), 0.55);
   const m = new THREE.MeshPhysicalMaterial({
@@ -1585,6 +1586,13 @@ export function clay(color, { detail = 1, prints = 0.6, scale = 4, boil = 0.004,
   if (hand) m.defines = { ...m.defines, CLAY_HAND: '' };
   if (rest) m.defines = { ...m.defines, CLAY_REST: '' };
   m.userData.clay = u;
+  // A shared material may be drawn in two stages at different qualities. Three calls
+  // this before picking its program. Invalidate only when crossing that boundary.
+  let fastFinish = fast;
+  if (!fast) m.onBeforeRender = (_, scene) => {
+    const next = scene?.userData?.fastClay === true;
+    if (fastFinish !== next) { fastFinish = next; m.needsUpdate = true; }
+  };
   m.onBeforeCompile = (s) => {
     trackClay(m);
     Object.assign(s.uniforms, u);
@@ -1597,21 +1605,23 @@ attribute vec3 rest;
 #endif
 ${GLSL_NOISE}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-vClayPos = position;
+vClayPos = transformed;
 #ifdef CLAY_REST
 vClayPos = rest;
 #endif
-if (uClayBoil > 0.0) transformed += normal * uClayBoil * clayNoise(position * 9.0 + vec3(uClaySeed * 3.17, uClaySeed * 1.91, uClaySeed * 2.53));`);
+if (uClayBoil > 0.0) transformed += ${m.defines.SEA_WAVES ? 'objectNormal' : 'normal'} * uClayBoil * clayNoise(transformed * 9.0 + vec3(uClaySeed * 3.17, uClaySeed * 1.91, uClaySeed * 2.53));`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform float uClayDetail; uniform float uClayPrints; uniform float uClayScale; uniform float uClayTint; uniform float uClayWax; uniform float uClayGrip; uniform float uClayOff; varying vec3 vClayPos;
 ${GLSL_NOISE}
+// Reduce only tint and roughness. Keep all three octaves in the bump map.
+${fastFinish ? 'float clayFinish(vec3 p){ return 0.55 * clayNoise(p); }' : '#define clayFinish clayFbm'}
 #ifdef CLAY_HAND
 ${GLSL_HAND}
 #endif
 ${GLSL_DETAIL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-if (uClayTint > 0.0) diffuseColor.rgb *= 1.0 + uClayTint * (0.10 * clayFbm(vClayPos * uClayScale * 0.6 + 4.0) - 0.03 * smoothstep(0.3, 0.9, clayNoise(vClayPos * uClayScale * 3.0)));
+if (uClayTint > 0.0) diffuseColor.rgb *= 1.0 + uClayTint * (0.10 * clayFinish(vClayPos * uClayScale * 0.6 + 4.0) - 0.03 * smoothstep(0.3, 0.9, clayNoise(vClayPos * uClayScale * 3.0)));
 float clayH;
 #ifdef CLAY_HAND
 clayH = clayHandHeight(vClayPos, length(dFdx(vClayPos)) + length(dFdy(vClayPos)), claySlope, clayFine);
@@ -1632,7 +1642,7 @@ if (uClayGrip > 0.0) {
   diffuseColor.rgb *= 1.0 - uClayGrip * 0.42 * (1.0 - smoothstep(-0.9, 1.1, clayTone));
 }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-roughnessFactor = clamp(roughnessFactor + 0.14 * clayFbm(vClayPos * uClayScale * 0.7 + 1.3), 0.08, 1.0);`)
+roughnessFactor = clamp(roughnessFactor + 0.14 * clayFinish(vClayPos * uClayScale * 0.7 + 1.3), 0.08, 1.0);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 normal = clayBump(-vViewPosition, normal, clayH);`)
       .replace('#include <lights_physical_pars_fragment>', hand ? THREE.ShaderChunk.lights_physical_pars_fragment.replace(WRAP[0], WRAP[1]) : '#include <lights_physical_pars_fragment>')
@@ -1660,7 +1670,7 @@ sheenSpecularDirect = min(sheenSpecularDirect, vec3(1.0));
 }
 #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'clay3' + (vertexColors ? 'v' : '') + (rest ? 'r' : '') + (hand ? 'h' : '');
+  m.customProgramCacheKey = () => 'clay3' + (vertexColors ? 'v' : '') + (rest ? 'r' : '') + (hand ? 'h' : '') + (fastFinish ? 'f' : '');
   trackClay(m);
   m.addEventListener('dispose', () => untrackClay(m));   // onBeforeCompile puts it back if it is used again
   return m;
@@ -1852,8 +1862,8 @@ export function roundedProfile(width, height, roll = Math.min(height, width / 4)
 // A four-legged animal (a cat, a fox, a dog, a mouse, a bear cub) as a modeller would build one: a body that is
 // a chest and a haunch melted together, legs that end in paws you can see, a head with a muzzle, ears and eyes,
 // and a tail with a fat or thin profile. Without this, animals come out as a smooth loaf with a face stuck on.
-//   pose     'stand', 'loaf' (lying with the paws tucked under, front paws showing) or 'curl' (asleep nose to
-//            tail, the tail wrapped round the front)
+//   pose     'stand', 'sit' (upright on the haunches, a thin tail laid round the feet), 'loaf' (lying with the paws
+//            tucked under, front paws showing) or 'curl' (asleep nose to tail, the tail wrapped round the front)
 //   ears     'cat', 'fox' (tall and pointed), 'round' (mouse, bear), 'floppy' (dog), or 'none'
 //   muzzle   0 (a cat's flat face) to 1 (a fox's or a dog's long snout)
 //   tail     'thin' (cat), 'brush' (fox, squirrel), 'stub' (bear, rabbit) or 'none'
@@ -1861,7 +1871,8 @@ export function roundedProfile(width, height, roll = Math.min(height, width / 4)
 //   legs     0 to 1, short to long (standing pose)
 //   plump    about 1; 1.2 is a well-fed cat
 //   colors   { coat, belly, points, nose, eye }: belly is the chest, chin, muzzle and tail tip; points (optional)
-//            darkens the ears' tips and the socks, as on a fox
+//            darkens the ears' tips and the socks, as on a fox. Also optional: iris (a coloured eye with a dark
+//            pupil), stripe (the colour of the tabby bands) and ear (the hollow of the ears)
 //   stripes  0 to 1, tabby bands across the back and tail
 // Facing +x, standing on y = 0, nose to rump about 1 unit long: scale the group to size. Returns
 // { group, head, body }: head is a group pivoting at the head's centre, so it can turn and nod, and body is the
@@ -1908,6 +1919,19 @@ export function critter({ pose = 'stand', ears = 'cat', muzzle = 0.3, tail = 'th
       : [[-0.34, 0.07, 0.03], [-0.3, 0.05, 0.19], [-0.05, 0.045, 0.255 * p], [0.2, 0.045, 0.225 * p], [0.31, 0.045, 0.13]], tailRad);
     bellyF = (x, y, z) => above(x, 0.3) * above(y, 0.07) * below(y, 0.3) * below(Math.abs(z), 0.1);
     sockY = 0.07;
+  } else if (pose === 'sit') {
+    // The back slopes from the rump up to the shoulders, the front legs stand straight under the chest.
+    parts.push(op.blend(0.12, sd.ellipsoid(-0.15, 0.18, 0, 0.21 * p, 0.18 * p, 0.17 * p), sd.capsule([-0.1, 0.27, 0], [0.09, 0.47, 0], 0.15 * p, 0.115 * p), sd.ellipsoid(0.12, 0.38, 0, 0.11 * p, 0.17, 0.115 * p)));
+    for (const z of [-1, 1]) {
+      parts.push(sd.ellipsoid(-0.08, 0.15, z * 0.12 * p, 0.15, 0.14, 0.075), sd.ellipsoid(0.07, 0.036, z * 0.165 * p, 0.1, 0.038, 0.05));      // thigh and hind foot
+      parts.push(sd.capsule([0.14, 0.34, z * 0.062 * p], [0.19, 0.06, z * 0.06], 0.062 * p, 0.045), sd.ellipsoid(0.225, 0.034, z * 0.06, 0.066, 0.036, 0.05));
+    }
+    parts.push(sd.capsule([0.1, 0.48, 0], [0.16, 0.6, 0], 0.1 * p, 0.08));
+    headAt = [0.19, 0.67, 0]; headPitch = -0.04;
+    if (tailRad) tailT = tube(tail === 'stub' ? [[-0.32, 0.1, 0], [-0.4, 0.12, 0]]
+      : [[-0.3, 0.08, 0], [-0.44, 0.06, 0.1], [-0.3, 0.05, 0.29 * p], [-0.04, 0.05, 0.31 * p], [0.16, 0.05, 0.25 * p]], tailRad);
+    bellyF = (x, y, z) => above(x, 0.15) * above(y, 0.26) * below(y, 0.58) * below(Math.abs(z), 0.075);
+    sockY = 0.09;
   } else {
     // curl: the back is an arc open towards the camera (+z), the head rests at the front end and the tail wraps
     // round in front to meet the nose.
@@ -1927,25 +1951,26 @@ export function critter({ pose = 'stand', ears = 'cat', muzzle = 0.3, tail = 'th
   if (tailT) parts.push(tailT.f);
   const bodyF = op.blend(0.05, ...parts);
   const coat = new THREE.Color(C.coat), belly = new THREE.Color(C.belly), pts = C.points != null ? new THREE.Color(C.points) : null;
-  const dark = coat.clone().multiplyScalar(0.62), tmp = new THREE.Color(), soft = (a) => THREE.MathUtils.smoothstep(a, 0, 1);
+  const dark = C.stripe != null ? new THREE.Color(C.stripe) : coat.clone().multiplyScalar(0.62), inner = C.ear != null ? new THREE.Color(C.ear) : null, tmp = new THREE.Color(), soft = (a) => THREE.MathUtils.smoothstep(a, 0, 1);
   const bodyPaint = (x, y, z) => {
     tmp.copy(coat);
-    if (stripes > 0) { const s = Math.sin(x * 34 + Math.sin(z * 9) * 1.5); if (y > 0.18) tmp.lerp(dark, stripes * soft((s - 0.35) / 0.4)); }
+    if (stripes > 0) { const s = Math.sin((pose === 'sit' ? (x + y) * 42 : x * 34) + Math.sin(z * 9) * 1.5); if (y > 0.18) tmp.lerp(dark, stripes * soft((s - 0.35) / 0.4)); }
     if (bellyF) tmp.lerp(belly, 0.95 * bellyF(x, y, z));
     if (pts && y < sockY) tmp.lerp(pts, soft((sockY - y) / 0.04));
     if (pts && pawAt) for (const q of pawAt) tmp.lerp(pts, soft((0.065 - Math.hypot(x - q[0], y - q[1], z - q[2])) / 0.02));   // dark paws
     if (tailT && tail === 'brush') { const e = tailT.end, d = Math.hypot(x - e[0], y - e[1], z - e[2]); tmp.lerp(belly, soft((0.16 - d) / 0.05)); }
     return tmp;
   };
-  const bb = pose === 'stand' ? [-0.98, -0.01, -0.3, 0.5, 0.95, 0.3] : [-0.58, -0.01, -0.33, 0.55, 0.5, 0.45];
+  const bb = pose === 'stand' ? [-0.98, -0.01, -0.3, 0.5, 0.95, 0.3] : pose === 'sit' ? [-0.62, -0.01, -0.46, 0.4, 0.75, 0.46] : [-0.58, -0.01, -0.33, 0.55, 0.5, 0.45];
   const body = piece(bodyF, bb, C.coat, { seed, lumps: 0.9, dents: 3, detail, material: { scale: 6, prints: 0.7, ...material }, paint: bodyPaint });
   // The head, in its own space: facing +x, centred on the skull.
   const ml = 0.05 + 0.15 * muzzle, hp = [op.blend(0.06, sd.ellipsoid(0, 0, 0, 0.13, 0.115, 0.125), sd.capsule([0.05, -0.03, 0], [0.05 + ml, -0.05, 0], 0.075 - 0.025 * muzzle, 0.045 - 0.012 * muzzle))];
   if (muzzle < 0.5) hp.push(sd.ellipsoid(0.06, -0.04, 0.045, 0.06, 0.045, 0.05), sd.ellipsoid(0.06, -0.04, -0.045, 0.06, 0.045, 0.05));   // round cheeks
   const ear = (side) => {
     const z = side * 0.07;
-    if (ears === 'cat') return op.move(op.rotateX(sd.cone(0, 0, 0, 0.055, 0.012, 0.1), side * -0.4), -0.015, 0.075, z);
-    if (ears === 'fox') return op.move(op.rotateX(sd.cone(0, 0, 0, 0.07, 0.012, 0.17), side * -0.3), -0.02, 0.07, z);
+    // The tips lean out. Leaning in, the outer edge of the base would stick out of the head.
+    if (ears === 'cat') return op.move(op.rotateX(sd.cone(0, 0, 0, 0.06, 0.012, 0.13), side * 0.35), -0.015, 0.07, z);
+    if (ears === 'fox') return op.move(op.rotateX(sd.cone(0, 0, 0, 0.07, 0.012, 0.17), side * 0.3), -0.02, 0.065, z);
     if (ears === 'round') return sd.ellipsoid(-0.03, 0.1, side * 0.085, 0.025, 0.055, 0.055);
     if (ears === 'floppy') return op.move(op.rotateX(sd.ellipsoid(0, -0.06, 0, 0.055, 0.1, 0.025), side * 0.25), -0.02, 0.04, side * 0.12);
     return null;
@@ -1954,23 +1979,120 @@ export function critter({ pose = 'stand', ears = 'cat', muzzle = 0.3, tail = 'th
   let headF = op.blend(0.03, ...hp);
   const lids = eyes === 'closed' ? op.union(...[-1, 1].map((s) => sd.coil([[0.085, 0.032, s * 0.04], [0.1, 0.022, s * 0.06], [0.095, 0.03, s * 0.085]], 0.008))) : null;
   if (lids) headF = op.carve(0.006, headF, lids);
-  headF = op.carve(0.008, headF, sd.coil([[0.05 + ml + 0.02, -0.07, -0.02], [0.05 + ml + 0.035, -0.08, 0], [0.05 + ml + 0.02, -0.07, 0.02]], 0.006));   // mouth
-  const headPaint = (x, y, z) => {
+  // The mouth is a shallow groove, darkened by the paint: cut thinner than a few cells it came out torn.
+  const lips = sd.coil([[0.05 + ml + 0.03, -0.07, -0.026], [0.05 + ml + 0.043, -0.079, 0], [0.05 + ml + 0.03, -0.07, 0.026]], 0.009);
+  headF = op.carve(0.012, headF, lips);
+  const headPaint = (x, y, z, n) => {
     tmp.copy(coat);
-    if (stripes > 0 && y > 0.04) tmp.lerp(dark, stripes * soft((Math.sin(z * 60) - 0.4) / 0.4) * soft((0.06 - x) / 0.04));
+    if (stripes > 0 && y > 0.04) tmp.lerp(dark, stripes * soft((Math.cos(z * 75) - 0.4) / 0.4) * soft((0.11 - x) / 0.04));
     tmp.lerp(belly, 0.95 * Math.max(below(y, -0.035), above(x, 0.07) * below(y, muzzle >= 0.5 ? -0.01 : 0)));
+    if (inner && y > 0.095) tmp.lerp(inner, soft((n.x - 0.45) / 0.3) * soft((y - 0.095) / 0.02) * soft((0.19 - y) / 0.02));        // the hollow of the ear
     if (pts && y > 0.15) tmp.lerp(pts, soft((y - 0.15) / 0.04));
+    tmp.multiplyScalar(1 - 0.5 * (1 - THREE.MathUtils.smoothstep(lips(x, y, z), 0.001, 0.009)));
     if (lids) tmp.multiplyScalar(1 - 0.45 * (1 - THREE.MathUtils.smoothstep(lids(x, y, z), 0.004, 0.016)));   // the crease of a shut eye, darkened along its line
     return tmp;
   };
   const head = new THREE.Group();
   head.add(piece(headF, [-0.16, -0.14, -0.2, 0.12 + ml + 0.05, 0.3, 0.2], C.coat, { seed: seed + 1, lumps: 0.5, dents: 1, detail: detail * 1.6, floor: null, material: { scale: 6, prints: 0.6, ...material }, paint: headPaint }));
   const nose = new THREE.Mesh(new THREE.SphereGeometry(0.022 + 0.006 * muzzle, 16, 12), bead(C.nose)); nose.position.set(0.05 + ml + 0.035, -0.04 + 0.005 * muzzle, 0); nose.scale.set(0.8, 0.8, 1.2); head.add(nose);
-  if (eyes === 'open') for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.026, 18, 14), bead(C.eye)); e.position.set(0.085, 0.03, s * 0.062); e.castShadow = true; head.add(e); }
+  if (eyes === 'open') for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.026, 18, 14), bead(C.eye)); e.position.set(0.085, 0.03, s * 0.062); e.castShadow = true; head.add(e);
+    if (C.iris != null) {                                  // a coloured eye: the bead is the iris, with a pupil pressed on the front of it
+      e.material = bead(C.iris); const q = new THREE.Mesh(e.geometry, bead(C.eye)); q.scale.set(0.35, 0.68, 0.42); q.position.set(0.0195, 0.001, s * 0.006); e.add(q);
+    } }
   head.position.set(...headAt); head.rotation.set(0, headYaw, headPitch, 'YXZ');
   head.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
   const group = new THREE.Group(); group.add(body, head);
   return { group, head, body };
+}
+
+// The same water as sea(), evaluated on a fixed grid. Pack the static noise of the six neighbours once.
+// Their order follows PlaneGeometry's triangle fan. A missing neighbour contributes a zero edge, so even
+// the normals at the rim match computeVertexNormals() on the displaced, leaning triangles.
+function gpuSea(mesh, waves, shores, foam, palette, hMax, lump, grain, heightAt) {
+  const geo = mesh.geometry, mat = mesh.material;
+  const { width, height, widthSegments: nx, heightSegments: nz } = geo.parameters;
+  const a = new THREE.BufferAttribute(new Float32Array(lump.length * 4), 4);
+  const b = new THREE.BufferAttribute(new Float32Array(lump.length * 4), 4);
+  const at = (x, z) => x < 0 || x > nx || z < 0 || z > nz ? 1 : lump[z * (nx + 1) + x];
+  for (let z = 0, i = 0; z <= nz; z++) for (let x = 0; x <= nx; x++, i++) {
+    a.setXYZW(i, lump[i], grain[i], at(x + 1, z), at(x + 1, z - 1));
+    b.setXYZW(i, at(x, z - 1), at(x - 1, z), at(x - 1, z + 1), at(x, z + 1));
+  }
+  geo.setAttribute('seaA', a); geo.setAttribute('seaB', b);
+  geo.computeBoundingSphere();
+  for (const w of waves) geo.boundingSphere.radius += Math.abs(w.h) * (1 + Math.abs(w.lean));
+  geo.boundingSphere.radius += 0.02;
+
+  const shape = waves.map((w) => new THREE.Vector4(w.k * w.dx, w.k * w.dz, w.h, 1 + 3 * w.sharp));
+  const motion = waves.map((w) => new THREE.Vector3(w.dx * w.lean * w.h * 0.9, w.dz * w.lean * w.h * 0.9, 0));
+  const rings = shores.map((s) => new THREE.Vector3(s.x, s.z, 0));
+  mat.defines = { ...mat.defines, SEA_WAVES: waves.length, SEA_SHORES: shores.length };
+  const compile = mat.onBeforeCompile, key = mat.customProgramCacheKey;
+  mat.customProgramCacheKey = () => key() + ':sea:' + waves.length + ':' + shores.length;
+  mat.onBeforeCompile = (shader) => {
+    compile(shader);
+    Object.assign(shader.uniforms, {
+      seaGrid: { value: new THREE.Vector2(width / nx, height / nz) },
+      seaShape: { value: shape }, seaMotion: { value: motion }, seaRing: { value: rings },
+      seaColors: { value: palette }, seaMax: { value: hMax }, seaFoam: { value: 1 - foam * 0.5 },
+    });
+    shader.vertexShader = /* glsl */`
+attribute vec4 seaA, seaB;
+uniform vec2 seaGrid;
+uniform vec4 seaShape[SEA_WAVES];
+uniform vec3 seaMotion[SEA_WAVES], seaColors[4];
+uniform float seaMax, seaFoam;
+#if SEA_SHORES > 0
+uniform vec3 seaRing[SEA_SHORES];
+#endif
+vec3 seaPoint(vec2 xz, float lump) {
+  vec3 p = vec3(xz.x, lump, xz.y);
+  for (int i = 0; i < SEA_WAVES; i++) {
+    vec4 w = seaShape[i];
+    vec3 m = seaMotion[i];
+    float h = pow(max(0.0, 0.5 + 0.5 * cos(dot(w.xy, xz) + m.z)), w.w);
+    p.y += w.z * h;
+    p.xz += m.xy * h * h;
+  }
+  return p;
+}
+vec3 seaEdge(vec3 p, vec2 offset, float lump) {
+  if (lump == 1.0) return vec3(0.0);
+  return seaPoint(position.xz + offset * seaGrid, lump) - p;
+}
+vec3 seaNormal(vec3 p) {
+  vec3 a = seaEdge(p, vec2(1, 0), seaA.z), b = seaEdge(p, vec2(1, -1), seaA.w);
+  vec3 c = seaEdge(p, vec2(0, -1), seaB.x), d = seaEdge(p, vec2(-1, 0), seaB.y);
+  vec3 e = seaEdge(p, vec2(-1, 1), seaB.z), f = seaEdge(p, vec2(0, 1), seaB.w);
+  return normalize(cross(a, b - f) + cross(c, d - b) + cross(e, f - d));
+}
+vec3 seaColor(float h) {
+  vec3 tint = h < 0.5 ? mix(seaColors[0], seaColors[1], h * 2.0)
+                      : mix(seaColors[1], seaColors[2], min(1.0, (h - 0.5) / 0.4));
+  float foam = (h - seaFoam) / 0.06 + (seaA.y - 0.5) * 3.5;
+#if SEA_SHORES > 0
+  for (int i = 0; i < SEA_SHORES; i++) {
+    vec3 ring = seaRing[i];
+    foam = max(foam, (ring.z - distance(position.xz, ring.xy)) / 0.05 + (seaA.y - 0.5) * 4.0);
+  }
+#endif
+  return mix(tint, seaColors[3], clamp(foam, 0.0, 1.0));
+}
+` + shader.vertexShader
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+vec3 ocean = seaPoint(position.xz, seaA.x);
+objectNormal = seaNormal(ocean);
+vColor.xyz = seaColor((ocean.y - seaA.x) / seaMax);`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = ocean;');
+  };
+  return (t) => {
+    // Reduce phases before conversion to float32, including for a game left running for hours.
+    for (let i = 0; i < waves.length; i++) motion[i].z = (waves[i].ph - waves[i].om * t) % (2 * Math.PI);
+    for (let i = 0; i < shores.length; i++) {
+      const s = shores[i], lift = heightAt(s.x, s.z + s.r, t) / hMax;
+      rings[i].z = s.r + 0.12 + 0.28 * foam * (0.35 + lift);
+    }
+  };
 }
 
 // A sea of clay: one big slab pushed up into rolling swells, the way an animator models a sea for stop motion.
@@ -1990,13 +2112,13 @@ export function critter({ pose = 'stand', ears = 'cat', muzzle = 0.3, tail = 'th
 // (a boat, a bottle, a gull) on it, or for timing a splash to the moment a crest reaches a rock.
 export function sea({ width = 12, depth = 10, spacing = 0.07, loop = 4, cycles = 1, seed = 1,
   swells = [{ dir: [0, 1], length: 1.8, height: 0.16, sharp: 0.7, lean: 0.5 }, { dir: [0.45, 1], length: 1.1, height: 0.07, sharp: 0.4, lean: 0.3 }],
-  shores = [], foam = 0.55, colors = {}, material = {} } = {}) {
+  shores = [], foam = 0.55, colors = {}, material = {}, gpu = false } = {}) {
   const C = { deep: 0x1f3c5c, mid: 0x3f6f97, crest: 0x86b3cf, foam: 0xf1f4f2, ...colors };
   const deep = new THREE.Color(C.deep), mid = new THREE.Color(C.mid), crest = new THREE.Color(C.crest), white = new THREE.Color(C.foam);
   const nx = Math.max(2, Math.round(width / spacing)), nz = Math.max(2, Math.round(depth / spacing));
   const geo = new THREE.PlaneGeometry(width, depth, nx, nz).rotateX(-Math.PI / 2);
   const pos = geo.attributes.position, n = pos.count;
-  const base = Float32Array.from(pos.array);
+  const base = pos.array;
   const col = new Float32Array(n * 3);
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   // Each swell: unit direction, wave number, and an angular speed that is a whole number of turns per loop.
@@ -2014,6 +2136,20 @@ export function sea({ width = 12, depth = 10, spacing = 0.07, loop = 4, cycles =
     lump[i] = 0.012 * (vnoise(x * 2.2, 0, z * 2.2, seed + 3) - 0.5) + 0.006 * (vnoise(x * 6, 1, z * 6, seed + 5) - 0.5);
     grain[i] = vnoise(x * 5.5, 2, z * 5.5, seed + 11) * 0.65 + vnoise(x * 13, 3, z * 13, seed + 13) * 0.35;
   }
+  const mesh = new THREE.Mesh(geo, clay(0xffffff, { shine: 0.75, scale: 2.5, prints: 0.15, wax: 0.4, ...material, vertexColors: true }));
+  mesh.receiveShadow = true;
+  // Surface height at (x, z) at time t (the last pose by default). It ignores the lean and the lumps, which is
+  // close enough to float things on, or to find when a crest reaches a rock and time a splash to it.
+  let lastT = 0;
+  const heightAt = (x, z, t = lastT) => { let y = 0; for (const w of W) y += w.h * prof(w.k * (x * w.dx + z * w.dz) - w.om * t + w.ph, w.sharp); return y; };
+  // Keep the vertex uniform budget bounded on WebGL 1. CPU geometry is still the default for
+  // exports, raycasts and scenes that read or change the vertex arrays.
+  if (gpu && W.length && W.length <= 8 && shores.length <= 16) {
+    const update = gpuSea(mesh, W, shores, foam, [deep, mid, crest, white], hMax, lump, grain, heightAt);
+    update(0);
+    return { mesh, pose(t) { lastT = t; update(t); }, heightAt };
+  }
+  const rest = Float32Array.from(base);
   const hgt = new Float32Array(n);
   // Precompute static horizontal distance from each vertex to each shore (avoids n * shores Math.hypot per frame).
   const shoreDists = shores.map((S) => {
@@ -2022,8 +2158,6 @@ export function sea({ width = 12, depth = 10, spacing = 0.07, loop = 4, cycles =
     return arr;
   });
   let shoreLift = shores.map(() => 0);
-  const mesh = new THREE.Mesh(geo, clay(0xffffff, { shine: 0.75, scale: 2.5, prints: 0.15, wax: 0.4, ...material, vertexColors: true }));
-  mesh.receiveShadow = true;
   const dr = deep.r, dg = deep.g, db = deep.b, mr = mid.r, mg = mid.g, mb = mid.b;
   const cr = crest.r, cg = crest.g, cb = crest.b, wr = white.r, wg = white.g, wb = white.b;
   function pose(t) {
@@ -2031,7 +2165,7 @@ export function sea({ width = 12, depth = 10, spacing = 0.07, loop = 4, cycles =
     shoreLift = shores.map((s) => { let y = 0; for (const w of W) y += w.h * prof(w.k * (s.x * w.dx + (s.z + s.r) * w.dz) - w.om * t + w.ph, w.sharp); return y / hMax; });
     const pa = pos.array;
     for (let i = 0; i < n; i++) {
-      const i3 = i * 3, x0 = base[i3], z0 = base[i3 + 2];
+      const i3 = i * 3, x0 = rest[i3], z0 = rest[i3 + 2];
       let y = 0, ox = 0, oz = 0;
       for (let wi = 0; wi < W.length; wi++) {
         const w = W[wi], th = w.k * (x0 * w.dx + z0 * w.dz) - w.om * t + w.ph, p = prof(th, w.sharp);
@@ -2064,10 +2198,6 @@ export function sea({ width = 12, depth = 10, spacing = 0.07, loop = 4, cycles =
     }
     geo.attributes.color.needsUpdate = true;
   }
-  // Surface height at (x, z) at time t (the last pose by default). It ignores the lean and the lumps, which is
-  // close enough to float things on, or to find when a crest reaches a rock and time a splash to it.
-  let lastT = 0;
-  const heightAt = (x, z, t = lastT) => { let y = 0; for (const w of W) y += w.h * prof(w.k * (x * w.dx + z * w.dz) - w.om * t + w.ph, w.sharp); return y; };
   const poseAndKeep = (t) => { lastT = t; pose(t); };
   poseAndKeep(0);
   return { mesh, pose: poseAndKeep, heightAt };
@@ -2083,7 +2213,10 @@ export const LIGHTS = {
   golden: [0xffb46e, 3.0, [4.2, 1.8, 1.6], 0xb9c8ff, 0xc98c60, 0.9, 0xffd29a, 1.4, 1.0],
   overcast: [0xf2f2f0, 1.4, [-1.0, 5.0, 1.5], 0xf4f4f2, 0xc9c2b8, 1.8, 0xffffff, 0.4, 1.05],
   rainy: [0xc7d3df, 1.7, [-1.6, 5.2, 2.0], 0xa9bcca, 0x7e8a84, 1.5, 0xcfe0ee, 0.7, 0.94],
+  underwater: [0xbff0e4, 2.4, [0, 5.0, 0], 0xcdeef0, 0x6f9ea6, 1.2, 0xc4ecf4, 0.8, 1.05],
   night: [0xa8c4ff, 1.1, [3.0, 4.0, -1.5], 0x3a4a78, 0x2a2230, 0.7, 0x9fb8ff, 1.6, 1.1],
+  candle: [0xffbe84, 2.8, [-3.2, 1.4, 1.2], 0x4a4660, 0x40281c, 0.25, 0xffb070, 0.6, 1.0],
+  snow: [0xfffdfa, 3.0, [-2.6, 3.4, 2.6], 0xdce9ff, 0x9db8e6, 1.2, 0xe8f1ff, 1.1, 1.05],
 };
 
 // Builds the backdrop and lights into scene. size is the width of the usable floor (world units).

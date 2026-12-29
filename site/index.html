@@ -51,7 +51,9 @@
       if (location.hash.split('.')[1]) {
         const SAY = {
           th: ['มีคนปั้นสิ่งนี้ให้คุณ', 'รอสักครู่ กำลังจัดฉากดินปั้น'], es: ['Alguien hizo esto para ti.', 'Un momento, lo estamos montando en plastilina.'], fr: ['Quelqu’un a fait ceci pour vous.', 'Un instant, la pâte à modeler se met en place.'],
-          de: ['Das hat jemand für dich gemacht.', 'Einen Moment, die Knete wird aufgebaut.'], pt: ['Alguém fez isto para você.', 'Um momento, a massinha está sendo montada.'], ja: ['あなたへの贈りものです。', '少しお待ちください。粘土で準備しています。'], zh: ['有人为你做了这个。', '请稍等，黏土正在布置中。'], id: ['Seseorang membuat ini untukmu.', 'Sebentar ya, ini sedang dibentuk dari tanah liat.'],
+          de: ['Das hat jemand für dich gemacht.', 'Einen Moment, die Knete wird aufgebaut.'], it: ['Qualcuno l’ha fatto per te.', 'Un attimo, lo prepariamo con la plastilina.'], pt: ['Alguém fez isto para você.', 'Um momento, a massinha está sendo montada.'], ja: ['あなたへの贈りものです。', '少しお待ちください。粘土で準備しています。'], zh: ['有人为你做了这个。', '请稍等，黏土正在布置中。'],
+          ko: ['누군가 당신을 위해 만들었어요.', '잠시만 기다려 주세요. 점토로 꾸미고 있어요.'],
+          id: ['Seseorang membuat ini untukmu.', 'Sebentar ya, ini sedang dibentuk dari tanah liat.']
         };
         const lang = navigator.language.slice(0, 2); window.gift = SAY[lang] ?? ['Somebody made this for you.', 'One moment. It is being set up in clay.'];
         document.documentElement.classList.add('gift'); const [h, p] = [document.querySelector('.say h1'), document.querySelector('#what')]; [h.textContent, p.textContent] = window.gift; if (SAY[lang]) h.lang = p.lang = lang;
@@ -61,29 +63,42 @@
     <button type="button" class="boxer" id="box" aria-expanded="false" aria-controls="tray"><i aria-hidden="true"></i><span>Stickers</span></button>
     <div class="tray" id="tray" role="group" aria-label="Clay stickers" hidden></div>
     <div class="grip" id="grip" role="toolbar" aria-label="This sticker" hidden></div>
+    <button type="button" class="boxer pencil" id="lines" aria-expanded="false" aria-controls="thickness" title="Keys [ and ]"><svg viewBox="0 0 54 54" aria-hidden="true"><path d="M11 37c5-13 11-19 16-10s11 3 16-10"/></svg><span>Lines</span></button>
+    <label class="thick" id="thickness" title="Keys [ and ]" hidden><i aria-hidden="true"></i><input type="range" id="thick" min="1" max="40" value="10" aria-label="How thick your lines are"><i aria-hidden="true"></i></label>
     <div class="bench">
       <div class="lumps" id="lumps" role="radiogroup" aria-label="Clay colour"></div>
       <div class="acts">
-        <button type="button" id="undo" disabled>Undo</button>
+        <button type="button" id="undo" title="Undo (Ctrl+Z)" disabled>Undo</button>
         <button type="button" id="clear">Clear</button>
         <button type="button" id="one">Draw one<span class="wide"> for me</span></button>
         <button type="button" id="keep" disabled>Keep it</button>
       </div>
     </div>
-    <p class="sr" id="say" role="status"></p>
+    <p class="sr" id="say" role="status"></p>    <script>if (/Mac|iPhone|iPad/.test(navigator.platform)) document.getElementById('undo').title = 'Undo (Cmd+Z)';</script>
   </section>
 
-  <a class="under" href="#made"><span>Look what people made<span class="wide"> with it, free and open source</span></span><span class="peek" aria-hidden="true"><img src="https://raw.githubusercontent.com/Harshit17x/Slop-Drift/main/src/assets/maps/previews/clay.jpg" alt=""><img src="made/media/clay-cat.jpg" alt=""></span><span aria-hidden="true">↓</span></a>
+  <a class="under" href="#made"><span>Look what people made<span class="wide"> with it, free and open source</span></span><span class="peek" aria-hidden="true"><img src="made/media/clayhack.jpg" alt=""><img src="https://raw.githubusercontent.com/Harshit17x/Slop-Drift/main/src/assets/maps/previews/clay.jpg" alt=""></span><span aria-hidden="true">↓</span></a>
+
+  <!-- Each one links to where it happened. Only what a visitor can open and check goes here. -->
+  <ul class="seen" aria-label="Where claymation has been seen">
+    <li><a href="https://news.ycombinator.com/item?id=51090336"><b>Number one</b>on Hacker News, 28 December 2026</a></li>
+    <li><a href="https://x.com/threejs/status/2137535652090810645"><b>Three.js</b>shared it on X</a></li>
+    <li><a href="https://tympanus.net/codrops/discover/claymation/"><b>Codrops</b>put it on its Discover page</a></li>
+    <li><a href="https://github.com/fournarin/claymation#come-and-help"><b>21 people</b>built it together</a></li>
+  </ul>
 
   <section id="made">
     <h2>Look what people made.</h2>
-    <p class="lead">These are theirs, not ours. Open one, read its code, then <a href="https://github.com/fournarin/claymation/issues/new?template=made.yml">show us yours</a>.</p>
+    <p class="lead">These are theirs, not ours. Open one, read its code, <a href="made/">like your favourites</a>, then <a href="https://github.com/fournarin/claymation/issues/new?template=made.yml">show us yours</a>.</p>
     <ul class="films">
+      <li><a href="https://jhic.github.io/"><div class="onair" data-from="https://cdn.jsdelivr.net/gh/jhic/jhic.github.io@b85a87ccfb1632b083fe3ecde1aebe81aee51f18/" data-stage="clay/stage/stage.js" data-scene="jog.js" role="img" aria-label="A dark-haired runner in a striped navy sweater looks back as two goofy, gap-toothed zombies chase him through a sunny cemetery">Just out for a jog</div><p>Just out for a jog<small>by jhic</small></p></a></li>
+      <li><a href="https://jjavedapr216.github.io/kite-fighting/"><img src="https://jjavedapr216.github.io/kite-fighting/pictures/share.jpg" alt="A clay boy on a rooftop holds up a red kite under the title Kite Fighting" loading="lazy"><p>Kite Fighting, a 30-second film<small>by Javed</small></p></a></li>
+      <li><a href="https://x.com/dextune/status/2132249216969748982"><img src="https://pbs.twimg.com/amplify_video_thumb/2132033984507138048/img/07ze4ORrsMUcCVyj.jpg" alt="A clay island with palm trees, two people waving, longtail boats, a monkey, a food stall and a hot air balloon" loading="lazy"><p>A day in clay Krabi<small>by DEXTUNE, seen in a post</small></p></a></li>
+      <li><a href="https://slop-drift.vercel.app"><video src="https://github.com/user-attachments/assets/e8ebce2e-ceb6-42dc-9d48-7d54b0533f6a" poster="https://raw.githubusercontent.com/Harshit17x/Slop-Drift/main/src/assets/maps/previews/clay.jpg" muted loop playsinline preload="none" aria-label="A racing car on a clay road between apple trees, flower beds, a cottage and a bakery with a doughnut on its roof"></video><p>Doughnut Meadows, a circuit in the racing game Slop Drift<small>by Harshit Bisht</small></p></a></li>
       <li><a href="https://mattcruikshank.github.io/pelican-bicycle/"><img src="https://raw.githubusercontent.com/MattCruikshank/pelican-bicycle/main/pelican-bicycle-web.webp" alt="A clay pelican in a blue scarf rides a red bicycle along a seaside boardwalk, two fish in the basket" loading="lazy"><p>A pelican riding a bicycle<small>by Matt Cruikshank, from that one sentence</small></p></a></li>
+      <li><a href="https://github.com/ammelto/clayhack"><video src="made/media/clayhack.mp4" poster="made/media/clayhack.jpg" muted loop playsinline preload="none" aria-label="ClayHack in fat clay letters on a stone floor. Below them stand a Valkyrie in a winged helmet, a kitten, a gnome in a red hat, a newt and two small monsters"></video><p>ClayHack, all of NetHack in clay<small>by Alex Melton</small></p></a></li>
       <li><a href="https://github.com/cottongeeks/playground/tree/main/claymation-programmer"><img src="https://raw.githubusercontent.com/cottongeeks/playground/main/claymation-programmer/out/programmer.webp" alt="A clay programmer with a beard and round glasses types at night and clicks the desk lamp on" loading="lazy"><p>A programmer, late at night<small>by Deepak Jois</small></p></a></li>
-      <li><a href="https://slop-drift.vercel.app"><img src="https://raw.githubusercontent.com/Harshit17x/Slop-Drift/main/src/assets/maps/previews/clay.jpg" alt="A racing car on a clay road between apple trees, flower beds, a cottage and a bakery with a doughnut on its roof" loading="lazy"><p>Doughnut Meadows, a circuit in the racing game Slop Drift<small>by Harshit Bisht</small></p></a></li>
-      <li><a href="https://github.com/maxproske/clay-stickers"><img src="made/media/clay-cat.jpg" alt="A red clay cat with a crown on, both arms up, between four more of itself: in yellow glasses, waving, asleep and worried" loading="lazy"><p>A red cat in five moods<small>by maxproske</small></p></a></li>
-      <li><a href="made/"><span class="more">See them all</span><p>And a clay desk that lives on a home page<small>by Adam Stirtan</small></p></a></li>
+      <li><a href="made/"><span class="more">See them all</span><p>And 10 more<small>by Mark Pesce, raulonastool, and others</small></p></a></li>
     </ul>
   </section>
 
@@ -135,8 +150,8 @@
       <button type="button" id="copyLink">Copy the link</button>
       <button type="button" id="showOthers">Show it to others</button>
       <p class="note" id="note" role="status"></p>
+      <p class="star"><a href="https://github.com/fournarin/claymation">Star it on GitHub</a><br>Free, open source, and nothing is uploaded.</p>
       <details class="more"><summary>For developers</summary><p>Put it on a page of yours, or have your coding agent film it in any scene you describe.</p><button type="button" id="copyPage">Copy it for a web page</button><br><button type="button" id="copyCode">Copy it for my agent</button></details>
-      <p class="star">claymation is free and open source. <a href="https://github.com/fournarin/claymation">Star it on GitHub</a><br>Nothing you draw is uploaded.</p>
       <button type="button" class="close" id="close">Back to the paper</button>
     </div>
   </div>
@@ -145,9 +160,11 @@
 <script>
   // The words and links work without the clay. If it can't be drawn, say so instead of leaving dead buttons.
   function noClay(why) {
-    if (!sessionStorage.getItem('again')) { sessionStorage.setItem('again', '1'); return location.reload(); }     // once by itself: most of the time that is all it takes
+    let again = null; try { again = sessionStorage.getItem('again'); } catch { /* blocked storage never reloads itself */ }
+    if (!again) { try { sessionStorage.setItem('again', '1'); } catch { /* blocked storage */ } return location.reload(); }     // once by itself: most of the time that is all it takes
     document.documentElement.classList.add('broken'); const p = document.querySelector('.say .what'), b = document.createElement('button'); p.textContent = why; b.textContent = 'Reload'; b.className = 'again'; b.onclick = () => location.reload(); p.append(' ', b); }
 </script>
+<script type="module" src="made/alive.js"></script>
 <script type="module" src="draw/draw.js" onerror="noClay('Part of the page did not arrive.')"></script>
 </body>
 </html>

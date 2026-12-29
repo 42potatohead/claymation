@@ -80,6 +80,28 @@ onBeforeUnmount(() => stage.then((s) => s.dispose()));
 
 The scene is read once, when the component mounts. To swap scenes, give the component a different `:key`.
 
+And in Svelte:
+
+```svelte
+<script>
+  import { onMount } from 'svelte'; `kit.spelling(d, [..."MIA"])` says where the letters of a word go (they are stickers too, `A` to `Z` and `n0` to `n9`).
+  import { mountStage } from 'claymation/mount';
+  import * as island from 'claymation/scenes/balloon-hill.js';
+
+  let { scene = island } = $props();
+  let canvas;
+
+  onMount(() => {
+    const stage = mountStage({ scene, canvas, clear: true });
+    return () => stage.then((s) => s.dispose());
+  });
+</script>
+
+<canvas bind:this={canvas} style="display: block; width: 100%; aspect-ratio: 16 / 9"></canvas>
+```
+
+Again, the scene is read on mount; wrap it in `{#key scene}` to swap scenes.
+
 The pieces are there on their own too, for a three.js app of your own: `piece()`, `clay()`, `claySet()` and the rest from `claymation/kit`, the lens from `claymation/post`, and `createStage()` from `claymation/stage`. Types are included (add `@types/three@0.162` for three's own).
 
 ## Drawings that come alive
@@ -108,6 +130,7 @@ The acts it knows:
 | `sneeze` | leans one way and holds its breath, then sneezes to the other side |
 | `peek` | turns to one side to look, then turns back |
 | `stretch` | grows tall with its eyes shut and its mouth open |
+| `yawn` | slows down, shuts its eyes and holds a wide yawn before exhaling back to rest |
 | `puzzled` | looks up with its body tilted |
 | `drop` | lands flat, as if you let go of it, and bounces back |
 | `giggle` | shakes quickly with its eyes nearly shut |
@@ -119,6 +142,10 @@ The acts it knows:
 | `creep` | ripples along like a caterpillar, and back |
 | `waddle` | rocks from edge to edge a little way, and back |
 | `bow` | dips its head to one side with its eyes shut |
+| `nod` | a little dip, a lift, then two nods down, as if saying yes |
+| `no` | shakes left, right, left with its eyes going along, as if saying no |
+| `shiver` | pulls in with its eyes half shut and trembles, then breathes out |
+| `cheer` | two quick little jumps with its arms up and a big smile |
 | `amazed` | pops up with its mouth open |
 | `go` | picks the walk that suits the body: `walk` with legs, `creep` if it is long and low, `waddle` for the rest |
 
@@ -140,7 +167,7 @@ npx claymation creature.js --mp4 --size post
 
 ## Words and logos
 
-`text()` rolls letters from coils of clay, one mesh per letter, so each one can hop or wave on its own. Three styles: `coil` (rolled snakes), `slab` (cut from a pressed sheet) and `puffy`. The built-in font has A to Z, 0 to 9 and common punctuation.
+`text()` rolls letters from coils of clay, one mesh per letter, so each one can hop or wave on its own. Three styles: `coil` (rolled snakes), `slab` (cut from a pressed sheet) and `puffy`. The built-in font has A to Z, 0 to 9, common punctuation and $ € £ ¥ @ % =.
 
 ```js
 const sign = kit.text('OPEN', 0xf4e9d6, { style: 'slab', size: 0.6 });
@@ -184,7 +211,7 @@ skills/claymation/
                            sculptor), claypost.js (lens), claystage.js (one stage for the browser and the
                            headless renderer), claytext.js (letters and logos), claydoodle.js and clayalive.js
                            (a drawn line becomes a creature, and acts), clayexport.js (GLB and OBJ)
-  assets/scenes/           bunny.js (the shortest), starter.js, doodle.js (the front page's drawings) and five worked scenes
+  assets/scenes/           ball.js (the shortest), bunny.js, starter.js, doodle.js (the front page's drawings) and five worked scenes
   assets/games/pad-hop/    a complete game: pure rules, clay view, HTML input and HUD
   assets/pages/landing/    a landing page with a live clay hero that blends into the page
   assets/stage/            mountStage() for any page, and a full-window viewer

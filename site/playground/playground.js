@@ -14,7 +14,7 @@ import {
 import { pack, unpack } from './link.js';
 
 const $ = (id) => document.getElementById(id);
-const EXAMPLES = ['bunny', 'starter', 'lily-pond', 'breakfast', 'balloon-hill', 'snail-log', 'clay-letters', 'doodle'];
+const EXAMPLES = ['ball', 'bunny', 'rocket', 'starter', 'lily-pond', 'breakfast', 'balloon-hill', 'snail-log', 'clay-letters', 'doodle'];
 const store = {
   get: (k, d = null) => { try { return localStorage.getItem('claymation.playground.' + k) ?? d; } catch { return d; } },
   set: (k, v) => { try { localStorage.setItem('claymation.playground.' + k, v); } catch { /* private mode */ } },
@@ -156,11 +156,15 @@ function log(level, text) {
   $('logs-toggle').textContent = `Console (${logCount})`;
 }
 function clearLogs() { $('logs').textContent = ''; logCount = 0; $('logs-toggle').textContent = 'Console'; }
-$('logs-toggle').onclick = () => {
-  const open = $('logs').hidden;
+function setLogsOpen(open) {
   $('logs').hidden = !open;
   $('logs-toggle').setAttribute('aria-expanded', String(open));
-};
+  $('logs-clear').hidden = !open;
+  store.set('logs', open ? '1' : '0');
+}
+if (store.get('logs') === '1') setLogsOpen(true);
+$('logs-toggle').onclick = () => setLogsOpen($('logs').hidden);
+$('logs-clear').onclick = clearLogs;
 
 let toastTimer = 0;
 function toast(text, ms = 2600) {
@@ -256,6 +260,7 @@ function run() {
     // Swap: the new scene fades in over the old one, then the old iframe goes.
     const old = frame;
     frame = next; stage = s;
+    frame.contentDocument.addEventListener('keydown', playbackKey);
     $('scrub').max = String(meta.seconds || 1);
     if (!playing) { stage.pause(); stage.shoot(Number($('scrub').value) % (meta.seconds || 1)); }
     label();
@@ -269,7 +274,12 @@ function run() {
 // ---------------------------------------------------------------------------------------------------------------
 // Preview controls.
 
-function label() { $('play').textContent = playing ? '❚❚' : '▶'; $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play'); }
+function label() {
+  const does = playing ? 'Pause' : 'Play';
+  $('play').textContent = playing ? '❚❚' : '▶';
+  $('play').setAttribute('aria-label', does);
+  $('play').title = `${does} (Space)`;
+}
 $('play').onclick = () => {
   if (!stage) return;
   playing = !playing;
@@ -292,6 +302,20 @@ function stepFrame(by) {
 }
 $('back').onclick = () => stepFrame(-1);
 $('next').onclick = () => stepFrame(1);
+
+function playbackKey(e) {
+  // The preview's own Space handler would change playback without updating the button.
+  if (e.currentTarget !== document && e.code === 'Space') e.stopPropagation();
+  if (e.target !== e.currentTarget.body || e.defaultPrevented || e.isComposing) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+  if (e.key === ' ') { if (!e.repeat) $('play').click(); }
+  else if (e.key === ',') stepFrame(-1);
+  else if (e.key === '.') stepFrame(1);
+  else return;
+  e.preventDefault();
+}
+document.addEventListener('keydown', playbackKey);
+
 // Keep the scrubber and clock in step with the scene.
 (function tick() {
   requestAnimationFrame(tick);
@@ -418,7 +442,7 @@ addEventListener('hashchange', async () => {
 // Start.
 Promise.all(EXAMPLES.map((n) => example(n).catch(() => null))).then(async () => {
   const want = await fromHash();
-  $('light').value = ['studio', 'morning', 'golden', 'overcast', 'rainy', 'night'].includes(want.light) ? want.light : '';
+  $('light').value = ['studio', 'morning', 'golden', 'overcast', 'rainy', 'underwater', 'night', 'candle', 'snow'].includes(want.light) ? want.light : '';
   $('orbit').checked = want.orbit;
   load(want.code);
   run();

@@ -19,7 +19,7 @@ export function keep({ finish, recipe, encode, sceneCode, kit, given, still, foc
     save(blob, file); return tr('saved', `Saved as ${file}.`);
   };
   const isGift = () => document.documentElement.classList.contains('gift'), tr = (key, english) => (isGift() && GIFT[navigator.language.slice(0, 2)]?.[key]) || english;
-  const say = (t, before, after) => { note.textContent = t; if (before && !isGift()) { const a = document.createElement('a'); a.href = THREAD; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'the drawings thread on GitHub'; note.append(before, a, after); } };
+  const say = (t, before, after) => { note.textContent = t; if (before && !isGift()) { const a = document.createElement('a'); a.href = THREAD; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'the drawings thread on GitHub'; note.append(before, a, after); } if (t) (isGift() ? note : $('.star')).scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); };   // on a phone the answer is below the edge of the card
   const linkTo = () => `${location.href.split('#')[0]}#${encode([...who].reverse())}.${place}${place === 'hello' ? '.' + encodeURIComponent($('#word').value.trim()).replace(/\./g, '%2E') : ''}`;
   const copy = async (text, done) => { try { await navigator.clipboard.writeText(text); return done; } catch { return `Could not copy. Here it is: ${text}`; } };
   // A fault in the code is no message for the person who drew: most likely a file did not arrive.
@@ -119,7 +119,7 @@ export function keep({ finish, recipe, encode, sceneCode, kit, given, still, foc
   if (given && Object.hasOwn(PLACES, given.place)) {
     asked = true; stand(given.place); if (given.words) $('#word').value = given.words.slice(0, 40);
     const [title, back] = [$('#shelfName'), $('#close')].map((el) => { const was = el.textContent; return (t) => { el.textContent = t ?? was; }; });
-    title(window.gift?.[0]); back(tr('back', 'Draw one back')); shelf.addEventListener('close', () => { title(); back(); document.documentElement.classList.remove('gift'); word(); }, { once: true }); show();
+    title(window.gift?.[0]); heading.lang = document.querySelector('.say h1').lang; back(tr('back', 'Draw one back')); shelf.addEventListener('close', () => { title(); heading.lang = ''; back(); document.documentElement.classList.remove('gift'); word(); }, { once: true }); show();
   }
   for (const r of document.querySelectorAll('[name=place]')) r.onchange = () => { place = r.value; asked = true; lead(); build(); };
   shelf.addEventListener('close', () => { turn++; clearTimeout(slow); pending = null; building = false; strike(); setOpen(false); if (!order || order.over) { worker?.terminate(); worker = null; } });

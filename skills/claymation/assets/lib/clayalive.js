@@ -24,6 +24,26 @@ export const ACTS = {
   sneeze: S({ shut: 0.4, mouth: 'flat' }, { shut: 0.6, bend: -0.07, squash: 1.03, mouth: 'oh' }, { shut: 0.5, bend: -0.05, squash: 1.02, mouth: 'flat' }, { shut: 0.8, bend: -0.15, squash: 1.08, mouth: 'oh' }, ...hold({ shut: 0.9, bend: -0.24, squash: 1.14, mouth: 'oh' }, 4), { shut: 1, bend: 0.4, squash: 0.68, sway: 1, mouth: 'flat' }, { shut: 1, bend: 0.3, squash: 0.76, sway: 0.5, mouth: 'flat' }, { shut: 0.9, bend: 0.1, squash: 1.06 }, ...hold({ shut: 0.25, mouth: 'flat', look: [0, 0.1] }, 6), {}),
   peek: S({ squash: 0.95 }, { turn: 0.25, squash: 0.97 }, ...hold({ turn: 0.55, look: [-0.9, 0.1] }, 6), { turn: 0.3, shut: 1 }, { turn: -0.1 }, { turn: -0.04 }, {}),
   stretch: S({ squash: 0.93, shut: 0.7 }, { squash: 0.88, shut: 1 }, { squash: 1.1, shut: 1, sway: 0.7 }, ...hold({ squash: 1.2, shut: 1, sway: 1, bend: 0.06, mouth: 'oh' }, 5), { squash: 1.06, shut: 0.7, sway: 0.4 }, { squash: 0.92, shut: 0.4 }, { squash: 1.02 }, {}),
+  yawn: S(
+    { squash: 0.97, shut: 0.25, look: [0, 0.15] },
+    { squash: 0.94, shut: 0.45, look: [0, 0.2] },
+    ...hold({ squash: 0.92, shut: 0.6, look: [0, 0.2] }, 2),
+    { squash: 0.96, shut: 0.85, bend: -0.04, mouth: 'flat' },
+    { squash: 1.03, shut: 1, bend: -0.07, mouth: 'oh' },
+    { squash: 1.1, shut: 1, bend: -0.09, lean: -0.01, sway: 0.15, mouth: 'oh' },
+    { squash: 1.14, shut: 1, bend: -0.1, lean: -0.02, sway: 0.2, mouth: 'oh' },
+    ...hold({ squash: 1.16, shut: 1, bend: -0.1, lean: -0.02, sway: 0.2, mouth: 'oh' }, 10),
+    { squash: 1.1, shut: 1, bend: -0.06, sway: 0.1, mouth: 'flat' },
+    { squash: 1.02, shut: 1, bend: -0.02, mouth: 'flat' },
+    { squash: 0.94, shut: 0.9, bend: 0.02, mouth: 'flat' },
+    { squash: 0.89, shut: 0.8, bend: 0.04, mouth: 'flat' },
+    { squash: 0.92, shut: 0.65, look: [0, 0.15] },
+    { squash: 0.96, shut: 0.45, look: [0, 0.15] },
+    { squash: 0.99, shut: 0.25, look: [0, 0.1] },
+    { squash: 0.98, shut: 0.5 },
+    { squash: 1, shut: 0.2 },
+    {},
+  ),
   puzzled: S({ look: [0.2, 0.7] }, ...hold({ look: [0.4, 0.95], lean: 0.1, bend: 0.1, mouth: 'flat' }, 9), { shut: 1, lean: 0.04 }, {}),
   // answers to a hand
   drop: S({ squash: 0.62, shut: 1, sway: -0.6 }, { squash: 0.7, shut: 1, sway: -0.3 }, { squash: 1.16, shut: 0.6, sway: 0.3 }, { squash: 0.92, sway: -0.1 }, { squash: 1.04 }, { shut: 1 }, ...hold({ look: [0, 0.1] }, 3), {}),
@@ -41,9 +61,58 @@ export const ACTS = {
   waddle: S({ squash: 0.93, look: [0.7, 0] }, ...[1, -1, 1, -1, 1, -1].flatMap((s, i) => { const x = 0.24 * Math.sin(Math.PI * (i + 1) / 7); return [{ roll: s * 0.1, squash: 1.03, x, sway: s * 0.5 }, { roll: s * 0.16, x, sway: s * 0.7 }, { roll: s * 0.05, squash: 0.95, x }].map((r) => ({ ...r, look: [i < 3 ? 0.7 : -0.7, 0] })); }), { squash: 0.96 }, {}),
   // hello, from somebody with no arms to wave
   bow: S({ squash: 1.05, look: [0, 0.2] }, { squash: 1.08, bend: -0.05 }, { bend: 0.16, squash: 0.95, shut: 0.5 }, ...hold({ bend: 0.3, squash: 0.88, shut: 1 }, 4), { bend: 0.14, shut: 0.5 }, { squash: 1.05, bend: -0.03 }, {}),
+  // yes: a little dip to gather itself, a lift, then two nods down, eyes going with each one
+  nod: S({ squash: 0.96, look: [0, -0.2] }, { squash: 0.94, bend: 0.04, shut: 0.2, look: [0, -0.35] }, { squash: 1.05, bend: -0.04, look: [0, 0.4] }, { squash: 0.96, bend: 0.05, look: [0, -0.2] }, { squash: 0.89, bend: 0.17, shut: 0.3, look: [0, -0.7], mouth: 'smile' }, ...hold({ squash: 0.91, bend: 0.18, shut: 0.45, look: [0, -0.8] }, 2), { squash: 1.01, bend: 0.04, look: [0, -0.1] }, { squash: 0.96, bend: 0.06, look: [0, -0.25] }, { squash: 0.9, bend: 0.18, shut: 0.3, look: [0, -0.7] }, ...hold({ squash: 0.92, bend: 0.18, shut: 0.45, look: [0, -0.8] }, 2), { squash: 1.03, look: [0, 0.05], mouth: 'smile' }, {}),
+  // no: a quick shake left, right, left with twist and the eyes going along
+  no: S(
+    { twist: -0.1, look: [-0.4, 0] },
+    { twist: -0.24, bend: -0.04, look: [-0.85, 0], mouth: 'flat' },
+    { twist: -0.22, bend: -0.03, look: [-0.8, 0], shut: 0.25, mouth: 'flat' },
+    { twist: 0.08, look: [0.3, 0], mouth: 'flat' },
+    { twist: 0.24, bend: 0.04, look: [0.85, 0], mouth: 'flat' },
+    { twist: 0.22, bend: 0.03, look: [0.8, 0], shut: 0.25, mouth: 'flat' },
+    { twist: -0.08, look: [-0.3, 0], mouth: 'flat' },
+    { twist: -0.22, bend: -0.03, look: [-0.8, 0], mouth: 'flat' },
+    { twist: -0.16, bend: -0.02, look: [-0.5, 0], mouth: 'flat' },
+    { twist: 0.05, look: [0.15, 0] },
+    {},
+  ),
+    // cold: pulled in, eyes half shut, trembling side to side, then a breath out
+  shiver: S(
+    { squash: 0.95, shut: 0.35, look: [0, 0.2], mouth: 'flat' },
+    { squash: 0.92, shut: 0.55, bend: -0.03, lean: -0.015, x: -0.008, look: [0, 0.3], mouth: 'flat' },
+    { squash: 0.93, shut: 0.55, bend: 0.03, lean: 0.015, x: 0.008, look: [0, 0.3], mouth: 'flat' },
+    { squash: 0.92, shut: 0.55, bend: -0.03, lean: -0.015, x: -0.008, look: [0, 0.3], mouth: 'flat' },
+    { squash: 0.93, shut: 0.55, bend: 0.03, lean: 0.015, x: 0.008, look: [0, 0.3], mouth: 'flat' },
+    { squash: 0.92, shut: 0.55, bend: -0.03, lean: -0.015, x: -0.008, look: [0, 0.3], mouth: 'flat' },
+    { squash: 0.93, shut: 0.55, bend: 0.03, lean: 0.015, x: 0.008, look: [0, 0.3], mouth: 'flat' },
+    { squash: 0.92, shut: 0.5, bend: -0.02, lean: -0.01, x: -0.005, look: [0, 0.3], mouth: 'flat' },
+    { squash: 0.93, shut: 0.5, bend: 0.02, lean: 0.01, x: 0.005, look: [0, 0.3], mouth: 'flat' },
+    { squash: 0.94, shut: 0.45, bend: -0.01, look: [0, 0.25], mouth: 'flat' },
+    { squash: 1.03, shut: 0.35, mouth: 'oh' },
+    { squash: 0.99, shut: 0.2 },
+    {},
+  ),
+  // hooray: a short crouch, two quick little jumps with the arms thrown up, and a moment to enjoy it
+  cheer: S(
+    { squash: 0.9, sway: -0.2, look: [0, 0.3] },
+    { squash: 0.78, sway: -0.35, look: [0, 0.4], mouth: 'laugh' },
+    { squash: 1.2, y: 0.15, sway: 0.6, bend: 0.03, look: [0, 0.3], mouth: 'laugh' },
+    { squash: 1.06, y: 0.28, sway: 0.8, bend: 0.05, look: [0, 0.3], mouth: 'laugh' },
+    { squash: 1.12, y: 0.14, sway: 0.75, bend: 0.03, look: [0, 0.2], mouth: 'laugh' },
+    { squash: 0.8, sway: 0.5, shut: 1, mouth: 'laugh' },
+    { squash: 1.18, y: 0.15, sway: 0.7, bend: -0.03, look: [0, 0.3], mouth: 'laugh' },
+    { squash: 1.06, y: 0.28, sway: 0.8, bend: -0.05, look: [0, 0.3], mouth: 'laugh' },
+    { squash: 1.12, y: 0.14, sway: 0.75, bend: -0.03, look: [0, 0.2], mouth: 'laugh' },
+    { squash: 0.78, sway: 0.5, shut: 1, mouth: 'laugh' },
+    { squash: 1.06, sway: 0.75, mouth: 'laugh' },
+    ...hold({ sway: 0.75, look: [0, 0.1], mouth: 'laugh' }, 3),
+    { squash: 0.97, sway: 0.3, mouth: 'laugh' },
+    {},
+  ),
   amazed: S({ squash: 0.9, mouth: 'oh' }, { squash: 1.12, mouth: 'oh' }, ...hold({ squash: 1.03, mouth: 'oh' }, 6), { shut: 1 }, {}),
 };
-const IDLE = ['look', 'hop', 'wave', 'peek', 'dance', 'stretch', 'sneeze', 'puzzled', 'go'];
+const IDLE = ['look', 'hop', 'wave', 'peek', 'dance', 'stretch', 'sneeze', 'puzzled', 'yawn', 'nod', 'no', 'shiver', 'cheer', 'go'];
 
 export function alive(d, { seed = 1, calm = false } = {}) {
   let s = (seed * 7919 + 17) % 2147483647, frame = 0, act = null, at = 0, wait = 10; const turns = [...IDLE];

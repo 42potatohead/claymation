@@ -6,7 +6,7 @@ const types = { html: 'text/html; charset=utf-8', js: 'text/javascript', mjs: 't
 export function serve(dir, { delay = 0, fail = () => false } = {}) {
   const hits = [];
   const server = http.createServer(async (q, r) => {
-    const url = decodeURIComponent(q.url.split('?')[0]); hits.push(url); let f = path.join(dir, url); if (f.endsWith('/')) f += 'index.html';
+    const url = decodeURIComponent(q.url.split('?')[0]); hits.push(url); let f = path.join(dir, url); if (url.endsWith('/')) f += 'index.html';
     if (server.fail(url)) { r.writeHead(503); return r.end(); }
     if (server.delay) await wait(server.delay);
     await server.hold?.(url);
@@ -18,6 +18,13 @@ export function serve(dir, { delay = 0, fail = () => false } = {}) {
   return new Promise((ok) => server.once('listening', () => ok(server)));
 }
 export const findChrome = () => [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find((f) => f && fs.existsSync(f));
+export function browserLogError({ level, text, url = '' }) {
+  if (level !== 'error') return null;
+  // Showcase pictures live elsewhere; a failed image request does not mean the local page failed.
+  const remoteImage = /^https:\/\/(?:pbs\.twimg\.com\/|raw\.githubusercontent\.com\/[^?#]+\.(?:jpe?g|png|webp)(?:[?#]|$))/.test(url);
+  if (remoteImage && text.startsWith('Failed to load resource:')) return null;
+  return ['log', `${text} ${url}`];
+}
 export async function launch({ chrome = findChrome(), extra = [] } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clay-chrome-'));
   // WebGL with no graphics chip, through SwiftShader. CHROME_FLAGS adds what a particular build needs (a bare headless
@@ -38,14 +45,14 @@ async function openTab(port) {
   const t = await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT', signal: AbortSignal.timeout(60000) }).then((r) => r.json());
   const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise((r, no) => { ws.onopen = r; ws.onerror = no; setTimeout(() => no(new Error('the tab did not answer')), 60000).unref?.(); });
   let id = 0; const pend = new Map(), on = {}, logs = [];
-  ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) { const p = pend.get(d.id); pend.delete(d.id); d.error ? p[1](new Error(`${d.error.message}`)) : p[0](d.result); } else (on[d.method] || []).forEach((f) => f(d.params)); };
+  ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) { const p = pend.get(d.id); if (!p) return; pend.delete(d.id); d.error ? p[1](new Error(`${d.error.message}`)) : p[0](d.result); } else (on[d.method] || []).forEach((f) => f(d.params)); };
   // Every call gives up after a minute, so that a page that hangs fails its test instead of holding the run open.
   const send = (method, params = {}) => new Promise((a, b) => { const n = ++id, timer = setTimeout(() => { pend.delete(n); b(new Error(`${method} got no answer`)); }, 60000); timer.unref?.(); pend.set(n, [(v) => { clearTimeout(timer); a(v); }, (e) => { clearTimeout(timer); b(e); }]); ws.send(JSON.stringify({ id: n, method, params })); });
   const listen = (m, f) => (on[m] ||= []).push(f);
   await Promise.all(['Page.enable', 'Runtime.enable', 'Log.enable', 'Network.enable'].map((m) => send(m)));
   listen('Runtime.exceptionThrown', (p) => logs.push(['exception', p.exceptionDetails.exception?.description ?? p.exceptionDetails.text]));
   listen('Runtime.consoleAPICalled', (p) => { if (['error', 'warning', 'assert'].includes(p.type)) logs.push([p.type, p.args.map((a) => a.value ?? a.description ?? '').join(' ')]); });
-  listen('Log.entryAdded', (p) => { if (p.entry.level === 'error') logs.push(['log', `${p.entry.text} ${p.entry.url ?? ''}`]); });
+  listen('Log.entryAdded', (p) => { const error = browserLogError(p.entry); if (error) logs.push(error); });
   const tab = {
     send, listen, logs, ws, target: t,
     async go(url, { init } = {}) { if (init) await send('Page.addScriptToEvaluateOnNewDocument', { source: init }); const done = new Promise((r) => listen('Page.loadEventFired', r)); await send('Page.navigate', { url }); await Promise.race([done, wait(30000)]); },

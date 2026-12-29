@@ -100,6 +100,106 @@ test('the frame buttons have names, pause first and wrap round the ends', () => 
   assert.deepEqual(step(0, -1), ['pause', 23], 'before the start is the end');
 });
 
+test('the transport tooltips name their keys, and the play tooltip follows its state', () => {
+  const html = read('site/playground/index.html'), js = read('site/playground/playground.js');
+  assert.match(html, /<button[^>]*id="play"[^>]*title="Pause \(Space\)"/);
+  assert.match(html, /<button[^>]*id="back"[^>]*title="One frame back \(,\)"/);
+  assert.match(html, /<button[^>]*id="next"[^>]*title="One frame forward \(\.\)"/);
+  const body = js.match(/function label\(\) \{\n([\s\S]*?)\n\}/)[1];
+  const label = (playing) => {
+    const play = { setAttribute(name, value) { this[name] = value; } };
+    new Function('playing', '$', body)(playing, () => play);
+    return [play['aria-label'], play.title];
+  };
+  assert.deepEqual(label(true), ['Pause', 'Pause (Space)']);
+  assert.deepEqual(label(false), ['Play', 'Play (Space)']);
+});
+
+test('Space toggles playback and comma and period step only when no control has focus', () => {
+  const js = read('site/playground/playground.js');
+  const body = js.match(/function playbackKey\(e\) \{([\s\S]*?)\n\}/)[1];
+  const handle = new Function('e', 'document', '$', 'stepFrame', body);
+  const page = { body: {} }, preview = { body: {} };
+  const press = (key, extra = {}, doc = page) => {
+    const did = [];
+    handle({
+      key, code: key === ' ' ? 'Space' : '', target: doc.body, currentTarget: doc, ...extra,
+      preventDefault: () => did.push('prevent'), stopPropagation: () => did.push('stop'),
+    }, page, (id) => ({ click: () => did.push(id) }), (by) => did.push(by));
+    return did;
+  };
+  for (const [key, action] of [[' ', 'play'], [',', -1], ['.', 1]]) {
+    assert.deepEqual(press(key), [action, 'prevent']);
+    assert.deepEqual(press(key, { target: {} }), [], 'a focused control keeps its keys');
+    for (const flag of ['ctrlKey', 'metaKey', 'altKey', 'shiftKey', 'isComposing', 'defaultPrevented']) {
+      assert.deepEqual(press(key, { [flag]: true }), [], flag);
+    }
+  }
+  assert.deepEqual(press(' ', {}, preview), ['stop', 'play', 'prevent']);
+  assert.deepEqual(press(' ', { shiftKey: true }, preview), ['stop']);
+  assert.deepEqual(press(' ', { repeat: true }), ['prevent']);
+  assert.deepEqual(press('s'), []);
+});
+
 test('a double click puts the divider back in the middle', () => {
   assert.match(read('site/playground/playground.js'), /\$\('splitter'\)\.ondblclick = \(\) => split\(50\);/);
+});
+
+test('the console has a Clear button, only while it is open', () => {
+  const html = read('site/playground/index.html'), js = read('site/playground/playground.js');
+  assert.match(html, /id="logs-toggle"[^>]*>Console<\/button><button id="logs-clear" type="button" hidden>Clear<\/button>/,
+    'Clear sits next to Console and starts hidden, since the console starts closed');
+  assert.match(js, /\$\('logs-clear'\)\.hidden = !open;/, 'opening the console shows Clear, closing it hides Clear again');
+  assert.match(js, /\$\('logs-clear'\)\.onclick = clearLogs;/, 'Clear empties the console');
+});
+
+test('the console remembers whether it was open, keeping Clear and aria-expanded in step', () => {
+  const js = read('site/playground/playground.js');
+  const snippet = js.match(/function clearLogs\(\)[\s\S]*?\$\('logs-clear'\)\.onclick = clearLogs;/)[0];
+  const mount = (saved) => {
+    const els = {
+      logs: { hidden: true, textContent: '' },
+      'logs-toggle': {
+        textContent: 'Console',
+        attrs: { 'aria-expanded': 'false' },
+        setAttribute(k, v) { this.attrs[k] = v; },
+      },
+      'logs-clear': { hidden: true },
+    };
+    const mem = new Map(saved === undefined ? [] : [['logs', saved]]);
+    const store = { get: (k, d = null) => mem.get(k) ?? d, set: (k, v) => mem.set(k, v) };
+    new Function('$', 'store', snippet)((id) => els[id], store);
+    return { els, mem };
+  };
+
+  // Fresh load stays closed.
+  const fresh = mount(undefined);
+  assert.equal(fresh.els.logs.hidden, true);
+  assert.equal(fresh.els['logs-clear'].hidden, true);
+  assert.equal(fresh.els['logs-toggle'].attrs['aria-expanded'], 'false');
+
+  // Opening saves it as '1'.
+  fresh.els['logs-toggle'].onclick();
+  assert.equal(fresh.els.logs.hidden, false);
+  assert.equal(fresh.els['logs-clear'].hidden, false);
+  assert.equal(fresh.els['logs-toggle'].attrs['aria-expanded'], 'true');
+  assert.equal(fresh.mem.get('logs'), '1');
+
+  // Reloading while saved as open restores the console, Clear button, and aria-expanded.
+  const reopened = mount(fresh.mem.get('logs'));
+  assert.equal(reopened.els.logs.hidden, false);
+  assert.equal(reopened.els['logs-clear'].hidden, false);
+  assert.equal(reopened.els['logs-toggle'].attrs['aria-expanded'], 'true');
+
+  reopened.els['logs-toggle'].onclick();
+  assert.equal(reopened.els.logs.hidden, true);
+  assert.equal(reopened.els['logs-clear'].hidden, true);
+  assert.equal(reopened.els['logs-toggle'].attrs['aria-expanded'], 'false');
+  assert.equal(reopened.mem.get('logs'), '0');
+
+  // Reloading after closing keeps it closed.
+  const closed = mount(reopened.mem.get('logs'));
+  assert.equal(closed.els.logs.hidden, true);
+  assert.equal(closed.els['logs-clear'].hidden, true);
+  assert.equal(closed.els['logs-toggle'].attrs['aria-expanded'], 'false');
 });

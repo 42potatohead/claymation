@@ -8,6 +8,7 @@
 //                              [--still end] [--crop x,y,w,h] [--loopcheck] [--clear] [--fast] [--watch]
 //                              [--glb] [--obj] [--at 1.5] [--set] [--scale 0.05]
 //   node render.mjs --serve    [--size hd] [--fast]   (warm JSON-lines stdio renderer for rapid iterative stills)
+//   node render.mjs --version  (or -v; --help or -h prints this)
 //
 // --still takes seconds, or `end` for the last frame of the loop (to check that it closes onto --still 0).
 // --crop x,y,w,h with --still writes only that box (in pixels of the delivered image) at --ss times the size, drawn
@@ -53,9 +54,49 @@ const told = process.listeners('warning'); process.removeAllListeners('warning')
 process.on('warning', (w) => { if (w.code !== 'MODULE_TYPELESS_PACKAGE_JSON') for (const f of told) f(w); });
 
 const args = process.argv.slice(2);
-if (!args[0] || args.includes('--help')) { console.log(fs.readFileSync(new URL(import.meta.url)).toString().split('\n').slice(1).filter((l, i, a) => a.slice(0, i + 1).every((m) => m.startsWith('//'))).map((l) => l.replace(/^\/\/ ?/, '')).join('\n')); process.exit(0); }
-const opt = (name, def) => { const i = args.indexOf('--' + name); return i < 0 ? def : (args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : true); };
-const hasOpt = (name) => args.includes('--' + name);
+if (!args[0] || args.includes('--help') || args.includes('-h')) { console.log(fs.readFileSync(new URL(import.meta.url)).toString().split('\n').slice(1).filter((l, i, a) => a.slice(0, i + 1).every((m) => m.startsWith('//'))).map((l) => l.replace(/^\/\/ ?/, '')).join('\n')); process.exit(0); }
+// The version is in the npm package's package.json, three folders up. A copy installed as a skill has no such file.
+if (args.includes('--version') || args.includes('-v')) {
+  let version = null;
+  try {
+    const pkg = JSON.parse(fs.readFileSync(new URL('../../../package.json', import.meta.url), 'utf8'));
+    if (pkg.name === 'claymation') version = pkg.version;
+  } catch {}
+  console.log(version ?? 'This is the skill copy of claymation, which has no version number.');
+  process.exit(0);
+}
+// Every option render.mjs understands. A misspelled one used to be quietly ignored, so
+// --szie 4k rendered at the normal size and --sill 1 rendered a whole video; now it stops.
+const KNOWN_OPTS = ['help', 'version', 'serve', 'still', 'sheet', 'mp4', 'webp', 'gif', 'gif-width', 'width', 'out', 'size',
+  'seconds', 'fps', 'light', 'nolens', 'grain', 'ss', 'frames', 'workers', 'stats', 'crop', 'loopcheck',
+  'clear', 'fast', 'watch', 'glb', 'obj', 'at', 'set', 'scale'];
+const editDistance = (a, b) => {
+  const row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = row[0]; row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const cur = row[j];
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+  }
+  return row[b.length];
+};
+for (const arg of args) {
+  if (!arg.startsWith('--')) continue; // the scene path, and values like -1 or 1280x720
+  const name = arg.slice(2).split('=', 1)[0];
+  if (KNOWN_OPTS.includes(name)) continue;
+  const near = KNOWN_OPTS.map((k) => [editDistance(name, k), k]).filter(([d]) => d <= 2).sort((a, b) => a[0] - b[0])[0];
+  console.error(`Unknown option --${name}.${near ? ` Did you mean --${near[1]}?` : ''}`);
+  process.exit(1);
+}
+const opt = (name, def) => {
+  const eq = args.find((a) => a.startsWith('--' + name + '='));
+  if (eq) return eq.slice(name.length + 3);
+  const i = args.indexOf('--' + name);
+  return i < 0 ? def : (args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : true);
+};
+const hasOpt = (name) => args.includes('--' + name) || args.some((a) => a.startsWith('--' + name + '='));
 const serveMode = hasOpt('serve');
 const watchMode = hasOpt('watch');
 const fastPng = hasOpt('fast');
@@ -132,7 +173,9 @@ function makeGL(w, h, preferGL2 = true) {
   const attrs = { alpha: true, preserveDrawingBuffer: true, antialias: false };
   const tries = [];
   if (preferGL2) {
-    if (process.platform === 'linux' && !process.env.DISPLAY && !process.env.HEADLESS_GL_BACKEND) {
+    // Without a GPU the native library prints two alarming lines about libEGL before it falls back, so don't ask it.
+    const gpu = ['/dev/dri', '/dev/nvidiactl', '/dev/dxg'].some((d) => fs.existsSync(d));
+    if (process.platform === 'linux' && gpu && !process.env.DISPLAY && !process.env.HEADLESS_GL_BACKEND) {
       tries.push([{ ...attrs, failIfMajorPerformanceCaveat: true }, { contextType: 'webgl2', backend: 'opengles' }]);
     }
     tries.push([attrs, { contextType: 'webgl2' }]);
