@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fresh } from './fresh.mjs';
+import { stars } from './stars.mjs';
 import { ownThree } from './three.mjs';
 
 const repo = path.resolve(import.meta.dirname, '..'), out = path.resolve(process.argv[2] || '_site');
@@ -19,6 +20,7 @@ for (const d of ['draw', 'playground', 'showcase', 'made']) copy(`site/${d}`, d)
 for (const d of ['showcase', 'made']) for (const f of fs.readdirSync(path.join(out, d))) if (f.endsWith('.mjs')) fs.rmSync(path.join(out, d, f));
 execFileSync(process.execPath, [path.join(repo, 'site/share.mjs'), out], { stdio: 'inherit' });
 ownThree(repo, out, fresh(out));
+stars(out);
 // Every page wears the front page's clay face. Without an icon of its own a browser asks the server for /favicon.ico,
 // which is not there. Its address is a picture with > signs in it, so match up to the closing quote.
 const icon = fs.readFileSync(path.join(out, 'index.html'), 'utf8').match(/<link rel="icon" href="[^"]*">/)[0];

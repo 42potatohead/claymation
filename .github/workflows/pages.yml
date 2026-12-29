@@ -5,6 +5,8 @@ name: Pages
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: '23 */6 * * *'     # keeps the star count in the menu fresh on days without a merge
   workflow_dispatch:
 
 permissions:
@@ -41,7 +43,9 @@ jobs:
         run: npm install --prefix skills/claymation --omit=optional --ignore-scripts --no-audit --no-fund
       - name: Put the site together
         if: steps.pages.outputs.on == 'true'
-        run: node site/build.mjs _site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: STARS=$(gh api "repos/${{ github.repository }}" --jq .stargazers_count || true) node site/build.mjs _site
       - uses: actions/configure-pages@v5
         if: steps.pages.outputs.on == 'true'
       - uses: actions/upload-pages-artifact@v3

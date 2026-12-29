@@ -48,3 +48,14 @@ test('the committed page is up to date (npm run made rebuilds it)', () => {
   assert.equal(fs.readFileSync(path.join(tmp, 'index.html'), 'utf8'), fs.readFileSync(path.join(dir, 'index.html'), 'utf8'));
   fs.rmSync(tmp, { recursive: true, force: true });
 });
+
+test('the menu shows the star count when the site is published with one, and says just GitHub without', async () => {
+  const { stars, short } = await import('../site/stars.mjs');
+  assert.deepEqual([987, 1000, 1156, 9999, 12345].map(short), ['987', '1k', '1.1k', '9.9k', '12k']);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clay-stars-')), page = path.join(dir, 'index.html');
+  try {
+    const html = fs.readFileSync(new URL('../site/index.html', import.meta.url), 'utf8'); fs.writeFileSync(page, html);
+    for (const none of ['', 'null', undefined]) { assert.equal(stars(dir, none), 0); assert.equal(fs.readFileSync(page, 'utf8'), html); }
+    assert.equal(stars(dir, '1156'), 1); assert.equal(fs.readFileSync(page, 'utf8').split('aria-label="1.1k stars"').length, 3, 'in the menu and in the card');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
