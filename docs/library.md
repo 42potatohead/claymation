@@ -144,6 +144,7 @@ The acts it knows:
 | `bow` | dips its head to one side with its eyes shut |
 | `nod` | a little dip, a lift, then two nods down, as if saying yes |
 | `no` | shakes left, right, left with its eyes going along, as if saying no |
+| `shiver` | pulls in with its eyes half shut and trembles, then breathes out |
 | `amazed` | pops up with its mouth open |
 | `go` | picks the walk that suits the body: `walk` with legs, `creep` if it is long and low, `waddle` for the rest |
 
