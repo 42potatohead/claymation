@@ -346,6 +346,8 @@ test('a gift card says every step of making the film in its own language', async
   for (const step of ['making', 'light', 'pieces', 'slow', 'ready', 'failed', 'retry', 'later']) assert.ok(keys.includes(step), step);
   for (const [lang, words] of Object.entries(GIFT)) { assert.deepEqual(Object.keys(words).sort(), [...keys].sort(), lang); assert.ok(words.pieces.includes('#'), lang); }
   const page = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
+  assert.ok(GIFT.it, 'the gift card has Italian words');
+  assert.match(page, /\bit: \['Qualcuno/, 'the shared-film greeting has Italian words');
   for (const id of ['making', 'makingSay', 'makingCount', 'makingSlow', 'retry', 'filmState']) assert.match(page, new RegExp(`id="${id}"`), id);
 });
 
