@@ -4,7 +4,7 @@
 // After changing pieces.mjs or this file:  npm run made
 import fs from 'node:fs';
 import path from 'node:path';
-import { PIECES, SHARED } from './pieces.mjs';
+import { PIECES, SHARED, SAID } from './pieces.mjs';
 import { site, repo, esc, page } from '../showcase/shell.mjs';
 
 const here = import.meta.dirname;
@@ -18,7 +18,7 @@ const starsOf = (p) => votes[p.id]?.stars ?? 0;
 const pieces = PIECES.toSorted((a, b) => !!b.pin - !!a.pin || starsOf(b) - starsOf(a));      // pinned ones first, and even ones stay in the order of pieces.mjs
 const src = (f) => f.startsWith('https://') ? f : `media/${f}`;
 const face = ({ picture: p }) => {
-  if (!p.clip) return `<img src="${src(p.still)}" alt="${esc(p.alt)}" loading="lazy">`;
+  if (!p.clip) return `<img src="${src(p.still)}" alt="${esc(p.alt)}" loading="lazy"${p.from ? ` style="object-position: ${p.from}"` : ''}>`;
   return `<video muted loop playsinline preload="none" poster="${src(p.still)}" data-src="${src(p.clip)}" aria-label="${esc(p.alt)}"></video>`;
 };
 
@@ -27,7 +27,7 @@ const card = (s) => `
     ${s.picture ? `<a class="media" href="${s.see}" style="aspect-ratio: ${s.picture.aspect}" tabindex="-1">${face(s)}</a>
     <h2><a href="${s.see}">${esc(s.title)}</a></h2>` : tile(s.see, s.colour, s.title)}
     <p class="by">by <a href="${s.who}">${esc(s.by)}</a>${s.pin ? `, ${esc(s.pin)} <span class="pin">Pinned</span>` : ''}</p>
-    <p class="how">${esc(s.what)}</p>${s.ask ? `
+    <p class="how">${esc(s.what)}${s.post ? ' <i>We know this one from the post and have not seen its code.</i>' : ''}</p>${s.ask ? `
     <p class="how">Made from one sentence: “${esc(s.ask)}”</p>` : ''}
     <div class="actions">${votes[s.id] ? `
       <a class="give" href="${votes[s.id].url}" target="_blank" rel="noopener" data-comment="${votes[s.id].comment}" aria-label="Star ${esc(s.title)} on GitHub">★ Star it <b>${starsOf(s) || ''}</b></a>` : ''}
@@ -60,15 +60,17 @@ document.addEventListener('visibilitychange', async () => {
 });
 </script>`;
 
-// The row on the front page: the first four with a picture, then a card for the rest.
-const front = pieces.filter((p) => p.picture).slice(0, 4), rest = pieces.filter((p) => !front.includes(p));
+// The row on the front page: the first four with a picture whose code we have seen, then a card for the rest.
+const front = pieces.filter((p) => p.picture && !p.post).slice(0, 4), rest = pieces.filter((p) => !front.includes(p));
 const names = new Intl.ListFormat('en').format(rest.length > 3 ? [...rest.slice(0, 2).map((p) => p.by), 'others'] : rest.map((p) => p.by));
 const row = front.map((p) => {
   const still = p.picture.still.startsWith('https://') ? p.picture.still : `made/media/${p.picture.still}`;
   return `      <li><a href="${p.see}"><img src="${still}" alt="${esc(p.picture.alt)}" loading="lazy"><p>${esc(p.front ?? p.title)}<small>by ${esc(p.by)}${p.ask ? ', from that one sentence' : ''}${starsOf(p) ? ` · ★ ${starsOf(p)}` : ''}</small></p></a></li>\n`;
 }).join('') + `      <li><a href="made/"><span class="more">See them all</span><p>And ${rest.length} more<small>by ${esc(names)}</small></p></a></li>\n`;
+const said = SAID.map((q) => `    <li><a href="${esc(q.see)}"><q>${esc(q.words)}</q><small>${esc(q.by)}, ${q.where}</small></a></li>\n`).join('');
 const home = path.join(out, '../index.html');
-if (fs.existsSync(home)) fs.writeFileSync(home, fs.readFileSync(home, 'utf8').replace(/(<section id="made">[^]*?<ul class="films">\n)[^]*?(    <\/ul>)/, (_, a, b) => a + row + b));
+if (fs.existsSync(home)) fs.writeFileSync(home, fs.readFileSync(home, 'utf8').replace(/(<section id="made">[^]*?<ul class="films">\n)[^]*?(    <\/ul>)/, (_, a, b) => a + row + b)
+  .replace(/(<ul class="said"[^>]*>\n)[^]*?(  <\/ul>)/, (_, a, b) => a + said + b));
 
 fs.mkdirSync(out, { recursive: true });
 if (out !== here) fs.cpSync(path.join(here, 'media'), path.join(out, 'media'), { recursive: true });

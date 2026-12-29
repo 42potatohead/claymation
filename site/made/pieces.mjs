@@ -1,6 +1,6 @@
 // Things other people made with claymation. The page puts the ones with the most stars first (votes.mjs), and where the stars are
 // even it keeps the order here, so put the one to open with first. The first four with a picture go on the front page. Only work that really uses the kit or the skill goes here: open
-// it, and find the kit in its code. Work that was only inspired by claymation, or is still a plan, stays out.
+// it, and find the kit in its code. A clip on social media may come in on the word of the post, with `post`. Work that was only inspired by claymation, or is still a plan, stays out.
 //   id:      its stars hang on this, so it never changes
 //   pin:     for a maker everybody knows: who they are, in a few words. A pinned piece stays on top, whatever the stars say
 //   front:   its name on the front page, when that should say more than the title
@@ -8,9 +8,10 @@
 //   by, who: the maker's name and their page
 //   see:     where the original is; the card opens it. `seeLabel` says what happens there
 //   code:    the scene or the source, for people who want to learn from it
+//   post:    true when all we have seen is the maker's post. The card says so, and it stays off the front page until we see the code
 //   ask:     the sentence it was made from, when the maker has published it
 //   colour:  the clay the title sits on while there is no picture
-//   picture: { still, clip, aspect, alt }. Shown straight from the address where its maker published it, so it is never copied
+//   picture: { still, clip, aspect, alt, from }. `from` is the part to show of a tall one, such as '50% 82%'. Shown straight from the address where its maker published it, so it is never copied
 //            into this MIT repository, and it is gone here when they take it down there. Only with a `yes`, the address where
 //            the maker allows a copy (their licence, or their answer), may it be a file in site/made/media.
 // When a maker wants theirs gone: take it out here, out of the README and out of the two little pictures (.peek) in
@@ -18,6 +19,11 @@
 // After a change here:  npm run made
 
 export const PIECES = [
+  {
+    id: 'blue', title: 'A blue one, arms in the air', by: 'Mark Pesce', who: 'https://www.linkedin.com/in/markpesce/', pin: 'who co-created VRML', post: true,
+    what: 'Big eyes, pink cheeks and a loop on its head, waving both arms.',
+    see: 'https://www.linkedin.com/feed/update/urn:li:share:7543446460483428352/', seeLabel: 'Watch it on LinkedIn', colour: 'sea',
+  },
   {
     id: 'clayhack', title: 'ClayHack', front: 'ClayHack, all of NetHack in clay', by: 'Alex Melton', who: 'https://github.com/ammelto',
     what: 'The whole of NetHack, the dungeon game from 1987, with a clay model for every monster, object and trap. Stand on something and the hero looks it over. You run it on your own computer.',
@@ -40,6 +46,17 @@ export const PIECES = [
     picture: { still: 'https://raw.githubusercontent.com/MattCruikshank/pelican-bicycle/main/pelican-bicycle-web.webp', aspect: '16 / 9', alt: 'A clay pelican in a blue scarf rides a red bicycle along a seaside boardwalk, two fish in the basket' },
   },
   {
+    id: 'bakery', title: 'A fox opens the bakery', by: 'DEXTUNE', who: 'https://x.com/dextune', post: true,
+    what: 'A tiny fox bakes on top of a hill while the day goes by and the lamps come on.',
+    see: 'https://x.com/dextune/status/2131992519386808766', seeLabel: 'Watch it on X', colour: 'leaf',
+  },
+  {
+    id: 'krabi', title: 'A day in clay Krabi', by: 'DEXTUNE', who: 'https://x.com/dextune', post: true,
+    what: 'An island with longtail boats, a steaming Pad Thai stall, a monkey and lanterns at night.',
+    see: 'https://x.com/dextune/status/2132249216969748982', seeLabel: 'Watch it on X', colour: 'sea',
+    picture: { still: 'https://pbs.twimg.com/amplify_video_thumb/2132033984507138048/img/07ze4ORrsMUcCVyj.jpg', aspect: '16 / 9', alt: 'A clay island with palm trees, two people waving, longtail boats, a monkey, a food stall and a hot air balloon' },
+  },
+  {
     id: 'programmer', title: 'A programmer, late at night', by: 'Deepak Jois', who: 'https://github.com/deepakjois',
     what: 'He types in the glow of the monitor, reaches over and clicks the lamp on. It stutters, the desk goes warm, and he smiles.',
     see: 'https://github.com/cottongeeks/playground/tree/main/claymation-programmer', seeLabel: 'Watch it',
@@ -54,6 +71,12 @@ export const PIECES = [
     picture: { still: 'https://raw.githubusercontent.com/Harshit17x/Slop-Drift/main/src/assets/maps/previews/clay.jpg', aspect: '16 / 9', alt: 'A racing car on a clay road between apple trees, flower beds, a cottage and a bakery with a doughnut on its roof' },
   },
   {
+    id: 'deaglepc', title: 'A name with a penguin and an orca', by: 'deaglepc', who: 'https://x.com/DeaglePc', post: true,
+    what: 'Four seconds that loop. The orca lost its fin in one version, and one changed number brought it back.',
+    see: 'https://x.com/DeaglePc/status/2137753425660272749', seeLabel: 'Watch it on X', colour: 'sea',
+    picture: { still: 'https://pbs.twimg.com/amplify_video_thumb/2137753401480159232/img/ksYVQhpfnKQKJBXs.jpg', aspect: '16 / 9', from: '50% 84%', alt: 'A clay penguin on an ice floe and a little clay orca in a puddle, under big coloured letters' },
+  },
+  {
     id: 'desk', title: 'A desk on a home page', by: 'Adam Stirtan', who: 'https://github.com/adamstirtan',
     what: 'A desk with a steaming mug, a busy monitor and a rack of home servers, sculpted live in the page. Scroll down a little.',
     see: 'https://www.adamstirtan.net/', seeLabel: 'Visit it',
@@ -65,9 +88,23 @@ export const PIECES = [
     see: 'https://github.com/maxproske/clay-stickers', seeLabel: 'See them all', colour: 'butter',
     picture: { still: 'clay-cat.jpg', aspect: '16 / 9', alt: 'A red clay cat with a crown on, both arms up, between four more of itself: in yellow glasses, waving, asleep and worried', yes: 'https://github.com/maxproske/clay-stickers/blob/main/LICENSE' },
   },
+  {
+    id: 'castle', title: 'A castle behind the moon', by: 'Varun Rao', who: 'https://github.com/kinchahoy',
+    what: 'A clay castle, tucked away behind the moon in Speaker for the creds.',
+    see: 'https://github.com/kinchahoy/speaker-for-the-creds', seeLabel: 'See the project',
+    code: 'https://github.com/kinchahoy/speaker-for-the-creds/blob/main/speaker/castle-clay.ts', colour: 'night',
+  },
 ];
 
 // Somebody big who passed claymation on, without making a piece. Pinned in a line above the pieces, with a link to where they did.
 export const SHARED = [
   { by: 'Three.js', what: 'shared claymation on X', see: 'https://x.com/threejs/status/2137535652090810645' },
+];
+
+// What people wrote about it, word for word, each with a link to where. On the front page. When somebody wants their words
+// gone, take them out here and run npm run made.
+export const SAID = [
+  { words: 'just showed this to my 5 year old, shes a BIG fan.', by: 'Em', see: 'https://x.com/em_tbh/status/2137536601009914144', where: 'on X' },
+  { words: 'I love that the first thing I can do with a 3D library is put a mustache on a potato. I can read the docs later.', by: 'Tal Weiss', see: 'https://x.com/Tal_Weiss7/status/2137664175161712822', where: 'on X' },
+  { words: 'a fun claymation is now just a prompt away', by: 'Mark Pesce', see: 'https://www.linkedin.com/feed/update/urn:li:share:7543446460483428352/', where: 'on LinkedIn' },
 ];
