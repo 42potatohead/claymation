@@ -23,7 +23,7 @@ const face = ({ picture: p }) => {
 };
 
 // Nothing to point an <img> at: made/alive.js plays the scene, or shows the post, on top of the title.
-const onair = ({ live, embed, title }) => `<div class="onair"${Object.entries(live ?? { embed: esc(embed.url), wide: embed.wide, crop: embed.crop, ...(embed.own && { own: 1 }) }).filter(([k]) => k !== 'alt').map(([k, v]) => ` data-${k}="${v}"`).join('')}${embed ? ` style="aspect-ratio: ${embed.aspect}"` : ''} role="img" aria-label="${esc((live ?? embed).alt)}">${esc(title)}</div>`;
+const onair = ({ live, embed, title }) => `<div class="onair"${Object.entries(live ?? { embed: esc(embed.url), wide: embed.wide, crop: embed.crop }).filter(([k]) => k !== 'alt').map(([k, v]) => ` data-${k}="${v}"`).join('')}${embed ? ` style="aspect-ratio: ${embed.aspect}"` : ''} role="img" aria-label="${esc((live ?? embed).alt)}">${esc(title)}</div>`;
 
 const card = (s) => `
   <article class="card" id="${s.id}">

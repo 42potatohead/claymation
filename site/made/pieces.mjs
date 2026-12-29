@@ -17,7 +17,7 @@
 //   live:    { from, stage, scene, alt } for a scene with no picture to show: the pages play it from the maker's repository, at the one commit named in
 //            `from` (alive.js). Read that commit's code before you put it in or move it on
 //   embed:   { url, wide, crop, aspect, alt } for a post with no picture we can point to: its site's own page for showing it elsewhere, opened `wide` pixels wide
-//            and cut to the picture in it, `crop` = its left, top and width there. `own`: it needs its own site's storage to play (X does)
+//            and cut to the picture in it, `crop` = its left, top and width there
 // When a maker wants theirs gone: take it out here (ROW too), out of the README and out of the two little pictures (.peek) in
 // site/index.html, the same day. tests/made.test.mjs fails while one of them still shows it.
 // After a change here:  npm run made
@@ -52,10 +52,10 @@ export const PIECES = [
     picture: { still: 'https://raw.githubusercontent.com/MattCruikshank/pelican-bicycle/main/pelican-bicycle-web.webp', aspect: '16 / 9', alt: 'A clay pelican in a blue scarf rides a red bicycle along a seaside boardwalk, two fish in the basket' },
   },
   {
-    id: 'bakery', title: 'A fox opens the bakery', by: 'DEXTUNE', who: 'https://x.com/dextune', post: true,
+    id: 'bakery',   // no picture: X's still of it is the empty backdrop before the film starts, and X's player shows that same still until it is pressed
+    title: 'A fox opens the bakery', by: 'DEXTUNE', who: 'https://x.com/dextune', post: true,
     what: 'A tiny fox bakes on top of a hill while the day goes by and the lamps come on.',
     see: 'https://x.com/dextune/status/2131992519386808766', seeLabel: 'Watch it on X', colour: 'leaf',
-    embed: { url: 'https://platform.twitter.com/embed/Tweet.html?id=2131992519386808766&dnt=true&hideThread=true&theme=light', wide: 550, crop: [18, 278, 511], own: true, aspect: '16 / 9', alt: 'A little clay fox in a baker\'s hat beside a table of bread, a brick oven, a cottage and a windmill on a green hill' },
   },
   {
     id: 'krabi', title: 'A day in clay Krabi', by: 'DEXTUNE', who: 'https://x.com/dextune', post: true,
@@ -110,6 +110,6 @@ export const SHARED = [
   { by: 'Three.js', what: 'shared claymation on X', see: 'https://x.com/threejs/status/2137535652090810645' },
 ];
 
-// The row on the front page, picked by eye: the first one is the biggest, then two, then three, then two and a card for the rest. Likes don't
+// The row on the front page, picked by eye: the first one is the biggest, then two and two, then two and a card for the rest. Likes don't
 // move these. The README shows the ones with a picture.
-export const ROW = ['jog', 'krabi', 'bakery', 'pelican', 'doughnut-meadows', 'castle', 'clayhack', 'programmer'];
+export const ROW = ['jog', 'krabi', 'pelican', 'doughnut-meadows', 'castle', 'clayhack', 'programmer'];

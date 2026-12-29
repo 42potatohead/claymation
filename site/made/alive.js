@@ -1,7 +1,7 @@
 // Shows a piece that has no picture of its own, straight from where its maker published it (`live` and `embed` in pieces.mjs).
 // A scene plays from the maker's repository at the one version we have read, so nothing is copied here and what plays never
 // changes by itself; a post comes from the site it was posted on, through that site's own page for showing posts elsewhere.
-// Both run in a closed frame: no access to this page and no links, and no storage except where a post won't play without its own. Until there is something to see, or when it can't
+// Both run in a closed frame: no access to this page, no storage, no links. Until there is something to see, or when it can't
 // play, the title stays.
 const film = ({ from, stage, scene }, three) => `<!doctype html><style>html,body,canvas{display:block;width:100%;height:100%;margin:0;overflow:hidden}</style>
 <script type="importmap">${JSON.stringify({ imports: three })}<\/script><canvas></canvas><script type="module">
@@ -21,8 +21,8 @@ const NOTES = /: (?:any(?:\[\])?|number|Array<[^=]*>)(?=[ ,)=])/g;
 const three = JSON.parse(document.querySelector('script[type=importmap]').textContent).imports;
 for (const k in three) three[k] = new URL(three[k], document.baseURI).href;
 const start = (box) => {
-  const frame = document.createElement('iframe'), { embed, wide, crop, own } = box.dataset, show = () => box.classList.add('alive');
-  frame.sandbox = own ? 'allow-scripts allow-same-origin' : 'allow-scripts'; frame.allow = 'autoplay'; frame.tabIndex = -1; frame.ariaHidden = 'true'; frame.referrerPolicy = 'no-referrer';
+  const frame = document.createElement('iframe'), { embed, wide, crop } = box.dataset, show = () => box.classList.add('alive');
+  frame.sandbox = 'allow-scripts'; frame.tabIndex = -1; frame.ariaHidden = 'true'; frame.referrerPolicy = 'no-referrer';
   if (embed) {                                                   // the post's picture alone, however wide the card is
     const [left, top, width] = crop.split(',');
     frame.style.cssText = `width: ${wide}px; height: 1400px; transform-origin: 0 0`;
