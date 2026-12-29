@@ -48,6 +48,22 @@ test('every drawing stays in its 100 by 100 box and its first line, the body, co
   }
 });
 
+test('Draw one for me has a whale with a filled body and an open water spout above it', () => {
+  const whales = SKETCHES.filter((s) => s.name === 'a whale'); assert.equal(whales.length, 1);
+  const [body, ...spout] = whales[0].lines, bottom = Math.max(...body.map((p) => p[1]));
+  assert.ok(Math.abs(bottom - 97) <= 1, 'the belly reaches the table');
+  assert.ok(spout.length >= 1 && spout.length <= 2, 'one or two lines of water');
+  for (const line of spout) { assert.ok(!kit.isClosed(place(line)), 'water stays an open line'); assert.ok(Math.min(...line.map((p) => p[1])) < Math.min(...body.map((p) => p[1])), 'water rises above the body'); }
+  // The button rounds each line before turning it into clay.
+  const points = (line) => new THREE.CatmullRomCurve3(place(line).map(([x, y]) => new THREE.Vector3(x, y, 0)), false, 'centripetal').getPoints(line.length * 5).map((p) => [p.x, p.y]);
+  const d = kit.doodle(whales[0].lines.map((line) => ({ points: points(line), color: 0x3b84cc })), { seed: 3 });
+  try {
+    assert.ok(kit.isClosed(points(body)), 'the body and tail form one filled outline'); assert.equal(d.pieces.length, 1 + spout.length);
+    assert.ok(!d.pieces[0].path); for (const p of d.pieces.slice(1)) assert.ok(p.path, 'the water is clay line');
+    assert.equal(d.eyes.length, 2); d.pose({ sway: 0.4, squash: 0.9 }); solid(d);
+  } finally { d.dispose(); }
+});
+
 test('it bends without tearing: neighbours in the clay stay neighbours', () => {
   const d = kit.doodle([{ points: ring(0.6) }], { seed: 3 }); d.pull([[-0.4, 0.7], [-0.9, 1], [-1.3, 1.3]], true);
   const longest = () => { const g = d.body.mesh.geometry, p = g.attributes.position, ix = g.index.array, a = new THREE.Vector3(), b = new THREE.Vector3(); let l = 0; for (let i = 0; i < ix.length; i += 3) l = Math.max(l, a.fromBufferAttribute(p, ix[i]).distanceTo(b.fromBufferAttribute(p, ix[i + 1]))); return l; };
