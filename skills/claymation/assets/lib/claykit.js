@@ -2095,6 +2095,31 @@ vColor.xyz = seaColor((ocean.y - seaA.x) / seaMax);`)
   };
 }
 
+// The CPU sea recomputes normals every pose. Work directly on the packed buffers, in
+// Three's index order, with the same Float32 rounding after each triangle contribution.
+function seaNormals(geo) {
+  const { position, normal } = geo.attributes, index = geo.index;
+  if (!(index instanceof THREE.BufferAttribute) || index.itemSize !== 1 || index.normalized ||
+      !(normal instanceof THREE.Float32BufferAttribute) || normal.itemSize !== 3 || normal.normalized ||
+      !(position instanceof THREE.Float32BufferAttribute) || position.itemSize !== 3 || position.normalized) {
+    geo.computeVertexNormals();
+    return;
+  }
+  const p = position.array, out = normal.array, idx = index.array;
+  out.fill(0);
+  for (let i = 0; i < idx.length; i += 3) {
+    const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3;
+    const cx = p[c] - p[b], cy = p[c + 1] - p[b + 1], cz = p[c + 2] - p[b + 2];
+    const ax = p[a] - p[b], ay = p[a + 1] - p[b + 1], az = p[a + 2] - p[b + 2];
+    const x = cy * az - cz * ay, y = cz * ax - cx * az, z = cx * ay - cy * ax;
+    out[a] += x; out[a + 1] += y; out[a + 2] += z;
+    out[b] += x; out[b + 1] += y; out[b + 2] += z;
+    out[c] += x; out[c + 1] += y; out[c + 2] += z;
+  }
+  geo.normalizeNormals();
+  normal.needsUpdate = true;
+}
+
 // A sea of clay: one big slab pushed up into rolling swells, the way an animator models a sea for stop motion.
 // Calm water is a flat slab (see "Water" in references/shapes.md); this is for waves you can see coming in.
 // The crests are sharp and lean forward, the troughs are broad and dark, and the tops of the biggest crests and a
@@ -2157,18 +2182,34 @@ export function sea({ width = 12, depth = 10, spacing = 0.07, loop = 4, cycles =
     for (let i = 0; i < n; i++) arr[i] = Math.hypot(base[i * 3] - S.x, base[i * 3 + 2] - S.z) - S.r;
     return arr;
   });
-  let shoreLift = shores.map(() => 0);
+  // Every vertex on a row (or column) sees the same phase of an axis-aligned swell.
+  // Keep the samples at JS number precision until the final position and colour writes.
+  const stride = nx + 1;
+  const profiles = W.map(w => w.dx === 0 ? new Float64Array(nz + 1) : w.dz === 0 ? new Float64Array(stride) : null);
+  const shoreReach = new Float64Array(shores.length);
   const dr = deep.r, dg = deep.g, db = deep.b, mr = mid.r, mg = mid.g, mb = mid.b;
   const cr = crest.r, cg = crest.g, cb = crest.b, wr = white.r, wg = white.g, wb = white.b;
   function pose(t) {
-    // The height a crest reaches at each shore this frame, for the foam there.
-    shoreLift = shores.map((s) => { let y = 0; for (const w of W) y += w.h * prof(w.k * (s.x * w.dx + (s.z + s.r) * w.dz) - w.om * t + w.ph, w.sharp); return y / hMax; });
+    for (let wi = 0; wi < W.length; wi++) {
+      const w = W[wi], line = profiles[wi];
+      if (!line) continue;
+      for (let j = 0; j < line.length; j++) {
+        const i = 3 * (w.dx === 0 ? j * stride : j);
+        line[j] = prof(w.k * (rest[i] * w.dx + rest[i + 2] * w.dz) - w.om * t + w.ph, w.sharp);
+      }
+    }
+    for (let i = 0; i < shores.length; i++) {
+      const s = shores[i], lift = heightAt(s.x, s.z + s.r, t) / hMax;
+      shoreReach[i] = 0.12 + 0.28 * foam * (0.35 + lift);
+    }
     const pa = pos.array;
     for (let i = 0; i < n; i++) {
       const i3 = i * 3, x0 = rest[i3], z0 = rest[i3 + 2];
       let y = 0, ox = 0, oz = 0;
       for (let wi = 0; wi < W.length; wi++) {
-        const w = W[wi], th = w.k * (x0 * w.dx + z0 * w.dz) - w.om * t + w.ph, p = prof(th, w.sharp);
+        const w = W[wi], line = profiles[wi];
+        const p = line ? line[w.dx === 0 ? Math.floor(i / stride) : i % stride]
+          : prof(w.k * (x0 * w.dx + z0 * w.dz) - w.om * t + w.ph, w.sharp);
         y += w.h * p;
         // lean: the crest's top runs ahead of its base, as a wave about to break does
         const push = w.lean * w.h * p * p * 0.9; ox += w.dx * push; oz += w.dz * push;
@@ -2177,7 +2218,7 @@ export function sea({ width = 12, depth = 10, spacing = 0.07, loop = 4, cycles =
       pa[i3] = x0 + ox; pa[i3 + 1] = y + lump[i]; pa[i3 + 2] = z0 + oz;
     }
     pos.needsUpdate = true;
-    geo.computeVertexNormals();
+    seaNormals(geo);
     const foamBase = 1 - foam * 0.5;
     for (let i = 0; i < n; i++) {
       const h = hgt[i], g = grain[i];
@@ -2188,8 +2229,7 @@ export function sea({ width = 12, depth = 10, spacing = 0.07, loop = 4, cycles =
       // swells as a crest arrives there.
       let f = (h - foamBase) / 0.06 + (g - 0.5) * 3.5;
       for (let s = 0; s < shores.length; s++) {
-        const reach = 0.12 + 0.28 * foam * (0.35 + shoreLift[s]);
-        const fs = (reach - shoreDists[s][i]) / 0.05 + (g - 0.5) * 4;
+        const fs = (shoreReach[s] - shoreDists[s][i]) / 0.05 + (g - 0.5) * 4;
         if (fs > f) f = fs;
       }
       if (f > 0) { const t1 = f < 1 ? f : 1; r0 += (wr - r0) * t1; g0 += (wg - g0) * t1; b0 += (wb - b0) * t1; }

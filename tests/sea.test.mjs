@@ -75,3 +75,39 @@ test('the clay shader renders matching waves and foam in WebGL 1 and closes the 
   }
   gl.getExtension('STACKGL_destroy_context').destroy();
 });
+
+test('CPU sea samples a straight swell once per grid line and keeps the full profile', (t) => {
+  const size = { width: 3, depth: 2, spacing: 0.125, seed: 9 };
+  const still = sea({ ...size, swells: [] }).mesh.geometry.attributes.position;
+  const swells = [[0, -1], [1, 0]].map((dir, i) => ({ ...options.swells[i], dir, lean: 0 }));
+  const ocean = sea({ ...size, swells });
+  const { position } = ocean.mesh.geometry.attributes;
+  const cos = t.mock.method(Math, 'cos');
+  ocean.pose(0.75);
+  const calls = cos.mock.callCount();
+  cos.mock.restore();
+  assert.ok(calls <= 25 + 17, 'sampled ' + calls + ' profiles for 25 columns and 17 rows');
+  for (const time of [0, 0.75, 4, 60000.25]) {
+    ocean.pose(time);
+    for (let i = 0; i < still.count; i++) {
+      const x = still.getX(i), z = still.getZ(i);
+      assert.equal(position.getY(i), Math.fround(ocean.heightAt(x, z, time) + still.getY(i)));
+    }
+  }
+});
+
+test('CPU sea normals match Three.js after each pose, including a changed index', () => {
+  const ocean = sea(options), g = ocean.mesh.geometry;
+  for (const time of [0, 0.67, 1.99, 4, 60000.25]) {
+    if (time === 1.99) g.index.array.reverse();
+    ocean.pose(time);
+    const expected = g.clone();
+    expected.computeVertexNormals();
+    assert.deepEqual(g.attributes.normal.array, expected.attributes.normal.array);
+  }
+  g.setIndex(null);
+  ocean.pose(2);
+  const expected = g.clone();
+  expected.computeVertexNormals();
+  assert.deepEqual(g.attributes.normal.array, expected.attributes.normal.array);
+});
