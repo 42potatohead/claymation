@@ -1,8 +1,8 @@
-// Things other people made with claymation. The page puts the ones with the most stars first (votes.mjs), and where the stars are
+// Things other people made with claymation. The page puts the ones with the most likes first (votes.mjs), and where the likes are
 // even it keeps the order here, so put the one to open with first. The first four with a picture go on the front page. Only work that really uses the kit or the skill goes here: open
 // it, and find the kit in its code. A clip on social media may come in on the word of the post, with `post`. Work that was only inspired by claymation, or is still a plan, stays out.
-//   id:      its stars hang on this, so it never changes
-//   pin:     for a maker everybody knows: who they are, in a few words. A pinned piece stays on top, whatever the stars say
+//   id:      its likes hang on this, so it never changes
+//   pin:     for a maker everybody knows: who they are, in a few words. A pinned piece stays on top, whatever the likes say
 //   front:   its name on the front page, when that should say more than the title
 //   what:    one line on what it is, in our words
 //   by, who: the maker's name and their page

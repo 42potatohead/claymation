@@ -60,19 +60,19 @@ test('the committed page and the row on the front page are up to date (npm run m
   const { page, home } = build();
   assert.equal(page, fs.readFileSync(path.join(dir, 'index.html'), 'utf8'));
   assert.equal(home, fs.readFileSync(path.join(dir, '../index.html'), 'utf8'));
-  assert.ok(!page.includes('class="give"'), 'no star button that leads nowhere');
+  assert.ok(!page.includes('class="give"'), 'no like button that leads nowhere');
 });
 
-test('the pieces with the most stars come first, and even ones keep the order of the list', () => {
-  const last = PIECES.filter((p) => p.picture && !p.pin && !p.post).at(-1), given = Object.fromEntries(PIECES.map((p, i) => [p.id, { stars: p === last ? 5 : 0, url: `https://github.com/x#${i}`, comment: i }]));
+test('the pieces with the most likes come first, and even ones keep the order of the list', () => {
+  const last = PIECES.filter((p) => p.picture && !p.pin && !p.post).at(-1), given = Object.fromEntries(PIECES.map((p, i) => [p.id, { likes: p === last ? 5 : 0, url: `https://github.com/x#${i}`, comment: i }]));
   const { page, home } = build({ votes: given });
   assert.deepEqual([...page.matchAll(/<article class="card" id="([^"]+)"/g)].map((m) => m[1]), [...PIECES.filter((p) => p.pin), last, ...PIECES.filter((p) => p !== last && !p.pin)].map((p) => p.id).concat('yours'));
   assert.equal([...page.matchAll(/class="give"/g)].length, PIECES.length);
-  const row = home.split('<section id="made">')[1], unpinned = PIECES.find((p) => p.picture && !p.pin && !p.post); assert.ok(row.indexOf(last.see) < row.indexOf(unpinned.see)); assert.match(home, /★ 5/);
+  const row = home.split('<section id="made">')[1], unpinned = PIECES.find((p) => p.picture && !p.pin && !p.post); assert.ok(row.indexOf(last.see) < row.indexOf(unpinned.see)); assert.match(home, /👍 5/);
 });
 
-test('stars: one issue, one comment for each piece, and nobody else can add or count for one', async () => {
-  const me = { login: 'github-actions[bot]' }, issues = [{ number: 1, user: { login: 'someone' }, body: '<!-- made: stars -->' }], comments = [], calls = [];
+test('likes: one issue, one comment for each piece, and nobody else can add or count for one', async () => {
+  const me = { login: 'github-actions[bot]' }, issues = [{ number: 1, user: { login: 'someone' }, body: '<!-- made: likes -->' }], comments = [], calls = [];
   const api = async (where, method = 'GET', body) => {
     if (method !== 'GET') calls.push(`${method} ${where}`);
     if (method === 'POST' && where === 'issues') { issues.push({ number: 2, user: me, ...body }); return issues.at(-1); }
@@ -82,13 +82,13 @@ test('stars: one issue, one comment for each piece, and nobody else can add or c
     if (method === 'PATCH') { Object.assign(comments.find((c) => where.endsWith(`/${c.id}`)), body); return {}; }
     return Number(new URLSearchParams(where.split('?')[1]).get('page')) > 1 ? [] : where.startsWith('issues?') ? issues : where.startsWith('issues/2/') ? comments : assert.fail(where);
   };
-  assert.deepEqual(Object.values(await votes(api)).map((v) => v.stars), PIECES.map(() => 0));
+  assert.deepEqual(Object.values(await votes(api)).map((v) => v.likes), PIECES.map(() => 0));
   assert.equal(issues.length, 2); assert.equal(comments.length, PIECES.length);
   comments[0].reactions['+1'] = 4;                                                              // ours and three more
   comments.push({ id: 99, user: { login: 'someone' }, body: comment(PIECES[1]), reactions: { '+1': 500 } });
   comments.push({ id: 98, user: me, body: '<!-- made: gone -->', reactions: { '+1': 2 } }); calls.length = 0;
   const again = await votes(api);
-  assert.equal(again[PIECES[0].id].stars, 3); assert.equal(again[PIECES[1].id].stars, 0); assert.equal(count({}), 0);
+  assert.equal(again[PIECES[0].id].likes, 3); assert.equal(again[PIECES[1].id].likes, 0); assert.equal(count({}), 0);
   assert.deepEqual(calls.filter((c) => !c.endsWith('/reactions')), ['DELETE issues/comments/98']);
 });
 
