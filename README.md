@@ -2,7 +2,7 @@
 
 <p align="center"><b>A clay kit for three.js and your coding agent.</b><br>Draw something and it comes alive. Describe a scene and it becomes a film.</p>
 
-<p align="center"><a href="https://news.ycombinator.com/item?id=51090336"><picture><source media="(prefers-color-scheme: dark)" srcset="gallery/number-one-dark.webp"><img src="gallery/number-one-light.webp" width="440" alt="Number one on Hacker News, 28 December 2026"></picture></a><br>Shared by <a href="https://x.com/threejs/status/2137535652090810645">Three.js</a>, on the <a href="https://tympanus.net/codrops/discover/claymation/">Codrops</a> Discover page, and built by <a href="#come-and-help">30 people</a>.</p>
+<p align="center"><a href="https://news.ycombinator.com/item?id=51090336"><picture><source media="(prefers-color-scheme: dark)" srcset="gallery/number-one-dark.webp"><img src="gallery/number-one-light.webp" width="440" alt="Number one on Hacker News, 28 December 2026"></picture></a><br>Shared by <a href="https://x.com/threejs/status/2137535652090810645">Three.js</a>, on the <a href="https://tympanus.net/codrops/discover/claymation/">Codrops</a> Discover page, and built by <a href="#come-and-help">31 people</a>.</p>
 
 <p align="center"><a href="https://www.npmjs.com/package/claymation"><picture><source media="(prefers-color-scheme: dark)" srcset="https://fournarin.github.io/claymation/proof/npm-dark.svg"><img src="https://fournarin.github.io/claymation/proof/npm-light.svg" height="24" alt="On npm"></picture></a>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<a href="https://github.com/fournarin/claymation/actions/workflows/test.yml?query=branch%3Amain"><picture><source media="(prefers-color-scheme: dark)" srcset="https://fournarin.github.io/claymation/proof/tests-dark.svg"><img src="https://fournarin.github.io/claymation/proof/tests-light.svg" height="24" alt="Tests on the main branch"></picture></a></p>
 
@@ -206,11 +206,12 @@ Your agent makes its films without a browser or a screen, and three.js 0.162 is 
 <a href="https://github.com/73anthonyL" title="73anthonyL: The playground buttons name their keyboard shortcuts"><img src="gallery/people/73anthonyL.png" width="56" alt="73anthonyL: The playground buttons name their keyboard shortcuts"></a>
 <a href="https://github.com/pkray2012" title="pkray2012: The command line answers --version and -h"><img src="gallery/people/pkray2012.png" width="56" alt="pkray2012: The command line answers --version and -h"></a>
 <a href="https://github.com/lschiaffino" title="lschiaffino: A snow light, so white clay stays white"><img src="gallery/people/lschiaffino.png" width="56" alt="lschiaffino: A snow light, so white clay stays white"></a>
+<a href="https://github.com/Dev-priyaa" title="Dev-priyaa: "Keep it" works with storage blocked"><img src="gallery/people/Dev-priyaa.png" width="56" alt="Dev-priyaa: "Keep it" works with storage blocked"></a>
 <a href="https://github.com/imanhaikal" title="imanhaikal: Pad Hop runs with storage blocked"><img src="gallery/people/imanhaikal.png" width="56" alt="imanhaikal: Pad Hop runs with storage blocked"></a>
 <a href="https://github.com/fournarin/claymation/labels/good%20first%20issue" title="You? Pick something small"><img src="gallery/people/you.svg" width="56" alt="You? Pick something small"></a>
 </p>
 
-<p align="center"><img src="gallery/people/everyone.webp" width="830" alt="A group photo in clay: 29 creatures squeezed together on a green hill, hopping and laughing under confetti, each holding something from what they did, with a plain lump of clay among them"></p>
+<p align="center"><img src="gallery/people/everyone.webp" width="830" alt="A group photo in clay: 30 creatures squeezed together on a green hill, hopping and laughing under confetti, each holding something from what they did, with a plain lump of clay among them"></p>
 
 <details>
 <summary><b>Who is who, and what they did</b></summary>
@@ -244,6 +245,7 @@ Your agent makes its films without a browser or a screen, and three.js 0.162 is 
 <img src="gallery/people/73anthonyL-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/73anthonyL"><b>73anthonyL</b></a>: The playground buttons name their keyboard shortcuts <a href="https://github.com/fournarin/claymation/pull/162">#162</a><br>
 <img src="gallery/people/pkray2012-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/pkray2012"><b>pkray2012</b></a>: The command line answers --version and -h <a href="https://github.com/fournarin/claymation/pull/164">#164</a><br>
 <img src="gallery/people/lschiaffino-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/lschiaffino"><b>lschiaffino</b></a>: A snow light, so white clay stays white <a href="https://github.com/fournarin/claymation/pull/170">#170</a><br>
+<img src="gallery/people/Dev-priyaa-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/Dev-priyaa"><b>Dev-priyaa</b></a>: "Keep it" works with storage blocked <a href="https://github.com/fournarin/claymation/pull/176">#176</a><br>
 <a href="https://github.com/imanhaikal"><b>imanhaikal</b></a>: Pad Hop runs with storage blocked <a href="https://github.com/fournarin/claymation/pull/65">#65</a>
 
 </details>
