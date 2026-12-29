@@ -16,8 +16,8 @@
 //            the maker allows a copy (their licence, or their answer), may it be a file in site/made/media.
 //   live:    { from, stage, scene, alt } for a scene with no picture to show: the pages play it from the maker's repository, at the one commit named in
 //            `from` (alive.js). Read that commit's code before you put it in or move it on
-//   embed:   { url, top, aspect, alt } for a post with no picture we can point to: its site's own page for showing it elsewhere, cut to the picture, which
-//            starts `top` pixels down when that page is 1000 wide
+//   embed:   { url, wide, crop, aspect, alt } for a post with no picture we can point to: its site's own page for showing it elsewhere, opened `wide` pixels wide
+//            and cut to the picture in it, `crop` = its left, top and width there. `own`: it needs its own site's storage to play (X does)
 // When a maker wants theirs gone: take it out here (ROW too), out of the README and out of the two little pictures (.peek) in
 // site/index.html, the same day. tests/made.test.mjs fails while one of them still shows it.
 // After a change here:  npm run made
@@ -27,7 +27,7 @@ export const PIECES = [
     id: 'blue', title: 'A blue one, arms in the air', by: 'Mark Pesce', who: 'https://www.linkedin.com/in/markpesce/', pin: 'who co-created VRML', post: true,
     what: 'Big eyes, pink cheeks and a loop on its head, waving both arms.',
     see: 'https://www.linkedin.com/feed/update/urn:li:share:7543446460483428352/', seeLabel: 'Watch it on LinkedIn', colour: 'sea',
-    embed: { url: 'https://www.linkedin.com/embed/feed/update/urn:li:share:7543446460483428352', top: 292, aspect: '1', alt: 'A round blue clay creature with big eyes, pink cheeks and a loop on its head, swinging its arms' },
+    embed: { url: 'https://www.linkedin.com/embed/feed/update/urn:li:share:7543446460483428352', wide: 1000, crop: [0, 292, 1000], aspect: '1', alt: 'A round blue clay creature with big eyes, pink cheeks and a loop on its head, swinging its arms' },
   },
   {
     id: 'clayhack', title: 'ClayHack', front: 'ClayHack, all of NetHack in clay', by: 'Alex Melton', who: 'https://github.com/ammelto',
@@ -55,6 +55,7 @@ export const PIECES = [
     id: 'bakery', title: 'A fox opens the bakery', by: 'DEXTUNE', who: 'https://x.com/dextune', post: true,
     what: 'A tiny fox bakes on top of a hill while the day goes by and the lamps come on.',
     see: 'https://x.com/dextune/status/2131992519386808766', seeLabel: 'Watch it on X', colour: 'leaf',
+    embed: { url: 'https://platform.twitter.com/embed/Tweet.html?id=2131992519386808766&dnt=true&hideThread=true&theme=light', wide: 550, crop: [18, 278, 511], own: true, aspect: '16 / 9', alt: 'A little clay fox in a baker\'s hat beside a table of bread, a brick oven, a cottage and a windmill on a green hill' },
   },
   {
     id: 'krabi', title: 'A day in clay Krabi', by: 'DEXTUNE', who: 'https://x.com/dextune', post: true,
@@ -109,6 +110,6 @@ export const SHARED = [
   { by: 'Three.js', what: 'shared claymation on X', see: 'https://x.com/threejs/status/2137535652090810645' },
 ];
 
-// The row on the front page, picked by eye: the first one is the biggest, then two and two, then two and a card for the rest. Likes don't
+// The row on the front page, picked by eye: the first one is the biggest, then two, then three, then two and a card for the rest. Likes don't
 // move these. The README shows the ones with a picture.
-export const ROW = ['jog', 'krabi', 'pelican', 'doughnut-meadows', 'castle', 'clayhack', 'programmer'];
+export const ROW = ['jog', 'krabi', 'bakery', 'pelican', 'doughnut-meadows', 'castle', 'clayhack', 'programmer'];

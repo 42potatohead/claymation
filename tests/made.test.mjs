@@ -79,8 +79,10 @@ test('a piece that plays live comes from one commit of its maker\'s repository, 
     assert.match(p.live.from, new RegExp(`^https://cdn\\.jsdelivr\\.net/gh/${p.who.split('/').at(-1)}/[^/@]+@[0-9a-f]{40}/$`), p.id); assert.ok(p.live.alt);
     if (p.live.stage.startsWith('https:')) assert.match(p.live.stage, /^https:\/\/cdn\.jsdelivr\.net\/npm\/claymation@\d+\.\d+\.\d+\//, `${p.id}: one version of our own stage`);
   }
-  for (const id of ROW) { const p = PIECES.find((p) => p.id === id); assert.ok(p.picture || p.live, `${id} has something to show`); }
-  assert.match(fs.readFileSync(path.join(dir, 'alive.js'), 'utf8'), /sandbox = 'allow-scripts';/);
+  for (const id of ROW) { const p = PIECES.find((p) => p.id === id); assert.ok(p.picture || p.live || p.embed, `${id} has something to show`); }
+  // A frame may keep its own storage only when it comes from another site: with it, a page of ours could step out of the frame.
+  for (const p of PIECES.filter((p) => p.embed)) { assert.match(p.embed.url, /^https:\/\/(www\.linkedin\.com|platform\.twitter\.com)\/embed\//, p.id); assert.ok(p.embed.alt); }
+  assert.match(fs.readFileSync(path.join(dir, 'alive.js'), 'utf8'), /sandbox = own \? 'allow-scripts allow-same-origin' : 'allow-scripts';/);
 });
 
 test('likes: one issue, one comment for each piece, and nobody else can add or count for one', async () => {
