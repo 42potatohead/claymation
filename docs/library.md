@@ -164,7 +164,7 @@ npx claymation creature.js --mp4 --size post
 
 ## Words and logos
 
-`text()` rolls letters from coils of clay, one mesh per letter, so each one can hop or wave on its own. Three styles: `coil` (rolled snakes), `slab` (cut from a pressed sheet) and `puffy`. The built-in font has A to Z, 0 to 9 and common punctuation.
+`text()` rolls letters from coils of clay, one mesh per letter, so each one can hop or wave on its own. Three styles: `coil` (rolled snakes), `slab` (cut from a pressed sheet) and `puffy`. The built-in font has A to Z, 0 to 9, common punctuation and $ € £ ¥.
 
 ```js
 const sign = kit.text('OPEN', 0xf4e9d6, { style: 'slab', size: 0.6 });
