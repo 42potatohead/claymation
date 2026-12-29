@@ -2,6 +2,7 @@
 // where it is let go; tap it and it goes where such a thing belongs. A piece that is on somebody can be dragged somewhere
 // else, off the edge to take it away, or tapped for bigger, smaller and turn.
 import { COLORS, STICKER_NAMES as NAMES } from '../scenes/doodle.js';
+import { pad } from './pads.js';
 
 const $ = (s) => document.querySelector(s), { hypot, max, min, round, PI } = Math;
 const CALLED = { eyes: 'eyes', glasses: 'glasses', nose: 'nose', moustache: 'moustache', smile: 'mouth', ears: 'ears', tophat: 'top hat', bow: 'bow tie', star: 'star', heart: 'heart', shades: 'sunglasses', bunny: 'bunny ears', crown: 'crown', tie: 'tie', flower: 'flower', shoes: 'shoes', party: 'party hat', eye: 'one eye' };
@@ -12,6 +13,7 @@ const ICONS = { smaller: ['Smaller', 'M5 12h14'], bigger: ['Bigger', 'M5 12h14M1
 
 export function stickerBox({ kit, canvas, toScreen, onSheet, unit, local, beings, birth, stand, did, note, say, begin, plop, squeak, refresh, room, calm, colour, last, full, crowd, remember, watch, finish, settle }) {
   const button = $('#box'), tray = $('#tray'), grip = $('#grip'), bench = $('.bench'), root = document.documentElement, { STICKERS, fitting } = kit;
+  pad(button, tray);
   const nameOf = (hex) => Object.keys(COLORS).find((c) => COLORS[c] === hex), sheetOf = (c, abc) => `url("${new URL(`./stickers/${abc ? 'abc-' : ''}${c ?? 'own'}.webp`, import.meta.url)}")`;
   const isLetter = (name) => Boolean(STICKERS[name].letter), called = (name) => STICKERS[name].letter ?? CALLED[name];
   let paint = null, chosen = null;                                          // the colour the box is in, or its own; the piece the buttons are for: { b, s }
