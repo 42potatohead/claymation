@@ -170,7 +170,7 @@ Your agent makes its films without a browser or a screen, and three.js 0.162 is 
 <!-- people -->
 <p align="center">
 <a href="https://github.com/fournarin" title="fournarin: Started it"><img src="gallery/people/fournarin.png" width="56" alt="fournarin: Started it"></a>
-<a href="https://github.com/flaviomartil" title="flaviomartil: The sounds in Pad Hop, and the rainy light"><img src="gallery/people/flaviomartil.png" width="56" alt="flaviomartil: The sounds in Pad Hop, and the rainy light"></a>
+<a href="https://github.com/flaviomartil" title="flaviomartil: The sounds in Pad Hop, the rainy light, and creatures that nod"><img src="gallery/people/flaviomartil.png" width="56" alt="flaviomartil: The sounds in Pad Hop, the rainy light, and creatures that nod"></a>
 <a href="https://github.com/Song-d-s" title="Song-d-s: Pad Hop tells you your best score right"><img src="gallery/people/Song-d-s.png" width="56" alt="Song-d-s: Pad Hop tells you your best score right"></a>
 <a href="https://github.com/MalcolmChen97" title="MalcolmChen97: A wrong light says so instead of a black picture"><img src="gallery/people/MalcolmChen97.png" width="56" alt="MalcolmChen97: A wrong light says so instead of a black picture"></a>
 <a href="https://github.com/yuvvalhushcoder" title="yuvvalhushcoder: The page you get for a wrong link"><img src="gallery/people/yuvvalhushcoder.png" width="56" alt="yuvvalhushcoder: The page you get for a wrong link"></a>
@@ -186,17 +186,19 @@ Your agent makes its films without a browser or a screen, and three.js 0.162 is 
 <a href="https://github.com/MikeFTV" title="MikeFTV: Draw one for me knows a dinosaur"><img src="gallery/people/MikeFTV.png" width="56" alt="MikeFTV: Draw one for me knows a dinosaur"></a>
 <a href="https://github.com/volkan-creator" title="volkan-creator: P pauses Pad Hop, and creatures left alone yawn"><img src="gallery/people/volkan-creator.png" width="56" alt="volkan-creator: P pauses Pad Hop, and creatures left alone yawn"></a>
 <a href="https://github.com/sarthakshetty94" title="sarthakshetty94: A misspelt option gets the right one suggested"><img src="gallery/people/sarthakshetty94.png" width="56" alt="sarthakshetty94: A misspelt option gets the right one suggested"></a>
+<a href="https://github.com/zeyadsleem" title="zeyadsleem: Esc closes the sticker box"><img src="gallery/people/zeyadsleem.png" width="56" alt="zeyadsleem: Esc closes the sticker box"></a>
+<a href="https://github.com/CabbageCannon" title="CabbageCannon: Space plays the playground, comma and full stop step a frame"><img src="gallery/people/CabbageCannon.png" width="56" alt="CabbageCannon: Space plays the playground, comma and full stop step a frame"></a>
 <a href="https://github.com/imanhaikal" title="imanhaikal: Pad Hop runs with storage blocked"><img src="gallery/people/imanhaikal.png" width="56" alt="imanhaikal: Pad Hop runs with storage blocked"></a>
 <a href="https://github.com/fournarin/claymation/labels/good%20first%20issue" title="You? Pick something small"><img src="gallery/people/you.svg" width="56" alt="You? Pick something small"></a>
 </p>
 
-<p align="center"><img src="gallery/people/everyone.webp" width="830" alt="A group photo in clay: 17 creatures squeezed together on a green hill, hopping and laughing under confetti, each holding something from what they did, with a plain lump of clay among them"></p>
+<p align="center"><img src="gallery/people/everyone.webp" width="830" alt="A group photo in clay: 19 creatures squeezed together on a green hill, hopping and laughing under confetti, each holding something from what they did, with a plain lump of clay among them"></p>
 
 <details>
 <summary><b>Who is who, and what they did</b></summary>
 
 <img src="gallery/people/fournarin-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/fournarin"><b>fournarin</b></a>: Started it<br>
-<img src="gallery/people/flaviomartil-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/flaviomartil"><b>flaviomartil</b></a>: The sounds in Pad Hop, and the rainy light <a href="https://github.com/fournarin/claymation/pull/13">#13</a> <a href="https://github.com/fournarin/claymation/pull/14">#14</a><br>
+<img src="gallery/people/flaviomartil-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/flaviomartil"><b>flaviomartil</b></a>: The sounds in Pad Hop, the rainy light, and creatures that nod <a href="https://github.com/fournarin/claymation/pull/13">#13</a> <a href="https://github.com/fournarin/claymation/pull/14">#14</a> <a href="https://github.com/fournarin/claymation/pull/91">#91</a><br>
 <img src="gallery/people/Song-d-s-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/Song-d-s"><b>Song-d-s</b></a>: Pad Hop tells you your best score right <a href="https://github.com/fournarin/claymation/pull/48">#48</a><br>
 <img src="gallery/people/MalcolmChen97-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/MalcolmChen97"><b>MalcolmChen97</b></a>: A wrong light says so instead of a black picture <a href="https://github.com/fournarin/claymation/pull/57">#57</a><br>
 <img src="gallery/people/yuvvalhushcoder-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/yuvvalhushcoder"><b>yuvvalhushcoder</b></a>: The page you get for a wrong link <a href="https://github.com/fournarin/claymation/pull/61">#61</a><br>
@@ -212,6 +214,8 @@ Your agent makes its films without a browser or a screen, and three.js 0.162 is 
 <img src="gallery/people/MikeFTV-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/MikeFTV"><b>MikeFTV</b></a>: Draw one for me knows a dinosaur <a href="https://github.com/fournarin/claymation/pull/99">#99</a><br>
 <img src="gallery/people/volkan-creator-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/volkan-creator"><b>volkan-creator</b></a>: P pauses Pad Hop, and creatures left alone yawn <a href="https://github.com/fournarin/claymation/pull/113">#113</a> <a href="https://github.com/fournarin/claymation/pull/114">#114</a><br>
 <img src="gallery/people/sarthakshetty94-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/sarthakshetty94"><b>sarthakshetty94</b></a>: A misspelt option gets the right one suggested <a href="https://github.com/fournarin/claymation/pull/116">#116</a><br>
+<img src="gallery/people/zeyadsleem-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/zeyadsleem"><b>zeyadsleem</b></a>: Esc closes the sticker box <a href="https://github.com/fournarin/claymation/pull/117">#117</a><br>
+<img src="gallery/people/CabbageCannon-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/CabbageCannon"><b>CabbageCannon</b></a>: Space plays the playground, comma and full stop step a frame <a href="https://github.com/fournarin/claymation/pull/119">#119</a><br>
 <a href="https://github.com/imanhaikal"><b>imanhaikal</b></a>: Pad Hop runs with storage blocked <a href="https://github.com/fournarin/claymation/pull/65">#65</a>
 
 </details>
