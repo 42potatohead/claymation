@@ -103,7 +103,9 @@
     <a class="brand" href="../">claymation <span>playground</span></a>
     <select id="example" aria-label="Start from a scene">
       <option value="" hidden>Your scene</option>
+      <option value="ball">A bouncing ball</option>
       <option value="bunny">A hopping bunny</option>
+      <option value="rocket">A little rocket</option>
       <option value="starter">Bird and mushroom</option>
       <option value="lily-pond">Lily pond</option>
       <option value="breakfast">Breakfast</option>
@@ -132,9 +134,9 @@
     <section class="pane" id="preview" aria-label="Live preview">
       <div id="stagebox"><div id="veil"><span>Rolling the clay…</span></div></div>
       <div id="controls">
-        <button class="btn icon" id="play" type="button" aria-label="Pause">❚❚</button>
-        <button class="btn icon" id="back" type="button" aria-label="One frame back" title="One frame back">‹</button>
-        <button class="btn icon" id="next" type="button" aria-label="One frame forward" title="One frame forward">›</button>
+        <button class="btn icon" id="play" type="button" aria-label="Pause" title="Pause (Space)">❚❚</button>
+        <button class="btn icon" id="back" type="button" aria-label="One frame back" title="One frame back (,)">‹</button>
+        <button class="btn icon" id="next" type="button" aria-label="One frame forward" title="One frame forward (.)">›</button>
         <input id="scrub" type="range" min="0" max="1" step="0.001" value="0" aria-label="Scene time">
         <span id="clock">0.00s f0</span>
         <select id="light" aria-label="Light">
@@ -144,8 +146,10 @@
           <option value="golden">Golden hour</option>
           <option value="overcast">Overcast</option>
           <option value="rainy">Rainy</option>
+          <option value="underwater">Underwater</option>
           <option value="night">Night</option>
           <option value="candle">Candle</option>
+          <option value="snow">Snow</option>
         </select>
         <label class="toggle" title="Drag the preview to look around the set"><input type="checkbox" id="orbit"> Orbit</label>
         <button class="btn icon" id="snap" type="button" aria-label="Save a PNG of this frame" title="Save a PNG of this frame">⤓</button>

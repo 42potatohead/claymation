@@ -74,6 +74,8 @@ export interface ClayOptions {
   boil?: number;
   /** 0 chalky new clay, 1 clay handled warm and smooth. */
   shine?: number;
+  /** Use only broad noise for tint and roughness. Keeps the full bump map. */
+  fast?: boolean;
   tint?: number;
   wax?: number;
   /** How much darker the hollows of the marks are than their ridges, 0 to 1. */
@@ -95,6 +97,8 @@ export declare function glow(color?: ColorLike, options?: { strength?: number; e
 export interface Swell { dir: [number, number]; length: number; height: number; sharp?: number; lean?: number; turns?: number }
 /** A clay sea of rolling swells with foam on the crests and round the shores. Call pose(t) from update(t). */
 export declare function sea(options?: {
+  /** Move waves in the supplied material. Leave off for exports, raycasts or access to the posed vertices. */
+  gpu?: boolean;
   width?: number; depth?: number; spacing?: number; loop?: number; cycles?: number; seed?: number;
   swells?: Swell[]; shores?: { x: number; z: number; r: number }[]; foam?: number;
   colors?: { deep?: ColorLike; mid?: ColorLike; crest?: ColorLike; foam?: ColorLike }; material?: ClayOptions;
@@ -107,9 +111,9 @@ export declare function paintGeometry(geometry: THREE.BufferGeometry, paint: (x:
 export declare function baked(options?: { crust?: ColorLike; deep?: ColorLike; pale?: ColorLike; crumb?: ColorLike; flour?: number; cut?: Shape | null; seed?: number }): (x: number, y: number, z: number, normal: THREE.Vector3) => THREE.Color;
 /** A four-legged clay animal facing +x, about 1 unit nose to rump. head pivots at the skull; body is body, legs and tail. */
 export declare function critter(options?: {
-  pose?: 'stand' | 'loaf' | 'curl'; ears?: 'cat' | 'fox' | 'round' | 'floppy' | 'none'; muzzle?: number;
+  pose?: 'stand' | 'sit' | 'loaf' | 'curl'; ears?: 'cat' | 'fox' | 'round' | 'floppy' | 'none'; muzzle?: number;
   tail?: 'thin' | 'brush' | 'stub' | 'none'; eyes?: 'open' | 'closed' | 'none'; legs?: number; plump?: number; stripes?: number;
-  colors?: { coat?: ColorLike; belly?: ColorLike; points?: ColorLike | null; nose?: ColorLike; eye?: ColorLike };
+  colors?: { coat?: ColorLike; belly?: ColorLike; points?: ColorLike | null; nose?: ColorLike; eye?: ColorLike; iris?: ColorLike | null; stripe?: ColorLike | null; ear?: ColorLike | null };
   seed?: number; detail?: number; material?: ClayOptions;
 }): { group: THREE.Group; head: THREE.Group; body: THREE.Mesh };
 /** Share (0..1) of back's on-screen box that front's box covers. Keep it under about 0.3 where characters are level. */
@@ -126,7 +130,7 @@ export interface StripOptions { start?: number; lumps?: number; size?: number; s
 export declare function strip(profile: [number, number][], length: number, options?: StripOptions): THREE.BufferGeometry;
 export declare function roundedProfile(width: number, height: number, roll?: number, steps?: number): [number, number][];
 
-export type LightName = 'studio' | 'morning' | 'golden' | 'overcast' | 'rainy' | 'night' | 'candle';
+export type LightName = 'studio' | 'morning' | 'golden' | 'overcast' | 'rainy' | 'underwater' | 'night' | 'candle' | 'snow';
 export type LightPreset = [number, number, Vec3, number, number, number, number, number, number];
 export declare const LIGHTS: Record<LightName, LightPreset>;
 
