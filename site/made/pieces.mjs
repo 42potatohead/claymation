@@ -8,14 +8,16 @@
 //   by, who: the maker's name and their page
 //   see:     where the original is; the card opens it. `seeLabel` says what happens there
 //   code:    the scene or the source, for people who want to learn from it
-//   post:    true when all we have seen is the maker's post. The card says so, and it stays off the front page until we see the code
+//   post:    true when all we have seen is the maker's post. The card says so, and so does the front page
 //   ask:     the sentence it was made from, when the maker has published it
 //   colour:  the clay the title sits on while there is no picture
 //   picture: { still, clip, aspect, alt, from }. `from` is the part to show of a tall one, such as '50% 82%'. Shown straight from the address where its maker published it, so it is never copied
 //            into this MIT repository, and it is gone here when they take it down there. Only with a `yes`, the address where
 //            the maker allows a copy (their licence, or their answer), may it be a file in site/made/media.
-//   live:    { from, stage, scene, alt } for a scene with no picture to show: the front page plays it from the maker's repository, at the one commit named in
+//   live:    { from, stage, scene, alt } for a scene with no picture to show: the pages play it from the maker's repository, at the one commit named in
 //            `from` (alive.js). Read that commit's code before you put it in or move it on
+//   embed:   { url, top, aspect, alt } for a post with no picture we can point to: its site's own page for showing it elsewhere, cut to the picture, which
+//            starts `top` pixels down when that page is 1000 wide
 // When a maker wants theirs gone: take it out here (ROW too), out of the README and out of the two little pictures (.peek) in
 // site/index.html, the same day. tests/made.test.mjs fails while one of them still shows it.
 // After a change here:  npm run made
@@ -25,6 +27,7 @@ export const PIECES = [
     id: 'blue', title: 'A blue one, arms in the air', by: 'Mark Pesce', who: 'https://www.linkedin.com/in/markpesce/', pin: 'who co-created VRML', post: true,
     what: 'Big eyes, pink cheeks and a loop on its head, waving both arms.',
     see: 'https://www.linkedin.com/feed/update/urn:li:share:7543446460483428352/', seeLabel: 'Watch it on LinkedIn', colour: 'sea',
+    embed: { url: 'https://www.linkedin.com/embed/feed/update/urn:li:share:7543446460483428352', top: 325, aspect: '6 / 5', alt: 'A round blue clay creature with big eyes, pink cheeks and a loop on its head, swinging its arms' },
   },
   {
     id: 'clayhack', title: 'ClayHack', front: 'ClayHack, all of NetHack in clay', by: 'Alex Melton', who: 'https://github.com/ammelto',
@@ -84,6 +87,7 @@ export const PIECES = [
     what: 'A desk with a steaming mug, a busy monitor and a rack of home servers, sculpted live in the page. Scroll down a little.',
     see: 'https://www.adamstirtan.net/', seeLabel: 'Visit it',
     code: 'https://github.com/adamstirtan/adamstirtan.net/blob/main/src/app/src/components/clayDeskScene.ts', colour: 'lilac',
+    live: { from: 'https://cdn.jsdelivr.net/gh/adamstirtan/adamstirtan.net@09737b1576df1fa5a5544576f8c87e9919e57e73/', stage: 'https://cdn.jsdelivr.net/npm/claymation@1.4.0/skills/claymation/assets/stage/stage.js', scene: 'src/app/src/components/clayDeskScene.ts', alt: 'A clay desk with a wide monitor, a keyboard and a steaming mug, beside a small rack of servers' },
   },
   {
     id: 'clay-cat', title: 'A red cat in five moods', by: 'maxproske', who: 'https://github.com/maxproske',
@@ -93,9 +97,10 @@ export const PIECES = [
   },
   {
     id: 'castle', title: 'A castle behind the moon', by: 'Varun Rao', who: 'https://github.com/kinchahoy',
-    what: 'A clay castle, tucked away behind the moon in Speaker for the creds.',
+    what: 'A sleepy keeper, a very polite robot, three keys and three doors, tucked away behind the moon in Speaker for the creds.',
     see: 'https://github.com/kinchahoy/speaker-for-the-creds', seeLabel: 'See the project',
     code: 'https://github.com/kinchahoy/speaker-for-the-creds/blob/main/speaker/castle-clay.ts', colour: 'night',
+    picture: { still: 'castle.jpg', aspect: '16 / 9', alt: 'A clay castle room at night: a keeper in a purple hood points the way, a little white robot holds a blue key, and torches light up three small doors', yes: 'https://github.com/kinchahoy/speaker-for-the-creds/blob/main/LICENSE' },   // our still from their scene, MIT, Copyright (c) 2026 Varun Rao
   },
 ];
 
@@ -104,6 +109,6 @@ export const SHARED = [
   { by: 'Three.js', what: 'shared claymation on X', see: 'https://x.com/threejs/status/2137535652090810645' },
 ];
 
-// The row on the front page, picked by eye: the first one is the biggest, then two, then two and a card for the rest. Likes don't
-// move these. The README shows the ones with a picture. No piece with `post` here.
-export const ROW = ['jog', 'pelican', 'doughnut-meadows', 'clayhack', 'programmer'];
+// The row on the front page, picked by eye: the first one is the biggest, then two and two, then two and a card for the rest. Likes don't
+// move these. The README shows the ones with a picture.
+export const ROW = ['jog', 'krabi', 'pelican', 'doughnut-meadows', 'castle', 'clayhack', 'programmer'];

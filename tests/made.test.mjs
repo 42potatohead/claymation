@@ -43,7 +43,9 @@ test('the front page and the README show only pieces that are on the list, so on
   for (const [, href] of [...front, ...readme]) assert.ok(listed.has(href), href);
   const pictures = new Set(PIECES.map((p) => p.picture?.still).filter(Boolean).flatMap((f) => [f, `made/media/${f}`]));
   const peek = [...row('site/index.html', '<span class="peek"', '</span>').matchAll(/<img src="([^"]+)"/g)];
-  assert.ok(peek.length); assert.ok(!PIECES.some((p) => p.post && [...front, ...readme].some(([, href]) => href === p.see)), 'a clip we have no code for stays off the front page');
+  assert.ok(peek.length);
+  const cards = row('site/index.html', '<section id="made">', '</section>').split('<li>');
+  for (const p of PIECES.filter((p) => p.post)) for (const c of cards.filter((c) => c.includes(p.see))) assert.match(c, /seen in a post/, `${p.id}: the page says when all we have seen is the post`);
   for (const [, src] of peek) assert.ok(pictures.has(src), src);
 });
 
@@ -75,6 +77,7 @@ test('the pieces with the most likes come first, and even ones keep the order of
 test('a piece that plays live comes from one commit of its maker\'s repository, in a closed frame', () => {
   for (const p of PIECES.filter((p) => p.live)) {
     assert.match(p.live.from, new RegExp(`^https://cdn\\.jsdelivr\\.net/gh/${p.who.split('/').at(-1)}/[^/@]+@[0-9a-f]{40}/$`), p.id); assert.ok(p.live.alt);
+    if (p.live.stage.startsWith('https:')) assert.match(p.live.stage, /^https:\/\/cdn\.jsdelivr\.net\/npm\/claymation@\d+\.\d+\.\d+\//, `${p.id}: one version of our own stage`);
   }
   for (const id of ROW) { const p = PIECES.find((p) => p.id === id); assert.ok(p.picture || p.live, `${id} has something to show`); }
   assert.match(fs.readFileSync(path.join(dir, 'alive.js'), 'utf8'), /sandbox = 'allow-scripts';/);
@@ -110,4 +113,22 @@ test('the menu shows the star count when the site is published with one, and say
     for (const none of ['', 'null', undefined]) { assert.equal(stars(dir, none), 0); assert.equal(fs.readFileSync(page, 'utf8'), html); }
     assert.equal(stars(dir, '1156'), 1); assert.equal(fs.readFileSync(page, 'utf8').split('aria-label="1.1k stars"').length, 3, 'in the menu and in the card');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a link that leaves the site opens in a new tab, on every page, and ours stay in the same one', async () => {
+  const { newTab } = await import('../site/tabs.mjs');
+  assert.equal(newTab('<a class="x" href="https://github.com/a">a</a>'), '<a class="x" href="https://github.com/a" target="_blank" rel="noopener">a</a>');
+  for (const same of ['<a href="made/">a</a>', '<a href="https://fournarin.github.io/claymation/made/">a</a>', '<a href="https://x.com" target="_blank" rel="noopener">a</a>']) assert.equal(newTab(same), same);
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'clay-tabs-'));
+  try {
+    execFileSync(process.execPath, [path.join(dir, '../build.mjs'), out], { stdio: 'ignore' });
+    let away = 0;
+    for (const f of fs.readdirSync(out, { recursive: true }).map(String).filter((f) => f.endsWith('.html'))) {
+      for (const [a, href] of fs.readFileSync(path.join(out, f), 'utf8').matchAll(/<a\b[^>]*?\bhref="([^"]*)"[^>]*>/g)) {
+        const leaves = /^https?:/.test(href) && !href.startsWith('https://fournarin.github.io/claymation/');
+        if (leaves) { away++; assert.match(a, /target="_blank"[^>]*rel="noopener"/, `${f}: ${a}`); }
+      }
+    }
+    assert.ok(away > 50);
+  } finally { fs.rmSync(out, { recursive: true, force: true }); }
 });
