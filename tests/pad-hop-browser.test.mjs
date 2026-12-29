@@ -53,8 +53,9 @@ async function switchAway(t) {
   assert.ok((await t.until('!document.hidden', 10000)) >= 0, 'the page is back'); await wait(300);
 }
 
-test('switching tabs mid-run pauses until the player carries on', { skip, timeout: 180000 }, async () => {
-  for (const mobile of [false, true]) {
+// One test for each kind of screen: the two together ran past the time limit on a slow machine.
+for (const mobile of [false, true]) {
+  test(`switching tabs mid-run pauses until the player carries on, ${mobile ? 'by touch' : 'with keys'}`, { skip, timeout: 180000 }, async () => {
     const t = await open({ mobile });
     const carryOn = () => (mobile ? t.touch([[320, 300]]) : t.js(`dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyP' }))`));
     assert.ok((await t.until(`/hop forward/.test(${card})`, 60000)) >= 0, 'the title card comes up');
@@ -70,5 +71,5 @@ test('switching tabs mid-run pauses until the player carries on', { skip, timeou
     assert.equal(await t.js(card), ''); assert.ok(await moves(t), 'the pond moves again');
     assert.deepEqual(t.logs.filter(([kind]) => kind === 'exception'), []);
     await t.close();
-  }
-});
+  });
+}

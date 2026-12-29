@@ -9,18 +9,23 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const html = readFileSync(path.resolve(here, '..', 'skills/claymation/assets/games/pad-hop/index.html'), 'utf8');
 
 function mountPage({ demo = false, touch = false } = {}) {
+  const buttonListeners = { pause: new Map(), mute: new Map() };
+  const makeButton = (name) => ({
+    textContent: '',
+    hidden: false,
+    blurred: 0,
+    attrs: {},
+    addEventListener(type, fn) { buttonListeners[name].set(type, fn); },
+    setAttribute(k, v) { this.attrs[k] = v; },
+    blur() { this.blurred++; },
+  });
   const elements = {
     card: { hidden: true },
     cardText: { innerHTML: '' },
     score: { textContent: '' },
     best: { textContent: '' },
-    mute: {
-      textContent: '',
-      attrs: {},
-      addEventListener() {},
-      setAttribute(k, v) { this.attrs[k] = v; },
-      blur() {},
-    },
+    pause: makeButton('pause'),
+    mute: makeButton('mute'),
   };
   const calls = { pause: 0, play: 0, hops: [], restarts: 0, unlock: 0, plop: 0, toggles: 0 };
   const live = {
@@ -81,7 +86,11 @@ function mountPage({ demo = false, touch = false } = {}) {
     };
     const setHidden = (hidden) => { document.hidden = hidden; onDocument.get('visibilitychange')?.(); };
     const tap = () => { for (const type of ['pointerdown', 'pointerup']) onCanvas.get(type)({ clientX: 100, clientY: 100 }); };
-    return { elements, calls, live, keydown, setHidden, tap };
+        const clickButton = (name) => {
+      const btn = elements[name];
+      buttonListeners[name].get('click')?.({ currentTarget: btn });
+    };
+        return { elements, calls, live, keydown, setHidden, tap, clickButton };
   });
 }
 
@@ -186,4 +195,30 @@ test('on a touch screen a tap carries on, without a hop', async () => {
   assert.equal(calls.play, 2);
   assert.equal(elements.card.hidden, true);
   assert.deepEqual(calls.hops, ['up']);
+});
+
+test('pause button toggles pause, blurs itself, hides in demo mode, and uses touch copy on phones', async () => {
+  const { elements, calls, clickButton } = await mountPage({ touch: true });
+  assert.equal(elements.pause.hidden, false);
+  assert.equal(elements.pause.textContent, '❚❚');
+  assert.equal(elements.pause.attrs['aria-pressed'], 'false');
+  assert.equal(elements.pause.attrs['aria-label'], 'Pause (p)');
+
+  clickButton('pause');
+  assert.equal(calls.pause, 1);
+  assert.equal(elements.pause.blurred, 1);
+  assert.equal(elements.pause.textContent, '▶');
+  assert.equal(elements.pause.attrs['aria-pressed'], 'true');
+  assert.equal(elements.pause.attrs['aria-label'], 'Resume (p)');
+  assert.match(elements.cardText.innerHTML, /Tap to carry on\./);
+
+  clickButton('pause');
+  assert.equal(calls.play, 2);
+  assert.equal(elements.pause.blurred, 2);
+  assert.equal(elements.pause.textContent, '❚❚');
+  assert.equal(elements.pause.attrs['aria-pressed'], 'false');
+  assert.equal(elements.pause.attrs['aria-label'], 'Pause (p)');
+
+  const demo = await mountPage({ demo: true });
+  assert.equal(demo.elements.pause.hidden, true);
 });
