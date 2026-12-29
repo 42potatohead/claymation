@@ -1,6 +1,7 @@
 // The front page: draw a line on the paper and it swells into clay. A finger that starts on paper draws; one that
 // starts on clay presses it, and if it is dragged off the edge it pulls a limb out.
 // What the creatures do moves on twos. What the hand does (the crayon line, a press) shows at once.
+import { pad } from './pads.js';
 import * as THREE from 'three';
 import { mountStage } from '../stage/stage.js';
 import * as kit from '../lib/index.js';
@@ -445,9 +446,14 @@ $('#clear').onclick = () => { lieDown(); busyDrawing(); sheet.length = 0; inked.
 addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'z' && !e.shiftKey && !e.target.closest('input, dialog')) { e.preventDefault(); undo(); } });
 addEventListener('keydown', (e) => { const name = !open && !box.typing() && colorFromKey(e, Object.keys(COLORS)); if (name) { begin(); choose(name); } });
 // How thick the next line is. A page that is made from this one may leave the slider out.
-const thickness = $('#thick'), setThick = (n) => { thickness.value = n; thick = thickness.value / 10; };
+const thickness = $('#thick'), lines = $('#lines'), setThick = (n) => { thickness.value = n; thick = thickness.value / 10; lines?.style.setProperty('--thick', thickness.value); };
 if (thickness) {
   setThick(10); thickness.oninput = () => { begin(); setThick(thickness.value); };
+  // The slider is put away behind a button, which opens and shuts it as the sticker box's does.
+  if (lines) {
+    const panel = $('#thickness'); pad(lines, panel, { beside: true }); lines.onclick = () => { const open = panel.hidden; panel.hidden = !open; lines.setAttribute('aria-expanded', String(open)); lines.lastElementChild.textContent = open ? 'Done' : 'Lines'; begin(); };
+    addEventListener('keydown', (e) => { if (e.key !== 'Escape' || panel.hidden || !$('#tray').hidden || document.querySelector('dialog[open]')) return; lines.click(); lines.focus(); });
+  }
   addEventListener('keydown', (e) => { if (!open && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest('textarea, dialog, input:not(#thick)') && '[]'.includes(e.key)) { begin(); setThick(+thickness.value + (e.key === '[' ? -3 : 3)); say(`Lines ${thick} thick`); } });
 }
 const soundButton = $('#sound'), nameSound = () => { soundButton.textContent = soundOn() ? 'Mute' : 'Unmute'; };
