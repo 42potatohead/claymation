@@ -46,6 +46,7 @@ footer { margin-top: 64px; padding-top: 24px; border-top: 2px solid var(--edge);
 .sea { background: #a9d3dc; } .butter { background: #f0c453; } .night { background: #2f3350; color: #ffd48a; } .lilac { background: #c9bce6; } .leaf { background: #9fc37a; } .you { background: #d8452e; color: #fff6ea; }
 .media { transition: transform .25s; } a.media:hover { transform: rotate(-.6deg) scale(1.01); }
 .card h2 { font-size: 22px; line-height: 1.25; } .by { margin: 2px 0 0; font-weight: 700; } .by a { text-decoration-thickness: 2px; text-decoration-color: #2b242244; } .by a:hover { text-decoration-color: currentColor; }
+.actions .give { min-height: 34px; margin: 5px 0; padding: 0 14px; border-radius: 99px; background: #f0c453; text-decoration: none; font-variant-numeric: tabular-nums; } .actions .give:hover { background: #f7d36f; } .give b { margin-left: .4em; } .give b:empty { display: none; }
 @media (prefers-reduced-motion: reduce) { .media { transition: none; } a.media:hover { transform: none; } }
 </style>
 </head>
@@ -58,6 +59,23 @@ footer { margin-top: 64px; padding-top: 24px; border-top: 2px solid var(--edge);
     <p class="lead">Clay that other people made with claymation. Take an idea, read the code, then make one of your own.</p>
   </header>
   <div class="grid">
+  <article class="card" id="clayhack">
+    <a class="media" href="https://github.com/ammelto/clayhack" style="aspect-ratio: 4 / 3" tabindex="-1"><img src="https://raw.githubusercontent.com/ammelto/clayhack/main/docs/title.jpg" alt="ClayHack in fat clay letters on a stone floor. Below them stand a Valkyrie in a winged helmet, a kitten, a gnome in a red hat, a newt and two small monsters" loading="lazy"></a>
+    <h2><a href="https://github.com/ammelto/clayhack">ClayHack</a></h2>
+    <p class="by">by <a href="https://github.com/ammelto">Alex Melton</a></p>
+    <p class="how">The whole of NetHack, the dungeon game from 1987, with a clay model for every monster, object and trap. Stand on something and the hero looks it over. You run it on your own computer.</p>
+    <div class="actions">
+      <a href="https://github.com/ammelto/clayhack">Get the game</a><a href="https://github.com/ammelto/clayhack/tree/main/src/models">The code</a>
+    </div>
+  </article>
+  <article class="card" id="jog">
+    <h2><a class="media tile butter" href="https://jhic.github.io/">Just out for a jog</a></h2>
+    <p class="by">by <a href="https://github.com/jhic">jhic</a></p>
+    <p class="how">A runner in a striped sweater looks back at the two goofy, gap-toothed zombies behind. A little film on a home page, sculpted live.</p>
+    <div class="actions">
+      <a href="https://jhic.github.io/">Watch it</a><a href="https://github.com/jhic/jhic.github.io/blob/main/jog.js">The code</a>
+    </div>
+  </article>
   <article class="card" id="pelican">
     <a class="media" href="https://mattcruikshank.github.io/pelican-bicycle/" style="aspect-ratio: 16 / 9" tabindex="-1"><img src="https://raw.githubusercontent.com/MattCruikshank/pelican-bicycle/main/pelican-bicycle-web.webp" alt="A clay pelican in a blue scarf rides a red bicycle along a seaside boardwalk, two fish in the basket" loading="lazy"></a>
     <h2><a href="https://mattcruikshank.github.io/pelican-bicycle/">A pelican riding a bicycle</a></h2>
@@ -87,6 +105,14 @@ footer { margin-top: 64px; padding-top: 24px; border-top: 2px solid var(--edge);
       <a href="https://slop-drift.vercel.app">Play it</a><a href="https://github.com/Harshit17x/Slop-Drift/tree/main/src/render/clay">The code</a>
     </div>
   </article>
+  <article class="card" id="desk">
+    <h2><a class="media tile lilac" href="https://www.adamstirtan.net/">A desk on a home page</a></h2>
+    <p class="by">by <a href="https://github.com/adamstirtan">Adam Stirtan</a></p>
+    <p class="how">A desk with a steaming mug, a busy monitor and a rack of home servers, sculpted live in the page. Scroll down a little.</p>
+    <div class="actions">
+      <a href="https://www.adamstirtan.net/">Visit it</a><a href="https://github.com/adamstirtan/adamstirtan.net/blob/main/src/app/src/components/clayDeskScene.ts">The code</a>
+    </div>
+  </article>
   <article class="card" id="clay-cat">
     <a class="media" href="https://github.com/maxproske/clay-stickers" style="aspect-ratio: 16 / 9" tabindex="-1"><img src="media/clay-cat.jpg" alt="A red clay cat with a crown on, both arms up, between four more of itself: in yellow glasses, waving, asleep and worried" loading="lazy"></a>
     <h2><a href="https://github.com/maxproske/clay-stickers">A red cat in five moods</a></h2>
@@ -94,14 +120,6 @@ footer { margin-top: 64px; padding-top: 24px; border-top: 2px solid var(--edge);
     <p class="how">Focused, happy, asleep, winning and worried, with a little set of stickers to go with them.</p>
     <div class="actions">
       <a href="https://github.com/maxproske/clay-stickers">See them all</a>
-    </div>
-  </article>
-  <article class="card" id="desk">
-    <h2><a class="media tile lilac" href="https://www.adamstirtan.net/">A desk on a home page</a></h2>
-    <p class="by">by <a href="https://github.com/adamstirtan">Adam Stirtan</a></p>
-    <p class="how">A desk with a steaming mug, a busy monitor and a rack of home servers, sculpted live in the page. Scroll down a little.</p>
-    <div class="actions">
-      <a href="https://www.adamstirtan.net/">Visit it</a><a href="https://github.com/adamstirtan/adamstirtan.net/blob/main/src/app/src/components/clayDeskScene.ts">The code</a>
     </div>
   </article>
   <article class="card" id="yours">

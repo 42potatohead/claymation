@@ -18,6 +18,8 @@ copy('site/index.html', 'index.html'); copy('site/webpage.js', 'webpage.js');
 copy('site/404.html', '404.html');
 for (const d of ['draw', 'playground', 'showcase', 'made']) copy(`site/${d}`, d);
 for (const d of ['showcase', 'made']) for (const f of fs.readdirSync(path.join(out, d))) if (f.endsWith('.mjs')) fs.rmSync(path.join(out, d, f));
+// Once more, now with the stars people gave (VOTES) and in their order.
+execFileSync(process.execPath, [path.join(repo, 'site/made/build.mjs'), path.join(out, 'made')], { stdio: 'inherit' });
 execFileSync(process.execPath, [path.join(repo, 'site/share.mjs'), out], { stdio: 'inherit' });
 ownThree(repo, out, fresh(out));
 stars(out);

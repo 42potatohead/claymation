@@ -1,5 +1,6 @@
-// Builds the page of things other people made, from pieces.mjs. Written next to this file and committed, like the films
-// page; tests/made.test.mjs fails when it is out of date.
+// Builds the page of things other people made, and the row of them on the front page, from pieces.mjs. Written next to this
+// file and committed, like the films page; tests/made.test.mjs fails when it is out of date. The published site is built once
+// more with the stars in (VOTES is the file votes.mjs writes), so the order there follows them.
 // After changing pieces.mjs or this file:  npm run made
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,6 +13,9 @@ const send = `${repo}/issues/new?template=made.yml`;
 
 // Without a picture the title is the picture.
 const tile = (href, colour, text) => `<h2><a class="media tile ${colour}" href="${href}">${esc(text)}</a></h2>`;
+const votes = process.env.VOTES && fs.existsSync(process.env.VOTES) ? JSON.parse(fs.readFileSync(process.env.VOTES, 'utf8')) : {};
+const starsOf = (p) => votes[p.id]?.stars ?? 0;
+const pieces = PIECES.toSorted((a, b) => starsOf(b) - starsOf(a));      // even ones stay in the order of pieces.mjs
 const src = (f) => f.startsWith('https://') ? f : `media/${f}`;
 const face = ({ picture: p }) => {
   if (!p.clip) return `<img src="${src(p.still)}" alt="${esc(p.alt)}" loading="lazy">`;
@@ -25,7 +29,8 @@ const card = (s) => `
     <p class="by">by <a href="${s.who}">${esc(s.by)}</a></p>
     <p class="how">${esc(s.what)}</p>${s.ask ? `
     <p class="how">Made from one sentence: “${esc(s.ask)}”</p>` : ''}
-    <div class="actions">
+    <div class="actions">${votes[s.id] ? `
+      <a class="give" href="${votes[s.id].url}" target="_blank" rel="noopener" data-comment="${votes[s.id].comment}" aria-label="Star ${esc(s.title)} on GitHub">★ Star it <b>${starsOf(s) || ''}</b></a>` : ''}
       <a href="${s.see}">${s.seeLabel}</a>${s.code ? `<a href="${s.code}">The code</a>` : ''}${s.ask ? `
       <button type="button" data-copy="${esc(s.ask)}">Copy the sentence</button>` : ''}
     </div>
@@ -37,8 +42,30 @@ const css = `
 .sea { background: #a9d3dc; } .butter { background: #f0c453; } .night { background: #2f3350; color: #ffd48a; } .lilac { background: #c9bce6; } .leaf { background: #9fc37a; } .you { background: #d8452e; color: #fff6ea; }
 .media { transition: transform .25s; } a.media:hover { transform: rotate(-.6deg) scale(1.01); }
 .card h2 { font-size: 22px; line-height: 1.25; } .by { margin: 2px 0 0; font-weight: 700; } .by a { text-decoration-thickness: 2px; text-decoration-color: #2b242244; } .by a:hover { text-decoration-color: currentColor; }
+.actions .give { min-height: 34px; margin: 5px 0; padding: 0 14px; border-radius: 99px; background: #f0c453; text-decoration: none; font-variant-numeric: tabular-nums; } .actions .give:hover { background: #f7d36f; } .give b { margin-left: .4em; } .give b:empty { display: none; }
 @media (prefers-reduced-motion: reduce) { .media { transition: none; } a.media:hover { transform: none; } }
 `;
+
+// Back from GitHub after a star, the button asks for its new number. Until somebody presses one, the page asks GitHub nothing.
+const JS = `<script>
+let pressed;
+document.addEventListener('click', (e) => { pressed = e.target.closest('.give') || pressed; });
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || !pressed) return;
+  const a = pressed; pressed = null;
+  try { const r = await fetch('https://api.github.com/repos/${repo.slice(19)}/issues/comments/' + a.dataset.comment, { cache: 'no-store' }); if (r.ok) a.querySelector('b').textContent = Math.max(0, (await r.json()).reactions['+1'] - 1) || ''; } catch {}
+});
+</script>`;
+
+// The row on the front page: the first four with a picture, then a card for the rest.
+const front = pieces.filter((p) => p.picture).slice(0, 4), rest = pieces.filter((p) => !front.includes(p));
+const names = new Intl.ListFormat('en').format(rest.length > 3 ? [...rest.slice(0, 2).map((p) => p.by), 'others'] : rest.map((p) => p.by));
+const row = front.map((p) => {
+  const still = p.picture.still.startsWith('https://') ? p.picture.still : `made/media/${p.picture.still}`;
+  return `      <li><a href="${p.see}"><img src="${still}" alt="${esc(p.picture.alt)}" loading="lazy"><p>${esc(p.front ?? p.title)}<small>by ${esc(p.by)}${p.ask ? ', from that one sentence' : ''}${starsOf(p) ? ` · ★ ${starsOf(p)}` : ''}</small></p></a></li>\n`;
+}).join('') + `      <li><a href="made/"><span class="more">See them all</span><p>And ${rest.length} more<small>by ${esc(names)}</small></p></a></li>\n`;
+const home = path.join(out, '../index.html');
+if (fs.existsSync(home)) fs.writeFileSync(home, fs.readFileSync(home, 'utf8').replace(/(<section id="made">[^]*?<ul class="films">\n)[^]*?(    <\/ul>)/, (_, a, b) => a + row + b));
 
 fs.mkdirSync(out, { recursive: true });
 if (out !== here) fs.cpSync(path.join(here, 'media'), path.join(out, 'media'), { recursive: true });
@@ -50,14 +77,15 @@ fs.writeFileSync(path.join(out, 'index.html'), page({
   body: `
   <header>
     <h1>Made by you</h1>
-    <p class="lead">Clay that other people made with claymation. Take an idea, read the code, then make one of your own.</p>
+    <p class="lead">Clay that other people made with claymation. Take an idea, read the code, then make one of your own.</p>${pieces.some((p) => votes[p.id]) ? `
+    <p class="lead">Star the ones you like and they move up. Stars are kept on GitHub: press the 👍 there.</p>` : ''}
   </header>
-  <div class="grid">${PIECES.map(card).join('')}
+  <div class="grid">${pieces.map(card).join('')}
   <article class="card" id="yours">
     ${tile(send, 'you', 'Yours goes here')}
     <p class="how">A film, a page, a game, a still, half of something. A link is enough, and you say whether we may show a picture.</p>
     <div class="actions"><a href="${send}">Send it</a><a href="${repo}/discussions/32">Only a drawing? Post it here</a></div>
   </article>
-  </div>`,
+  </div>${pieces.some((p) => votes[p.id]) ? JS : ''}`,
 }));
 console.log(`made: ${PIECES.length} pieces in ${path.relative(process.cwd(), out) || out}`);
