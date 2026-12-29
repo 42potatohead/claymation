@@ -20,15 +20,16 @@ export const PEOPLE = {
   'hansliu-dev': { color: 0x7fc9ee, ears: 'round', does: 'frames', thing: 0x3a3d4d, did: 'One frame back or forward in the playground', pr: [80] },
   samccone: { color: 0x5a62d6, ears: 'cat', does: 'rocket', thing: 0xe2452f, did: 'Clay is made many times faster', pr: [84] },
   webdevsamran: { color: 0xffb08f, ears: 'none', does: 'paint', thing: 0xb9804f, did: 'Keys 1 to 8 pick the clay colour on the front page', pr: [92] },
+  judelahage: { color: 0xa92f5f, ears: 'none', does: 'teach', thing: 0x2c6653, did: 'A clay film in one lesson, for a classroom', pr: [95] },
   you: { color: 0xcfc3b4, ears: 'none', does: 'peek' },                                    // the lump that is still waiting for somebody
 };
 
 // The pose of their own loop each starts from, so the first picture is a good photo too.
-const SNAP = { umbrella: 12, rocket: 12, page: 10, cheer: 4, light: 22, wave: 2, mute: 5, search: 6, list: 23, paint: 33, frames: 23, sit: 17, keys: 14, peek: 24 };
+const SNAP = { umbrella: 12, rocket: 12, page: 10, cheer: 4, light: 22, wave: 2, mute: 5, search: 6, list: 23, paint: 33, frames: 23, sit: 17, keys: 14, teach: 30, peek: 24 };
 
 // The group photo: friends squeezed together on a low hill, whoever holds something high at the back and whoever has
 // something in front of them at the front. ROOM is how much width each needs, and how far back they belong.
-const ROOM = { umbrella: [1.2, 9], rocket: [1.3, 8], page: [1.05, 7], cheer: [1.05, 7], light: [1.2, 6], wave: [1.15, 5], mute: [1.2, 4], search: [1.15, 4], list: [1.05, 2], paint: [1.2, 1], frames: [1.25, 1], sit: [1.4, 1], keys: [1.65, 1], peek: [1.25, 0] };
+const ROOM = { umbrella: [1.2, 9], rocket: [1.3, 8], page: [1.05, 7], cheer: [1.05, 7], light: [1.2, 6], wave: [1.15, 5], mute: [1.2, 4], search: [1.15, 4], list: [1.05, 2], teach: [1.2, 0.5], paint: [1.2, 1], frames: [1.25, 1], sit: [1.4, 1], keys: [1.65, 1], peek: [1.25, 0] };
 const DEEP = 0.86, CLIMB = 0.5;
 function photo() {
   const all = Object.keys(PEOPLE).map((login) => [login, ...ROOM[PEOPLE[login].does]]).sort((a, b) => b[2] - a[2]), total = all.reduce((w, a) => w + a[1], 0);
@@ -40,7 +41,7 @@ function photo() {
   const shift = rows.map(() => 0), spots = (row, by) => { let x = by - row.reduce((v, a) => v + a[1], 0) / 2; return row.map((a) => (x += a[1]) - a[1] / 2); };
   const ears = (a, d) => (PEOPLE[a[0]].ears === 'long' && (a[2] > 1 || PEOPLE[a[0]].does === 'sit') ? 14 * (Math.max(0, 0.48 - Math.abs(d - 0.2)) ** 2 + Math.max(0, 0.48 - Math.abs(d + 0.2)) ** 2) : 0);
   const bulb = (a, d) => (PEOPLE[a[0]].does === 'light' ? 12 * Math.max(0, 0.5 - Math.abs(d - 0.5)) ** 2 : 0);      // held up high, right where the next face is
-  const hides = (row, by, i) => { const at = spots(row, by), far = spots(rows[i - 1], shift[i - 1]); return by * by * 0.1 + row.reduce((v, a, k) => v + far.reduce((u, x, n) => u + Math.max(0, 0.8 - Math.abs(x - at[k])) ** 2 * (PEOPLE[a[0]].ears === 'cat' ? 3 : 1) * (PEOPLE[rows[i - 1][n][0]].does === 'list' ? 2 : 1) + ears(a, x - at[k]) + bulb(a, x - at[k]), 0), 0); };
+  const hides = (row, by, i) => { const at = spots(row, by), far = spots(rows[i - 1], shift[i - 1]); return by * by * 0.1 + row.reduce((v, a, k) => v + far.reduce((u, x, n) => u + Math.max(0, 0.8 - Math.abs(x - at[k])) ** 2 * (PEOPLE[a[0]].ears === 'cat' || PEOPLE[a[0]].does === 'teach' ? 3 : 1) * ({ list: 2, teach: 5 }[PEOPLE[rows[i - 1][n][0]].does] ?? 1) + ears(a, x - at[k]) + bulb(a, x - at[k]), 0), 0); };
   const span = (row) => row.reduce((v, a) => v + a[1], 0), most = Math.max(...rows.map(span));
   for (let i = 1; i < deep; i++) {
     let best = [Infinity];
@@ -102,8 +103,8 @@ function creature({ THREE, kit }, login, scene) {
 
   // Arms turn at the shoulder.
   const arm = (s, to) => { const a = piece(sd.capsule([0, 0, 0], to, 0.09, 0.105), [-0.6, -0.6, -0.3, 0.6, 0.9, 0.5], color, clay(20 + s, { dents: 1 })); a.position.set(s * 0.4, 0.62, 0.05); body.add(a); return a; };
-  const up = does === 'cheer' || does === 'page', keys = does === 'keys', left = !lump && arm(-1, does === 'frames' ? [-0.02, -0.16, 0.46] : does === 'paint' ? [-0.02, -0.2, 0.42] : does === 'list' ? [0.1, -0.2, 0.42] : keys ? [-0.32, 0.06, 0.14] : up ? [0.05, 0.74, 0.14] : [-0.17, -0.24, 0.12]);
-  const right = !lump && arm(1, does === 'rocket' ? [0.13, 0.56, 0.1] : does === 'frames' ? [0.02, -0.16, 0.46] : does === 'paint' ? [0.02, -0.2, 0.42] : does === 'list' ? [-0.1, -0.2, 0.42] : keys ? [0.32, 0.06, 0.14] : does === 'search' ? [0.02, 0.06, 0.3] : up ? [-0.05, 0.74, 0.14] : does === 'wave' || does === 'light' ? [0.22, 0.3, 0.05] : [0.14, 0.02, 0.24]);
+  const up = does === 'cheer' || does === 'page', keys = does === 'keys', left = !lump && arm(-1, does === 'frames' ? [-0.02, -0.16, 0.46] : does === 'paint' ? [-0.02, -0.2, 0.42] : does === 'list' || does === 'teach' ? [0.1, -0.2, 0.42] : keys ? [-0.32, 0.06, 0.14] : up ? [0.05, 0.74, 0.14] : [-0.17, -0.24, 0.12]);
+  const right = !lump && arm(1, does === 'rocket' ? [0.13, 0.56, 0.1] : does === 'frames' ? [0.02, -0.16, 0.46] : does === 'paint' ? [0.02, -0.2, 0.42] : does === 'list' || does === 'teach' ? [-0.1, -0.2, 0.42] : keys ? [0.32, 0.06, 0.14] : does === 'search' ? [0.02, 0.06, 0.3] : up ? [-0.05, 0.74, 0.14] : does === 'wave' || does === 'light' ? [0.22, 0.3, 0.05] : [0.14, 0.02, 0.24]);
 
   let shade, drops = [];
   if (does === 'umbrella') {
@@ -219,6 +220,26 @@ function creature({ THREE, kit }, login, scene) {
     });
   }
 
+  const chalk = []; let tassel;
+  if (does === 'teach') {                                          // a teacher's cap, and a blackboard on which a cat gets drawn
+    const hat = new THREE.Group(); hat.position.set(0, 1.1, 0.0); hat.rotation.set(0.12, 0, -0.1); body.add(hat);
+    const put = (to, f, box, c, at, n, more) => { const m = piece(f, box, c, clay(n, { lumps: 0.3, dents: 0, detail: 80, ...more })); m.position.set(...at); to.add(m); return m; };
+    put(hat, sd.ellipsoid(0, 0, 0, 0.34, 0.15, 0.32), [-0.44, -0.24, -0.42, 0.44, 0.24, 0.42], 0x343a55, [0, 0, 0], 201);
+    put(hat, op.rotateY(sd.box(0, 0, 0, 0.36, 0.028, 0.36, 0.026), Math.PI / 4), [-0.6, -0.12, -0.6, 0.6, 0.12, 0.6], 0x343a55, [0, 0.16, 0], 202, { dents: 2 });
+    put(hat, sd.sphere(0, 0, 0, 0.045), [-0.09, -0.09, -0.09, 0.09, 0.09, 0.09], 0xf7b92b, [0, 0.2, 0], 203);
+    put(hat, sd.coil([[0, 0, 0], [0.16, 0.005, 0.1], [0.34, 0, 0.19]], 0.018, 0.018), [-0.06, -0.06, -0.06, 0.42, 0.08, 0.27], 0xf7b92b, [0, 0.2, 0], 204);
+    tassel = new THREE.Group(); tassel.position.set(0.34, 0.2, 0.19); hat.add(tassel);
+    put(tassel, op.blend(0.02, sd.capsule([0, 0, 0], [0, -0.15, 0], 0.018, 0.018), sd.cone(0, -0.29, 0, 0.062, 0.035, 0.14, 0.02)), [-0.12, -0.36, -0.12, 0.12, 0.06, 0.12], 0xf7b92b, [0, 0, 0], 205);
+    const board = put(body, sd.box(0, 0, 0, 0.36, 0.265, 0.035, 0.03), [-0.46, -0.36, -0.1, 0.46, 0.36, 0.1], 0xb9804f, [0, 0.36, 0.5], 206, { dents: 1 }); board.rotation.x = -0.12;
+    put(board, sd.box(0, 0, 0, 0.305, 0.21, 0.018, 0.016), [-0.36, -0.27, -0.06, 0.36, 0.27, 0.06], who.thing, [0, 0, 0.03], 207);
+    const line = (pts, n) => chalk.push(put(board, sd.coil(pts, 0.014, 0.014), [-0.2, -0.2, -0.05, 0.2, 0.2, 0.05], 0xfff6e8, [0, 0, 0.056], n, { lumps: 0.1 }));
+    const ring = (from, to, k) => Array.from({ length: k }, (_, i) => { const a = from + (to - from) * i / (k - 1); return [Math.cos(a) * 0.15, Math.sin(a) * 0.115 - 0.035, 0]; });
+    line(ring(2.3, 4.71, 9), 208); line(ring(4.71, 7.13, 9), 209);
+    line([[-0.1, 0.05, 0], [-0.12, 0.155, 0], [-0.045, 0.085, 0], [0.045, 0.085, 0], [0.12, 0.155, 0], [0.1, 0.05, 0]], 210);
+    chalk.push(put(board, op.union(sd.sphere(-0.055, -0.01, 0, 0.021), sd.sphere(0.055, -0.01, 0, 0.021)), [-0.12, -0.08, -0.05, 0.12, 0.06, 0.05], 0xfff6e8, [0, 0, 0.058], 211));
+    line([[-0.05, -0.065, 0], [0, -0.09, 0], [0.05, -0.065, 0]], 212);
+  }
+
   return {
     laugh(on) { if (laugh) { laugh.visible = on; grin.visible = !on; } },
     update(t) {
@@ -274,6 +295,10 @@ function creature({ THREE, kit }, login, scene) {
       }
       if (dabs.length) {                                                // one, two, three, up to eight, each colour in turn
         const n = Math.floor(f / 4); dabs.forEach((m, i) => m.scale.setScalar(i === n && f < 32 ? [1.2, 1.5, 1.4, 1.15][f % 4] : 1)); look = f < 32 ? [0.3 * dabs[n].position.x / 0.26, -0.45] : [0, 0]; lean = 0.03 * wave(f, 2); if (f === 32) shut = 0.12;
+      }
+      if (tassel) {                                                     // one line after another, and there is a cat
+        chalk.forEach((m, i) => { m.visible = f >= 4 + i * 3 && f < 34; }); look = f < 18 ? [f % 6 < 3 ? -0.15 : 0.15, -0.5] : [0, 0]; if (f === 18 || f === 33) shut = 0.12;
+        s = { 19: 0.9, 20: 1.07, 21: 1.04, 22: 1.02, 23: 0.9, 24: 1.03 }[f] ?? s; y = { 20: 0.07, 21: 0.1, 22: 0.06 }[f] ?? 0; lean = 0.03 * wave(f, 2); tassel.rotation.z = 0.35 * wave(f, 2, -0.12) + ({ 20: -0.2, 21: 0.4, 22: 0.7, 23: 0.3 }[f] ?? 0);
       }
       if (does === 'peek') {                                          // asleep, one look round, a hopeful bounce, asleep again
         shut = f < 7 || f > 32 ? 0.1 : f === 7 || f === 32 ? 0.5 : f === 19 ? 0.1 : 1;
