@@ -6,6 +6,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fresh } from './fresh.mjs';
 import { stars } from './stars.mjs';
+import { tabs } from './tabs.mjs';
 import { ownThree } from './three.mjs';
 import { PEOPLE, SHY } from '../scripts/people.js';
 
@@ -27,6 +28,7 @@ const home = path.join(out, 'index.html'), helped = Object.keys({ ...PEOPLE, ...
 fs.writeFileSync(home, fs.readFileSync(home, 'utf8').replace(/<b>\d+ people<\/b>/, `<b>${helped} people</b>`));
 ownThree(repo, out, fresh(out));
 stars(out);
+tabs(out);
 // Every page wears the front page's clay face. Without an icon of its own a browser asks the server for /favicon.ico,
 // which is not there. Its address is a picture with > signs in it, so match up to the closing quote.
 const icon = fs.readFileSync(path.join(out, 'index.html'), 'utf8').match(/<link rel="icon" href="[^"]*">/)[0];

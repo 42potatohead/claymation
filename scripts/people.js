@@ -28,15 +28,16 @@ export const PEOPLE = {
   CabbageCannon: { color: 0x9bd07c, ears: 'none', does: 'cabbage', thing: 0xf0563c, did: 'Space plays the playground, comma and full stop step a frame', pr: [119] },
   ruchipotamsetti: { color: 0x2f7355, ears: 'round', does: 'candle', thing: 0xffc23d, did: 'A candle light, low and warm with long shadows', pr: [121] },
   arry043: { color: 0xf6efe2, ears: 'round', does: 'sweep', thing: 0xf0b63c, did: 'A Clear button for the playground console', pr: [127] },
+  AyushX1602: { color: 0xa39a35, ears: 'cat', does: 'balloon', thing: 0xff5a2b, did: 'How to put the island on a Svelte page', pr: [132] },
   you: { color: 0xcfc3b4, ears: 'none', does: 'peek' },                                    // the lump that is still waiting for somebody
 };
 
 // The pose of their own loop each starts from, so the first picture is a good photo too.
-const SNAP = { umbrella: 12, rocket: 12, page: 10, cheer: 4, light: 22, wave: 2, mute: 5, search: 6, list: 23, paint: 33, frames: 23, sit: 17, keys: 14, teach: 30, dino: 8, yawn: 13, spell: 30, box: 4, cabbage: 0, candle: 2, sweep: 9, peek: 24 };
+const SNAP = { umbrella: 12, rocket: 12, page: 10, cheer: 4, light: 22, wave: 2, mute: 5, search: 6, list: 23, paint: 33, frames: 23, sit: 17, keys: 14, teach: 30, dino: 8, yawn: 13, spell: 30, box: 4, cabbage: 0, candle: 2, sweep: 9, balloon: 16, peek: 24 };
 
 // The group photo: friends squeezed together on a low hill, whoever holds something high at the back and whoever has
 // something in front of them at the front. ROOM is how much width each needs, and how far back they belong.
-const ROOM = { umbrella: [1.2, 9], rocket: [1.3, 8], page: [1.05, 7], cheer: [1.05, 7], dino: [1.15, 7.5], light: [1.2, 6], wave: [1.15, 5], mute: [1.2, 4], search: [1.15, 4], list: [1.05, 2], teach: [1.2, 0.5], yawn: [1.15, 7.2], spell: [1.4, 0.7], box: [1.15, 0.8], cabbage: [1.2, 0.6], paint: [1.2, 0.9], candle: [1.3, 3], sweep: [1.3, 0.65], frames: [1.25, 1], sit: [1.4, 1], keys: [1.65, 0.7], peek: [1.25, 0] };
+const ROOM = { umbrella: [1.2, 9], rocket: [1.3, 8], page: [1.05, 7], cheer: [1.05, 7], dino: [1.15, 7.5], light: [1.2, 6], wave: [1.15, 5], mute: [1.2, 4], search: [1.15, 4], list: [1.05, 2], teach: [1.2, 0.5], yawn: [1.15, 7.2], spell: [1.4, 0.7], box: [1.15, 0.8], cabbage: [1.2, 0.6], paint: [1.2, 0.9], candle: [1.3, 3], balloon: [1.25, 6.5], sweep: [1.3, 0.65], frames: [1.25, 1], sit: [1.4, 1], keys: [1.65, 0.7], peek: [1.25, 0] };
 const DEEP = 0.86, CLIMB = 0.5;
 function photo() {
   const all = Object.keys(PEOPLE).map((login) => [login, ...ROOM[PEOPLE[login].does]]).sort((a, b) => b[2] - a[2]), total = all.reduce((w, a) => w + a[1], 0);
@@ -48,7 +49,7 @@ function photo() {
   const shift = rows.map(() => 0), spots = (row, by) => { let x = by - row.reduce((v, a) => v + a[1], 0) / 2; return row.map((a) => (x += a[1]) - a[1] / 2); };
   const ears = (a, d) => (PEOPLE[a[0]].ears === 'long' && (a[2] > 1 || PEOPLE[a[0]].does === 'sit') ? 14 * (Math.max(0, 0.48 - Math.abs(d - 0.2)) ** 2 + Math.max(0, 0.48 - Math.abs(d + 0.2)) ** 2) : 0);
   const bulb = (a, d) => (PEOPLE[a[0]].does === 'light' ? 60 * Math.max(0, 0.5 - Math.abs(d - 0.5)) ** 2 : 0);      // held up high, right where the next face is
-  const hides = (row, by, i) => { const at = spots(row, by), far = spots(rows[i - 1], shift[i - 1]); return by * by * 0.1 + row.reduce((v, a, k) => v + far.reduce((u, x, n) => u + Math.max(0, 0.8 - Math.abs(x - at[k])) ** 2 * (PEOPLE[a[0]].does === 'yawn' ? 8 : PEOPLE[a[0]].ears === 'cat' || PEOPLE[a[0]].does === 'teach' ? 3 : 1) * ({ list: 2, teach: 5, yawn: 3, keys: 6, sit: 3, wave: 2, frames: 2 }[PEOPLE[rows[i - 1][n][0]].does] ?? 1) + ears(a, x - at[k]) + bulb(a, x - at[k]), 0), 0); };
+  const hides = (row, by, i) => { const at = spots(row, by), far = spots(rows[i - 1], shift[i - 1]); return by * by * 0.1 + row.reduce((v, a, k) => v + far.reduce((u, x, n) => u + Math.max(0, 0.8 - Math.abs(x - at[k])) ** 2 * (PEOPLE[a[0]].does === 'yawn' ? 8 : PEOPLE[a[0]].ears === 'cat' || PEOPLE[a[0]].does === 'teach' ? 3 : 1) * ({ list: 2, teach: 5, yawn: 3, keys: 6, sit: 9, wave: 2, frames: 2 }[PEOPLE[rows[i - 1][n][0]].does] ?? 1) + ears(a, x - at[k]) + bulb(a, x - at[k]), 0), 0); };
   const span = (row) => row.reduce((v, a) => v + a[1], 0), most = Math.max(...rows.map(span));
   for (let i = 1; i < deep; i++) {
     let best = [Infinity];
@@ -112,7 +113,7 @@ function creature({ THREE, kit }, login, scene) {
   // Arms turn at the shoulder.
   const arm = (s, to) => { const a = piece(sd.capsule([0, 0, 0], to, 0.09, 0.105), [-0.6, -0.6, -0.3, 0.6, 0.9, 0.5], color, clay(20 + s, { dents: 1 })); a.position.set(s * 0.4, 0.62, 0.05); body.add(a); return a; };
   const up = does === 'cheer' || does === 'page', keys = does === 'keys', left = !lump && arm(-1, does === 'frames' ? [-0.02, -0.16, 0.46] : does === 'paint' ? [-0.02, -0.2, 0.42] : does === 'list' || does === 'teach' || does === 'yawn' ? [0.1, -0.2, 0.42] : keys ? [-0.32, 0.06, 0.14] : up ? [0.05, 0.74, 0.14] : [-0.17, -0.24, 0.12]);
-  const right = !lump && arm(1, does === 'rocket' ? [0.13, 0.56, 0.1] : does === 'candle' ? [0.1, -0.1, 0.3] : does === 'sweep' ? [0.06, -0.06, 0.34] : does === 'frames' ? [0.02, -0.16, 0.46] : does === 'paint' ? [0.02, -0.2, 0.42] : does === 'list' || does === 'teach' || does === 'yawn' ? [-0.1, -0.2, 0.42] : keys ? [0.32, 0.06, 0.14] : does === 'search' ? [0.02, 0.06, 0.3] : up ? [-0.05, 0.74, 0.14] : does === 'wave' || does === 'light' ? [0.22, 0.3, 0.05] : [0.14, 0.02, 0.24]);
+  const right = !lump && arm(1, does === 'rocket' ? [0.13, 0.56, 0.1] : does === 'candle' ? [0.1, -0.1, 0.3] : does === 'sweep' ? [0.06, -0.06, 0.34] : does === 'frames' ? [0.02, -0.16, 0.46] : does === 'paint' ? [0.02, -0.2, 0.42] : does === 'list' || does === 'teach' || does === 'yawn' ? [-0.1, -0.2, 0.42] : keys ? [0.32, 0.06, 0.14] : does === 'search' ? [0.02, 0.06, 0.3] : up ? [-0.05, 0.74, 0.14] : does === 'wave' || does === 'light' || does === 'balloon' ? [0.22, 0.3, 0.05] : [0.14, 0.02, 0.24]);
 
   let shade, drops = [];
   if (does === 'umbrella') {
@@ -302,6 +303,17 @@ function creature({ THREE, kit }, login, scene) {
     notes = [[-1, 0, 0x4a5fb5], [1, 0.5, 0xf08a24]].map(([s, by, c], i) => { const m = piece(op.union(op.rotateZ(sd.ellipsoid(0, 0, 0, 0.07, 0.052, 0.045), 0.35), sd.capsule([0.06, 0.02, 0], [0.06, 0.25, 0], 0.018, 0.018), sd.capsule([0.06, 0.25, 0], [0.13, 0.17, 0], 0.022, 0.016)), [-0.11, -0.1, -0.08, 0.18, 0.31, 0.08], c, clay(278 + i, { lumps: 0.2, dents: 0, detail: 80 })); scene.add(m); return { m, s, by }; });
   }
 
+  let kite;
+  if (does === 'balloon') {                                        // slim, which is what svelte means, and the balloon knows it
+    body.scale.set(0.84, 1, 0.9);
+    kite = new THREE.Group(); kite.position.set(0.63, 0.93, 0.12); body.add(kite); kite.scale.set(1 / 0.84, 1, 1 / 0.9);
+    const put = (f, box, c, n, more) => kite.add(piece(f, box, c, clay(n, { lumps: 0.3, dents: 0, detail: 90, ...more })));
+    put(op.blend(0.1, sd.ellipsoid(0, 0.72, 0, 0.27, 0.29, 0.26), sd.ellipsoid(0, 0.5, 0, 0.1, 0.11, 0.1)), [-0.38, 0.3, -0.36, 0.38, 1.12, 0.36], who.thing, 301, { dents: 1 });
+    put(sd.cone(0, 0.375, 0, 0.055, 0.02, 0.05, 0.012), [-0.12, 0.28, -0.12, 0.12, 0.46, 0.12], 0xd8431c, 302);
+    put(sd.coil([[0, -0.1, 0], [0.025, 0.03, 0], [-0.02, 0.18, 0], [0, 0.36, 0]], 0.014, 0.014), [-0.08, -0.16, -0.06, 0.08, 0.42, 0.06], 0xfff1d8, 303);
+    put(sd.capsule([-0.13, 0.82, 0.205], [-0.075, 0.9, 0.185], 0.026, 0.026), [-0.2, 0.74, 0.1, 0, 0.97, 0.27], 0xffd9c4, 304);
+  }
+
   let broom, dust = [];
   if (does === 'sweep') {                                          // a broom, and three lines of a console for it
     broom = new THREE.Group(); broom.position.set(0.48, 0.56, 0.46); body.add(broom);
@@ -417,6 +429,11 @@ function creature({ THREE, kit }, login, scene) {
         const b = f % 9; s = [0.93, 0.97, 1.02, 1.04, 1.03, 1.01, 1, 0.99, 0.97][b]; lean = 0.09 * wave(f, 2); shut = f > 8 && f < 25 ? 0.12 : 1; look = [0.2 * wave(f, 2), 0]; ball.rotation.y = 0.05 * wave(f, 2, -0.1); left.rotation.z = -0.25 - 0.25 * wave(f, 4); right.rotation.z = 0.25 + 0.25 * wave(f, 4);
         for (const { m, s: side, by } of notes) { const q = (f / LOOP + by) % 1; m.position.set(side * (0.74 + 0.1 * Math.sin(q * 9)) - 0.03, 0.72 + 0.75 * q, 0.12); m.rotation.z = 0.25 * Math.sin(q * 14); m.scale.setScalar(Math.min(1, q * 9, (1 - q) * 6) || 0.001); }
       }
+      if (kite) {                                                       // a tug, off the ground, and softly down again
+        const up = { 6: 0.03, 7: 0.09, 8: 0.16, 9: 0.21, 24: 0.2, 25: 0.15, 26: 0.1, 27: 0.05, 28: 0.02 }[f] ?? (f > 9 && f < 24 ? 0.23 + 0.02 * wave(f, 3) : 0), air = f > 6 && f < 28;
+        y = up; s = { 4: 1.03, 5: 1.07, 6: 1.1, 7: 1.08, 28: 0.98, 29: 0.88, 30: 0.95, 31: 1.03 }[f] ?? s; lean = air ? 0.06 * wave(f, 2) : 0; kite.rotation.z = -0.07 * wave(f, 2, -0.12) - lean; kite.position.y = 0.93 + ({ 4: 0.03, 5: 0.05, 6: 0.04 }[f] ?? 0);
+        left.rotation.z = air ? -0.55 - 0.25 * wave(f, 4) : 0; look = f > 3 && f < 13 ? [0.4, 0.4] : air ? [0, -0.4] : [0, 0]; if (f === 13 || f === 29) shut = 0.12;
+      }
       if (broom) {                                                      // three strokes, a line gone with each, and all clear
         const q = f % 8, a = f < 24 ? [0.3, 0.45, 0.4, 0, -0.55, -0.75, -0.6, -0.1][q] : 0.12; broom.rotation.z = a; broom.position.y = 0.56 + (f < 24 && (q < 2 || q === 7) ? 0.07 : 0); right.rotation.y = f < 24 ? 0.12 * a : 0;
         dust.forEach(({ m, x, z }, i) => { const w = f - i * 8 - 3, gone = w > 5 && f < 33, u = Math.max(0, w) / 5; m.visible = !gone; const fly = w > 0 && !gone && f < 33; m.position.set(fly ? x - 0.5 * u : x, 0.05 + (fly ? 0.75 * u - 0.45 * u * u : 0), z); m.rotation.z = fly ? u * 4 : [0.08, -0.12, 0.1][i]; m.scale.setScalar(f > 32 ? [0.5, 1.15, 1][f - 33] : fly ? 1 - 0.55 * u : 1); });
@@ -451,7 +468,7 @@ export function build(ctx) {
   const { kit, scene, camera, aspect } = ctx, login = process.env.WHO;
   if (!login) return everybody(ctx);
   const { does } = PEOPLE[login];
-  kit.frame(camera, aspect, { target: [{ umbrella: 0.1, light: 0.16, candle: 0.1, sweep: 0.06 }[does] ?? 0, { sit: 0.78, spell: 0.7, cabbage: 0.75, box: 0.76, sweep: 0.78 }[does] ?? 0.91, 0], dir: [0, 0.12, 1], width: 1.96, height: 2.0, fov: 16 });
+  kit.frame(camera, aspect, { target: [{ umbrella: 0.1, light: 0.16, candle: 0.1, sweep: 0.06, balloon: 0.12 }[does] ?? 0, { balloon: 1.13, sit: 0.78, spell: 0.7, cabbage: 0.75, box: 0.76, sweep: 0.78 }[does] ?? 0.91, 0], dir: [0, 0.12, 1], width: 1.96, height: does === 'balloon' ? 2.44 : 2.0, fov: 16 });
   return creature(ctx, login, scene);
 }
 
