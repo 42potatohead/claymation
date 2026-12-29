@@ -4,9 +4,20 @@
 
 ### Added
 - [Made by you](https://fournarin.github.io/claymation/made/), a page of things other people made with claymation. Each piece names its maker and links to the original, and pictures come straight from their makers' own pages. A few open the front page and the README too. Send yours with the "Show something you made" form.
+- `render.mjs --watch` draws a still again every time you save the scene, `--serve` keeps a renderer warm and takes scenes as lines of JSON, and `--fast` skips the PNG compression. By samccone (#84).
+- `op.noise()` adds lumps to a shape without slowing the sculpting down. By samccone (#84).
+- Keys 1 to 8 pick the clay colour on the front page. By webdevsamran (#92).
+- The playground steps one frame back or forward. By hansliu-dev (#80).
+- Home and End move the playground's divider all the way, and screen readers hear where it is. By jay23606 (#71).
+- Double click the playground's divider to put it back in the middle. By VSK-18 (#83).
+- The docs list everything a creature can do, by devkappiushon (#73), and show the kit in Vue, by AbdulJAbbarMahar (#76).
+
+### Changed
+- Sculpting and rendering are much faster: shapes made of `kit.sd` and `kit.op` are compiled to WebAssembly. On an M1 Max a still takes about half a second where it took over two. By samccone (#84).
 
 ### Fixed
 - The little clay face in the browser tab was cut short on every page but the front one.
+- The front page remembers Mute. By VSK-18 (#78).
 
 ## 1.5.0 (2026-12-29)
 

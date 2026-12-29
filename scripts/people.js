@@ -23,8 +23,8 @@ export const PEOPLE = {
   you: { color: 0xcfc3b4, ears: 'none', does: 'peek' },                                    // the lump that is still waiting for somebody
 };
 
-// What each is doing the moment the photo is taken: the pose of their own loop, and how far they are off the ground.
-const SNAP = { umbrella: [12, 0], rocket: [12, 0], page: [10, 0.12], cheer: [4, 0.2], light: [22, 0.05], wave: [2, 0.26], mute: [5, 0.24], search: [6, 0.1], list: [23, 0.05], paint: [33, 0.08], frames: [23, 0], sit: [17, 0], keys: [14, 0], peek: [24, 0] };
+// The pose of their own loop each starts from, so the first picture is a good photo too.
+const SNAP = { umbrella: 12, rocket: 12, page: 10, cheer: 4, light: 22, wave: 2, mute: 5, search: 6, list: 23, paint: 33, frames: 23, sit: 17, keys: 14, peek: 24 };
 
 // The group photo: friends squeezed together on a low hill, whoever holds something high at the back and whoever has
 // something in front of them at the front. ROOM is how much width each needs, and how far back they belong.
@@ -38,8 +38,9 @@ function photo() {
   for (const a of all) { rows[Math.max(0, ends.findIndex((e) => w + a[1] / 2 < e + 1e-6))].push(a); w += a[1]; }
   // Swap people about, and slide the row, until nobody stands right in front of a face. High ears need the most room behind them.
   const shift = rows.map(() => 0), spots = (row, by) => { let x = by - row.reduce((v, a) => v + a[1], 0) / 2; return row.map((a) => (x += a[1]) - a[1] / 2); };
-  const ears = (a, d) => (PEOPLE[a[0]].ears === 'long' && a[2] > 1 ? 14 * (Math.max(0, 0.48 - Math.abs(d - 0.2)) ** 2 + Math.max(0, 0.48 - Math.abs(d + 0.2)) ** 2) : 0);
-  const hides = (row, by, i) => { const at = spots(row, by), far = spots(rows[i - 1], shift[i - 1]); return by * by * 0.1 + row.reduce((v, a, k) => v + far.reduce((u, x, n) => u + Math.max(0, 0.8 - Math.abs(x - at[k])) ** 2 * (PEOPLE[a[0]].ears === 'cat' ? 3 : 1) * (PEOPLE[rows[i - 1][n][0]].does === 'list' ? 2 : 1) + ears(a, x - at[k]), 0), 0); };
+  const ears = (a, d) => (PEOPLE[a[0]].ears === 'long' && (a[2] > 1 || PEOPLE[a[0]].does === 'sit') ? 14 * (Math.max(0, 0.48 - Math.abs(d - 0.2)) ** 2 + Math.max(0, 0.48 - Math.abs(d + 0.2)) ** 2) : 0);
+  const bulb = (a, d) => (PEOPLE[a[0]].does === 'light' ? 12 * Math.max(0, 0.5 - Math.abs(d - 0.5)) ** 2 : 0);      // held up high, right where the next face is
+  const hides = (row, by, i) => { const at = spots(row, by), far = spots(rows[i - 1], shift[i - 1]); return by * by * 0.1 + row.reduce((v, a, k) => v + far.reduce((u, x, n) => u + Math.max(0, 0.8 - Math.abs(x - at[k])) ** 2 * (PEOPLE[a[0]].ears === 'cat' ? 3 : 1) * (PEOPLE[rows[i - 1][n][0]].does === 'list' ? 2 : 1) + ears(a, x - at[k]) + bulb(a, x - at[k]), 0), 0); };
   const span = (row) => row.reduce((v, a) => v + a[1], 0), most = Math.max(...rows.map(span));
   for (let i = 1; i < deep; i++) {
     let best = [Infinity];
@@ -295,8 +296,9 @@ export function build(ctx) {
   return creature(ctx, login, scene);
 }
 
+const HOP = [[0, 0.86], [0.14, 1.1], [0.27, 1.05], [0.31, 1], [0.23, 1.02], [0.08, 1.08], [0, 0.82], [0, 0.96]];      // up and down, how high and how stretched
 function everybody({ THREE, kit, scene, camera, aspect }) {
-  const { sd, piece } = kit, { rows, at, wide, high } = photo(), back = (rows.length - 1) * DEEP, a = wide / 2, c = back / 2 + 0.85;
+  const { sd, piece } = kit, { rows, at, wide, high } = photo(), back = (rows.length - 1) * DEEP, live = [], a = wide / 2, c = back / 2 + 0.85;
   // The hill climbs towards the back and falls away at the sides.
   const hill = (x, z) => 0.2 + CLIMB * Math.min(rows.length - 0.8, -z / DEEP) * (z > 0 ? 0.5 : 1) - 0.18 * (x / a) ** 2;
   const smax = (p, q, k) => { const h = Math.max(k - Math.abs(p - q), 0) / k; return Math.max(p, q) + h * h * k / 4; };
@@ -306,14 +308,25 @@ function everybody({ THREE, kit, scene, camera, aspect }) {
     row.forEach(([login], n) => {
       const g = new THREE.Group(), near = Math.sin(k * 2.4), px = at[i][n], pz = -back + i * DEEP + near * 0.08;
       g.position.set(px, hill(px, pz) - 0.07, pz); g.rotation.set(0, -px / a * 0.3, -px / a * 0.05 + near * 0.03); g.scale.setScalar(1 + 0.05 * Math.sin(k * 1.7)); scene.add(g);
-      const one = creature({ THREE, kit }, login, g), [pose, up] = SNAP[PEOPLE[login].does]; k++;
-      one.update(pose / 12); one.laugh?.(true); g.position.y += up; if (up > 0.08) g.scale.y *= 1.05;
+      live.push({ one: creature({ THREE, kit }, login, g), by: SNAP[PEOPLE[login].does], g, y: g.position.y, size: g.scale.x, go: Math.round((px / wide + 0.5) * 24) + (rows.length - 1 - i) * 2 - 6 }); k++;
     });
   });
   kit.frame(camera, aspect, { target: [0, high / 2 - 0.75, -back / 2], dir: [0, 0.3, 1], width: wide + 0.1, height: high, fov: 14 });
   const party = [0xdf3b2c, 0xf7c52b, 0x2f8fdc, 0xf0709c, 0x55a63a, 0x9a5bd0, 0xf08a24];
-  for (let i = 0; i < wide * 7; i++) {                                // confetti, most of it still up in the air
+  const bits = Array.from({ length: Math.round(wide * 5) }, (_, i) => {
     const m = piece(i % 3 ? sd.box(0, 0, 0, 0.055, 0.03, 0.014, 0.012) : sd.sphere(0, 0, 0, 0.034), [-0.1, -0.08, -0.06, 0.1, 0.08, 0.06], party[i % party.length], { seed: 400 + i, lumps: 0.2, dents: 0, detail: 60, floor: null, material: { boil: 0 } }); scene.add(m);
-    m.position.set(((i * 0.618) % 1 - 0.5) * wide * 0.96, high - 0.88 - ((i * 0.755) % 1) * 1.3, -back - 0.2 + ((i * 0.37) % 1) * 0.4); m.rotation.set(i * 1.9, i * 2.3, i * 1.1);
-  }
+    return { m, x: ((i * 0.618) % 1 - 0.5) * wide * 0.96, z: -back - 0.3 + ((i * 0.37) % 1) * 0.3, by: (i * 0.755) % 1 };
+  });
+  return {
+    update(t) {
+      const f = Math.round(t * 12) % LOOP;
+      for (const { one, by, g, y, size, go } of live) {                 // everybody does their own thing, and a cheer runs through the crowd
+        one.update(t + by / 12); const q = (f - go + LOOP * 2) % LOOP, [up, tall] = HOP[q] ?? [0, 1]; one.laugh?.(q < 27);
+        g.position.y = y + up; g.scale.set(size / Math.sqrt(tall), size * tall, size / Math.sqrt(tall));
+      }
+      for (const { m, x, z, by } of bits) {                             // confetti comes down behind them, so it never covers a face
+        const q = (f / LOOP + by) % 1; m.position.set(x + 0.07 * Math.sin((q * 2 + by) * Math.PI * 2), high - 0.85 - q * 2.2, z); m.rotation.set(q * 12.566 + by * 6, by * 9, q * 6.283); m.scale.setScalar(Math.min(1, q * 12, (1 - q) * 8) || 0.001);
+      }
+    },
+  };
 }
