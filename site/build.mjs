@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { fresh } from './fresh.mjs';
 import { stars } from './stars.mjs';
 import { proof } from './proof/draw.mjs';
+import { tabs } from './tabs.mjs';
 import { ownThree } from './three.mjs';
 import { PEOPLE, SHY } from '../scripts/people.js';
 
@@ -30,6 +31,7 @@ ownThree(repo, out, fresh(out));
 // The gold pictures the README shows, from what facts.mjs looked up (FACTS).
 proof(path.join(out, 'proof'), process.env.FACTS);
 stars(out);
+tabs(out);
 // Every page wears the front page's clay face. Without an icon of its own a browser asks the server for /favicon.ico,
 // which is not there. Its address is a picture with > signs in it, so match up to the closing quote.
 const icon = fs.readFileSync(path.join(out, 'index.html'), 'utf8').match(/<link rel="icon" href="[^"]*">/)[0];
