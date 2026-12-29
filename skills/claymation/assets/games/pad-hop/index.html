@@ -82,12 +82,14 @@
       if (paused) {
         cardBeforePause = $('card').hidden ? '' : $('cardText').innerHTML;
         stage.pause();
-        card('<h1>Paused</h1>Press <b>P</b> to carry on.');
+        card(`<h1>Paused</h1>${touch ? 'Tap' : 'Press <b>P</b>'} to carry on.`);
       } else {
         card(cardBeforePause);
         stage.play();
       }
     };
+    // Switching tabs mid-run pauses too, and coming back waits for the player. Before the first hop there is nothing to lose.
+    document.addEventListener('visibilitychange', () => { if (document.hidden && !paused && live.game.state === 'playing') togglePause(); });
     const press = (cmd) => {
       if (live.demo || paused) return;
       sound.unlock();          // this press or tap is the gesture browsers ask for before any audio
@@ -108,6 +110,7 @@
     stage.renderer.domElement.addEventListener('pointerup', (e) => {
       if (!start) return;
       const dx = e.clientX - start.x, dy = e.clientY - start.y; start = null;
+      if (paused && touch) return togglePause();     // a phone has no P, and it pauses when the player looks away
       if (Math.hypot(dx, dy) < 24) return press('up');
       press(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
     });
