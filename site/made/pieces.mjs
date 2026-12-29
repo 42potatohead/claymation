@@ -51,6 +51,13 @@ export const PIECES = [
     live: { from: 'https://cdn.jsdelivr.net/gh/jhic/jhic.github.io@b85a87ccfb1632b083fe3ecde1aebe81aee51f18/', stage: 'clay/stage/stage.js', scene: 'jog.js', alt: 'A dark-haired runner in a striped navy sweater looks back as two goofy, gap-toothed zombies chase him through a sunny cemetery' },
   },
   {
+    id: 'narry', title: 'A snowman and dancing snowballs', by: 'Pietro Peterlongo', who: 'https://github.com/pietroppeter',
+    what: 'It is snowing on a clay title, 24 snowballs hop into new shapes, and a snow crystal grows out of a stand. Made to announce narry, an array library for the Nim language. Further down the page you can move the snowballs yourself.',
+    see: 'https://pietroppeter.github.io/claude-artifacts/narry-in-clay/', seeLabel: 'Watch it',
+    code: 'https://github.com/pietroppeter/claude-artifacts/tree/main/narry-in-clay/src/scenes', colour: 'sea',
+    picture: { still: 'https://pietroppeter.github.io/claude-artifacts/narry-in-clay/media/launch.jpg', clip: 'https://pietroppeter.github.io/claude-artifacts/narry-in-clay/media/launch.mp4', aspect: '16 / 9', alt: 'NARRY in fat coloured clay letters on the snow, with fir trees behind and a snowman in a purple scarf beside them' },
+  },
+  {
     id: 'pelican', title: 'A pelican riding a bicycle', by: 'Matt Cruikshank', who: 'https://github.com/MattCruikshank',
     what: 'It pedals along a seaside boardwalk in a blue scarf, with two fish in the basket and a gull looking on.',
     ask: 'Generate a pelican riding a bicycle.',
