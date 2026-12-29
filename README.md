@@ -172,11 +172,12 @@ Your agent makes its films without a browser or a screen, and three.js 0.162 is 
 <a href="https://github.com/VSK-18" title="VSK-18: Mute stays muted, and a double click puts the playground divider back"><img src="gallery/people/VSK-18.png" width="56" alt="VSK-18: Mute stays muted, and a double click puts the playground divider back"></a>
 <a href="https://github.com/hansliu-dev" title="hansliu-dev: One frame back or forward in the playground"><img src="gallery/people/hansliu-dev.png" width="56" alt="hansliu-dev: One frame back or forward in the playground"></a>
 <a href="https://github.com/samccone" title="samccone: Clay is made many times faster"><img src="gallery/people/samccone.png" width="56" alt="samccone: Clay is made many times faster"></a>
+<a href="https://github.com/webdevsamran" title="webdevsamran: Keys 1 to 8 pick the clay colour on the front page"><img src="gallery/people/webdevsamran.png" width="56" alt="webdevsamran: Keys 1 to 8 pick the clay colour on the front page"></a>
 <a href="https://github.com/imanhaikal" title="imanhaikal: Pad Hop runs with storage blocked"><img src="gallery/people/imanhaikal.png" width="56" alt="imanhaikal: Pad Hop runs with storage blocked"></a>
 <a href="https://github.com/fournarin/claymation/labels/good%20first%20issue" title="You? Pick something small"><img src="gallery/people/you.svg" width="56" alt="You? Pick something small"></a>
 </p>
 
-<p align="center"><img src="gallery/people/everyone.webp" width="830" alt="A group photo in clay: 12 creatures squeezed together on a green hill, laughing under confetti, each holding something from what they did, with a plain lump of clay among them"></p>
+<p align="center"><img src="gallery/people/everyone.webp" width="830" alt="A group photo in clay: 13 creatures squeezed together on a green hill, laughing under confetti, each holding something from what they did, with a plain lump of clay among them"></p>
 
 <details>
 <summary><b>Who is who, and what they did</b></summary>
@@ -193,6 +194,7 @@ Your agent makes its films without a browser or a screen, and three.js 0.162 is 
 <img src="gallery/people/VSK-18-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/VSK-18"><b>VSK-18</b></a>: Mute stays muted, and a double click puts the playground divider back <a href="https://github.com/fournarin/claymation/pull/78">#78</a> <a href="https://github.com/fournarin/claymation/pull/83">#83</a><br>
 <img src="gallery/people/hansliu-dev-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/hansliu-dev"><b>hansliu-dev</b></a>: One frame back or forward in the playground <a href="https://github.com/fournarin/claymation/pull/80">#80</a><br>
 <img src="gallery/people/samccone-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/samccone"><b>samccone</b></a>: Clay is made many times faster <a href="https://github.com/fournarin/claymation/pull/84">#84</a><br>
+<img src="gallery/people/webdevsamran-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/webdevsamran"><b>webdevsamran</b></a>: Keys 1 to 8 pick the clay colour on the front page <a href="https://github.com/fournarin/claymation/pull/92">#92</a><br>
 <a href="https://github.com/imanhaikal"><b>imanhaikal</b></a>: Pad Hop runs with storage blocked <a href="https://github.com/fournarin/claymation/pull/65">#65</a>
 
 </details>
