@@ -11,6 +11,7 @@
 - Home and End move the playground's divider all the way, and screen readers hear where it is. By jay23606 (#71).
 - Double click the playground's divider to put it back in the middle. By VSK-18 (#83).
 - The docs list everything a creature can do, by devkappiushon (#73), and show the kit in Vue, by AbdulJAbbarMahar (#76).
+- Clay creatures can nod, and do it on their own now and then. By flaviomartil (#91).
 
 ### Changed
 - On a phone, saving a film or copying its link brings the answer into view. It used to come up below the edge of the card.
