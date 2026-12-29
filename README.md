@@ -165,10 +165,10 @@ Your agent makes its films without a browser or a screen, and three.js 0.162 is 
 <a href="https://github.com/fournarin/claymation/labels/good%20first%20issue" title="You? Pick something small"><img src="gallery/people/you.svg" width="56" alt="You? Pick something small"></a>
 </p>
 
-<p align="center"><img src="gallery/people/everyone.webp" width="830" alt="A group photo in clay: 12 creatures on big steps, each with a name under it and something from what they did, and at the front a plain lump of clay marked you?"></p>
+<p align="center"><img src="gallery/people/everyone.webp" width="830" alt="A group photo in clay: 12 creatures squeezed together on a green hill, laughing and jumping in falling confetti, each holding something from what they did, with a plain lump of clay among them"></p>
 <!-- /people -->
 
-Get a pull request merged and you're in the photo too, as a clay creature with something from what you did. The lump at the front is keeping your place, so [pick something small](https://github.com/fournarin/claymation/labels/good%20first%20issue).
+Get a pull request merged and you're in the photo too, as a clay creature with something from what you did. The ring round each picture is the colour of their creature. The grey lump is keeping your place, so [pick something small](https://github.com/fournarin/claymation/labels/good%20first%20issue).
 
 Some of it needs no setup at all, like [a translation](CONTRIBUTING.md#something-small). The rest is in [CONTRIBUTING.md](CONTRIBUTING.md). Not sure about something, or have an idea? [Ask here](https://github.com/fournarin/claymation/discussions).
 

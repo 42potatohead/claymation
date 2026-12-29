@@ -2,10 +2,6 @@
 //   npm run gallery -- <login>     fetches their GitHub picture, takes the photo again and puts both in the README
 //   WHO=<login> node skills/claymation/scripts/render.mjs scripts/people.js --clear --still 0.5     only this one, to look at
 // To add somebody: a line in PEOPLE, before `you`, with something from what they did. `did` shows when you point at their picture.
-import { text } from '../skills/claymation/assets/lib/claytext.js';
-
-const STEPS = [0xfff6e4, 0xfdeed4, 0xfae6c4];
-
 // Helped, and would rather not be a clay creature. They are among the pictures, not in the photo.
 export const SHY = { imanhaikal: 'Pad Hop without storage' };
 export const PEOPLE = {
@@ -24,13 +20,35 @@ export const PEOPLE = {
   you: { color: 0xcfc3b4, ears: 'none', does: 'peek' },                                    // the lump that is still waiting for somebody
 };
 
-// The group photo: rows of steps, the first to help at the back and the newest in front, with a name on every place. The
-// more there are, the more rows, so nobody gets much smaller. A row in front is never shorter than one behind.
-const PLACE = 1.82, RISE = 1.92, FRONT = 0.44, DEEP = 1.3;
-function photo(n = Object.keys(PEOPLE).length) {
-  const most = Math.max(4, Math.min(7, Math.round(Math.sqrt(n * 1.9)))), deep = Math.ceil(n / most), row = Array.from({ length: deep }, (_, i) => Math.floor((n + i) / deep));
-  const W = row.at(-1) * PLACE + 0.3, top = FRONT + (deep - 1) * RISE + 1.95;
-  return { row, W, top, wide: W + 0.5, high: top + 0.2 * DEEP * (deep - 1) + 0.22 };
+// The group photo: friends squeezed together on a low hill, whoever holds something high at the back and whoever has
+// something in front of them at the front. ROOM is how much width each needs, and how far back they belong.
+const ROOM = { umbrella: [1.2, 9], rocket: [1.3, 8], page: [1.05, 7], cheer: [1.05, 7], light: [1.2, 6], wave: [1.15, 5], mute: [1.2, 4], search: [1.15, 4], list: [1.05, 2], frames: [1.25, 1], sit: [1.4, 1], keys: [1.65, 1], peek: [1.25, 0] };
+const DEEP = 0.86, CLIMB = 0.5;
+function photo() {
+  const all = Object.keys(PEOPLE).map((login) => [login, ...ROOM[PEOPLE[login].does]]).sort((a, b) => b[2] - a[2]), total = all.reduce((w, a) => w + a[1], 0);
+  const shape = (rows) => total / rows / (2.1 + 0.8 * (rows - 1)), deep = [1, 2, 3, 4, 5, 6, 7, 8].reduce((a, b) => (Math.abs(Math.log(shape(b) / 1.7)) < Math.abs(Math.log(shape(a) / 1.7)) ? b : a));
+  const rows = Array.from({ length: deep }, () => []); let w = 0;
+  for (const a of all) { rows[Math.min(deep - 1, Math.floor((w + a[1] / 2) / total * deep))].push(a); w += a[1]; }
+  // Swap people about, and slide the row, until nobody stands right in front of a face. High ears need the most room behind them.
+  const shift = rows.map(() => 0), spots = (row, by) => { let x = by - row.reduce((v, a) => v + a[1], 0) / 2; return row.map((a) => (x += a[1]) - a[1] / 2); };
+  const EARS = { long: 12, cat: 3 }, hides = (row, by, i) => { const at = spots(row, by), far = spots(rows[i - 1], shift[i - 1]); return by * by * 0.1 + row.reduce((v, a, k) => v + far.reduce((u, x, n) => u + Math.max(0, 0.8 - Math.abs(x - at[k])) ** 2 * (a[2] > 1 && EARS[PEOPLE[a[0]].ears] || 1) * (PEOPLE[rows[i - 1][n][0]].does === 'list' ? 2 : 1), 0), 0); };
+  for (let i = 1; i < deep; i++) {
+    let best = [Infinity];
+    for (const by of [0, -0.2, 0.2, -0.4, 0.4]) {
+      let row = rows[i], cost = hides(row, by, i);
+      for (let again = true; again;) {
+        again = false;
+        for (let p = 0; p < row.length; p++) for (let q = p + 1; q < row.length; q++) {
+          const other = [...row]; [other[p], other[q]] = [other[q], other[p]]; const now = hides(other, by, i);
+          if (now < cost - 1e-6) { row = other; cost = now; again = true; }
+        }
+      }
+      if (cost < best[0] - 1e-6) best = [cost, row, by];
+    }
+    [, rows[i], shift[i]] = best;
+  }
+  const wide = Math.max(...rows.map((r) => r.reduce((x, a) => x + a[1], 0)));
+  return { rows, at: rows.map((row, i) => spots(row, shift[i])), wide: wide + 0.9, high: 3 + 0.8 * (deep - 1) };
 }
 
 export const meta = {
@@ -62,9 +80,14 @@ function creature({ THREE, kit }, login, scene) {
 
   const at = lump ? { x: 0.13, y: 0.6, z: 0.31, mid: 0.1 } : ears === 'frog' ? { x: 0.2, y: 1.07, z: 0.22, mid: 0 } : { x: 0.135, y: 0.9, z: 0.33, mid: 0 };
   const eyes = [-1, 1].map((s) => { const e = eye(0.115, { pupilSize: 0.56 }); e.position.set(at.mid + s * at.x, at.y, at.z); body.add(e); return e; });
+  let grin, laugh;
   if (!lump) {
     const smile = Array.from({ length: 9 }, (_, i) => { const a = (i / 8 - 0.5) * 1.9; return [Math.sin(a) * 0.13, 0.76 - Math.cos(a) * 0.075, 0.405 - Math.sin(a) ** 2 * 0.02]; });
-    body.add(piece(sd.coil(smile, 0.024, 0.024), [-0.2, 0.6, 0.3, 0.2, 0.84, 0.5], 0x3a1512, clay(9, { lumps: 0, dents: 0, detail: 40 })));
+    grin = piece(sd.coil(smile, 0.024, 0.024), [-0.2, 0.6, 0.3, 0.2, 0.84, 0.5], 0x3a1512, clay(9, { lumps: 0, dents: 0, detail: 40 })); body.add(grin);
+    laugh = new THREE.Group(); laugh.position.set(0, 0.7, 0.385); laugh.rotation.x = 0.12; laugh.visible = false; body.add(laugh);      // for the group photo
+    const half = (rx, ry, top) => op.intersect(sd.ellipsoid(0, top, 0, rx, ry, 0.05), sd.box(0, top - 0.3, 0, 0.4, 0.3, 0.3, 0.012)), flat = clay(8, { lumps: 0, dents: 0, detail: 90 });
+    laugh.add(piece(half(0.135, 0.15, 0.06), [-0.2, -0.16, -0.1, 0.2, 0.12, 0.1], 0x3a1512, flat));
+    const tongue = piece(sd.ellipsoid(0, 0, 0, 0.07, 0.04, 0.025), [-0.12, -0.09, -0.07, 0.12, 0.09, 0.07], 0xf0605c, flat); tongue.position.set(0, -0.045, 0.04); laugh.add(tongue);
   }
 
   // Arms turn at the shoulder.
@@ -178,6 +201,7 @@ function creature({ THREE, kit }, login, scene) {
   }
 
   return {
+    laugh(on) { if (laugh) { laugh.visible = on; grin.visible = !on; } },
     update(t) {
       const f = Math.round(t * 12) % LOOP; let s = 1 + 0.018 * wave(f, 2), shut = 1, look = [0, 0], y = 0, lean = 0;
       if (does === 'wave') { right.rotation.z = -0.12 + 0.34 * wave(f, 4); left.rotation.z = 0.06 * wave(f, 2); lean = 0.035 * wave(f, 2, 0.1); if (f === 20 || f === 21) shut = 0.12; }
@@ -251,20 +275,33 @@ export function build(ctx) {
 }
 
 function everybody({ THREE, kit, scene, camera, aspect }) {
-  const { sd, piece } = kit, all = Object.keys(PEOPLE), { row, W, top, wide, high } = photo();
-  const live = []; let k = 0;
-  row.forEach((n, i) => {
-    const back = row.length - 1 - i, y = FRONT + back * RISE, z = -back * DEEP, tall = i === row.length - 1 ? FRONT : RISE + 0.2;
-    const step = piece(sd.box(0, -tall / 2, 0, W / 2, tall / 2, DEEP / 2 + 0.1, 0.07), [-W / 2 - 0.1, -tall - 0.1, -DEEP / 2 - 0.2, W / 2 + 0.1, 0.1, DEEP / 2 + 0.2], STEPS[back % STEPS.length], { seed: 300 + i, lumps: 0.4, dents: 3, detail: 26, floor: null, material: { hand: 1, boil: 0 } });
-    step.position.set(0, y, z); scene.add(step);
-    for (let c = 0; c < n; c++, k++) {
-      const login = all[k], g = new THREE.Group(); g.position.set((c - (n - 1) / 2) * (W - 0.3) / n, y - 0.035, z + 0.05); scene.add(g);
-      live.push([creature({ THREE, kit }, login, g), (k * 7) % LOOP]);          // out of step with the neighbours
-      const label = text(login === 'you' ? 'you?' : login, 0x3a3d4d, { size: 0.15, weight: 0.1, spacing: 0.16, wobble: 0.5, lumps: 0.1, dents: 0, material: { boil: 0 } });
-      label.scale.setScalar(Math.min(1, (PLACE - 0.2) / new THREE.Box3().setFromObject(label).getSize(new THREE.Vector3()).x));
-      label.position.set(g.position.x, y - 0.29, z + DEEP / 2 + 0.1); scene.add(label);
-    }
+  const { sd, piece } = kit, { rows, at, wide, high } = photo(), live = [], back = (rows.length - 1) * DEEP, a = wide / 2, c = back / 2 + 0.85;
+  // The hill climbs towards the back and falls away at the sides.
+  const hill = (x, z) => 0.2 + CLIMB * Math.min(rows.length - 0.8, -z / DEEP) * (z > 0 ? 0.5 : 1) - 0.18 * (x / a) ** 2;
+  const smax = (p, q, k) => { const h = Math.max(k - Math.abs(p - q), 0) / k; return Math.max(p, q) + h * h * k / 4; };
+  scene.add(piece((x, y, z) => smax(smax((y - hill(x, z)) * 0.85, (Math.hypot(x / a, (z + back / 2) / c) - 1) * c * 0.7, 0.3), -y - 0.3, 0.12), [-a - 0.1, -0.45, -back / 2 - c - 0.1, a + 0.1, hill(0, -99) + 0.2, -back / 2 + c + 0.1], 0xc9e09c, { seed: 300, lumps: 0.5, dents: 3, detail: 24, floor: null, material: { hand: 1, boil: 0 } }));
+  let k = 0;
+  rows.forEach((row, i) => {
+    row.forEach(([login], n) => {
+      const g = new THREE.Group(), near = Math.sin(k * 2.4), px = at[i][n], pz = -back + i * DEEP + near * 0.08;
+      g.position.set(px, hill(px, pz) - 0.07, pz); g.rotation.set(0, -px / a * 0.3, -px / a * 0.05 + near * 0.03); g.scale.setScalar(1 + 0.05 * Math.sin(k * 1.7)); scene.add(g);
+      live.push({ one: creature({ THREE, kit }, login, g), by: (k++ * 7) % LOOP, g, y: g.position.y, size: g.scale.x, go: Math.round((px / wide + 0.5) * 20) + (rows.length - 1 - i) * 2 });
+    });
   });
-  kit.frame(camera, aspect, { target: [0, top / 2 - 0.27, -(row.length - 1) * DEEP / 2], dir: [0, 0.2, 1], width: wide, height: high, fov: 12 });
-  return { update: (t) => live.forEach(([c, by]) => c.update(t + by / 12)) };
+  kit.frame(camera, aspect, { target: [0, high / 2 - 0.75, -back / 2], dir: [0, 0.3, 1], width: wide + 0.1, height: high, fov: 14 });
+  const HOP = [[0, 0.86], [0.16, 1.1], [0.3, 1.05], [0.34, 1], [0.25, 1.02], [0.08, 1.08], [0, 0.82], [0, 0.96]];
+  const party = [0xdf3b2c, 0xf7c52b, 0x2f8fdc, 0xf0709c, 0x55a63a, 0x9a5bd0, 0xf08a24], bits = Array.from({ length: Math.round(wide * 5) }, (_, i) => {
+    const m = piece(i % 3 ? sd.box(0, 0, 0, 0.055, 0.03, 0.014, 0.012) : sd.sphere(0, 0, 0, 0.034), [-0.1, -0.08, -0.06, 0.1, 0.08, 0.06], party[i % party.length], { seed: 400 + i, lumps: 0.2, dents: 0, detail: 60, floor: null, material: { boil: 0 } }); scene.add(m);
+    return { m, x: ((i * 0.618) % 1 - 0.5) * wide * 0.98, z: -((i * 0.37) % 1) * back + 0.3, by: (i * 0.755) % 1 };
+  });
+  return {
+    update(t) {
+      const f = Math.round(t * 12) % LOOP;
+      for (const { one, by, g, y, size, go } of live) {                 // everybody does their own thing, and a cheer runs through the crowd
+        one.update(t + by / 12); const q = (f - go + LOOP) % LOOP, [up, tall] = HOP[q] ?? [0, 1]; one.laugh?.(q < 22);
+        g.position.y = y + up; g.scale.set(size / Math.sqrt(tall), size * tall, size / Math.sqrt(tall));
+      }
+      for (const { m, x, z, by } of bits) { const q = (f / LOOP + by) % 1; m.position.set(x + 0.09 * Math.sin((q * 2 + by) * Math.PI * 2), high - 0.3 - q * (high - 0.45), z); m.rotation.set(q * 12.566 + by * 6, by * 9, q * 6.283); m.scale.setScalar(Math.min(1, q * 12, (1 - q) * 12) || 0.001); }
+    },
+  };
 }

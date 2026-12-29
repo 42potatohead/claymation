@@ -34,13 +34,13 @@ async function face(login) {
   execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', '-', '-vf', `scale=124:124:flags=lanczos,format=rgba,pad=144:144:10:10,geq=${[...'rgb'].map((c) => `${c}='if(gt(${far},63),${part[c]},${c}(X,Y))'`).join(':')}:a='255*max(clip(61.5-${far},0,1),min(clip(${far}-64.5,0,1),clip(72-${far},0,1)))'`, '-frames:v', '1', path.join(out, 'people', `${login}.png`)], { input: Buffer.from(await got.arrayBuffer()) });
 }
 
-// The part of the README between the two "people" marks: everybody's picture, in the order they stand in the photo.
+// The part of the README between the two "people" marks: everybody's picture.
 function credits() {
   const file = path.join(root, 'README.md'), md = fs.readFileSync(file, 'utf8'), all = Object.entries(PEOPLE).filter(([login]) => login !== 'you');
   const link = (href, name, says) => `<a href="${href}" title="${says}"><img src="gallery/people/${name}" width="56" alt="${says}"></a>`;
   const faces = [...all.map(([login, { did }]) => [login, did]), ...Object.entries(SHY)].map(([login, did]) => link(`https://github.com/${login}`, `${login}.png`, `${login}: ${did}`));
   const easy = 'https://github.com/fournarin/claymation/labels/good%20first%20issue';
-  const block = `<p align="center">\n${[...faces, link(easy, 'you.svg', 'You? Pick something small')].join('\n')}\n</p>\n\n<p align="center"><img src="gallery/people/everyone.webp" width="830" alt="A group photo in clay: ${all.length} creatures on big steps, each with a name under it and something from what they did, and at the front a plain lump of clay marked you?"></p>`;
+  const block = `<p align="center">\n${[...faces, link(easy, 'you.svg', 'You? Pick something small')].join('\n')}\n</p>\n\n<p align="center"><img src="gallery/people/everyone.webp" width="830" alt="A group photo in clay: ${all.length} creatures squeezed together on a green hill, laughing and jumping in falling confetti, each holding something from what they did, with a plain lump of clay among them"></p>`;
   const parts = md.split(/(<!-- \/?people -->)/); if (parts.length !== 5) throw new Error('README.md has lost its people marks');
   parts[2] = `\n${block}\n`; fs.writeFileSync(file, parts.join(''));
 }
