@@ -22,10 +22,16 @@ Claude Code, Codex, Cursor를 비롯한 <a href="https://github.com/vercel-labs/
 
 에이전트는 자기가 만든 정지 화면을 살펴보고 어색한 부분을 고칩니다. 예전에 스킬을 설치했다면 `npx skills update`로 업데이트하세요.
 
-| | |
-| --- | --- |
-| <img src="gallery/breakfast.webp" width="420" alt=""> | <img src="gallery/balloon-hill.webp" width="420" alt=""> |
-| <img src="gallery/pad-hop.webp" width="420" alt=""> | <img src="gallery/clay-letters.webp" width="420" alt=""> |
+<table>
+<tr>
+<td width="50%" valign="top"><img src="gallery/breakfast.webp" width="100%" alt=""></td>
+<td width="50%" valign="top"><img src="gallery/balloon-hill.webp" width="100%" alt=""></td>
+</tr>
+<tr>
+<td valign="top"><img src="gallery/pad-hop.webp" width="100%" alt=""></td>
+<td valign="top"><img src="gallery/clay-letters.webp" width="100%" alt=""></td>
+</tr>
+</table>
 
 ## 에이전트 없이 쓰기
 
