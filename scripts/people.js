@@ -22,15 +22,17 @@ export const PEOPLE = {
   webdevsamran: { color: 0xffb08f, ears: 'none', does: 'paint', thing: 0xb9804f, did: 'Keys 1 to 8 pick the clay colour on the front page', pr: [92] },
   judelahage: { color: 0xa92f5f, ears: 'none', does: 'teach', thing: 0x2c6653, did: 'A clay film in one lesson, for a classroom', pr: [95] },
   MikeFTV: { color: 0xc3aef0, ears: 'none', does: 'dino', thing: 0x4fae57, did: 'Draw one for me knows a dinosaur', pr: [99] },
+  'volkan-creator': { color: 0x9fe3c8, ears: 'none', does: 'yawn', thing: 0x4a5fb5, did: 'P pauses Pad Hop, and creatures left alone yawn', pr: [113, 114] },
+  sarthakshetty94: { color: 0x5f7a9b, ears: 'round', does: 'spell', thing: 0xfff1d8, did: 'A misspelt option gets the right one suggested', pr: [116] },
   you: { color: 0xcfc3b4, ears: 'none', does: 'peek' },                                    // the lump that is still waiting for somebody
 };
 
 // The pose of their own loop each starts from, so the first picture is a good photo too.
-const SNAP = { umbrella: 12, rocket: 12, page: 10, cheer: 4, light: 22, wave: 2, mute: 5, search: 6, list: 23, paint: 33, frames: 23, sit: 17, keys: 14, teach: 30, dino: 8, peek: 24 };
+const SNAP = { umbrella: 12, rocket: 12, page: 10, cheer: 4, light: 22, wave: 2, mute: 5, search: 6, list: 23, paint: 33, frames: 23, sit: 17, keys: 14, teach: 30, dino: 8, yawn: 13, spell: 30, peek: 24 };
 
 // The group photo: friends squeezed together on a low hill, whoever holds something high at the back and whoever has
 // something in front of them at the front. ROOM is how much width each needs, and how far back they belong.
-const ROOM = { umbrella: [1.2, 9], rocket: [1.3, 8], page: [1.05, 7], cheer: [1.05, 7], dino: [1.15, 7.5], light: [1.2, 6], wave: [1.15, 5], mute: [1.2, 4], search: [1.15, 4], list: [1.05, 2], teach: [1.2, 0.5], paint: [1.2, 1], frames: [1.25, 1], sit: [1.4, 1], keys: [1.65, 1], peek: [1.25, 0] };
+const ROOM = { umbrella: [1.2, 9], rocket: [1.3, 8], page: [1.05, 7], cheer: [1.05, 7], dino: [1.15, 7.5], light: [1.2, 6], wave: [1.15, 5], mute: [1.2, 4], search: [1.15, 4], list: [1.05, 2], teach: [1.2, 0.5], yawn: [1.15, 7.2], spell: [1.4, 0.7], paint: [1.2, 1], frames: [1.25, 1], sit: [1.4, 1], keys: [1.65, 1], peek: [1.25, 0] };
 const DEEP = 0.86, CLIMB = 0.5;
 function photo() {
   const all = Object.keys(PEOPLE).map((login) => [login, ...ROOM[PEOPLE[login].does]]).sort((a, b) => b[2] - a[2]), total = all.reduce((w, a) => w + a[1], 0);
@@ -42,7 +44,7 @@ function photo() {
   const shift = rows.map(() => 0), spots = (row, by) => { let x = by - row.reduce((v, a) => v + a[1], 0) / 2; return row.map((a) => (x += a[1]) - a[1] / 2); };
   const ears = (a, d) => (PEOPLE[a[0]].ears === 'long' && (a[2] > 1 || PEOPLE[a[0]].does === 'sit') ? 14 * (Math.max(0, 0.48 - Math.abs(d - 0.2)) ** 2 + Math.max(0, 0.48 - Math.abs(d + 0.2)) ** 2) : 0);
   const bulb = (a, d) => (PEOPLE[a[0]].does === 'light' ? 60 * Math.max(0, 0.5 - Math.abs(d - 0.5)) ** 2 : 0);      // held up high, right where the next face is
-  const hides = (row, by, i) => { const at = spots(row, by), far = spots(rows[i - 1], shift[i - 1]); return by * by * 0.1 + row.reduce((v, a, k) => v + far.reduce((u, x, n) => u + Math.max(0, 0.8 - Math.abs(x - at[k])) ** 2 * (PEOPLE[a[0]].ears === 'cat' || PEOPLE[a[0]].does === 'teach' ? 3 : 1) * ({ list: 2, teach: 5 }[PEOPLE[rows[i - 1][n][0]].does] ?? 1) + ears(a, x - at[k]) + bulb(a, x - at[k]), 0), 0); };
+  const hides = (row, by, i) => { const at = spots(row, by), far = spots(rows[i - 1], shift[i - 1]); return by * by * 0.1 + row.reduce((v, a, k) => v + far.reduce((u, x, n) => u + Math.max(0, 0.8 - Math.abs(x - at[k])) ** 2 * (PEOPLE[a[0]].does === 'yawn' ? 8 : PEOPLE[a[0]].ears === 'cat' || PEOPLE[a[0]].does === 'teach' ? 3 : 1) * ({ list: 2, teach: 5, yawn: 3 }[PEOPLE[rows[i - 1][n][0]].does] ?? 1) + ears(a, x - at[k]) + bulb(a, x - at[k]), 0), 0); };
   const span = (row) => row.reduce((v, a) => v + a[1], 0), most = Math.max(...rows.map(span));
   for (let i = 1; i < deep; i++) {
     let best = [Infinity];
@@ -104,8 +106,8 @@ function creature({ THREE, kit }, login, scene) {
 
   // Arms turn at the shoulder.
   const arm = (s, to) => { const a = piece(sd.capsule([0, 0, 0], to, 0.09, 0.105), [-0.6, -0.6, -0.3, 0.6, 0.9, 0.5], color, clay(20 + s, { dents: 1 })); a.position.set(s * 0.4, 0.62, 0.05); body.add(a); return a; };
-  const up = does === 'cheer' || does === 'page', keys = does === 'keys', left = !lump && arm(-1, does === 'frames' ? [-0.02, -0.16, 0.46] : does === 'paint' ? [-0.02, -0.2, 0.42] : does === 'list' || does === 'teach' ? [0.1, -0.2, 0.42] : keys ? [-0.32, 0.06, 0.14] : up ? [0.05, 0.74, 0.14] : [-0.17, -0.24, 0.12]);
-  const right = !lump && arm(1, does === 'rocket' ? [0.13, 0.56, 0.1] : does === 'frames' ? [0.02, -0.16, 0.46] : does === 'paint' ? [0.02, -0.2, 0.42] : does === 'list' || does === 'teach' ? [-0.1, -0.2, 0.42] : keys ? [0.32, 0.06, 0.14] : does === 'search' ? [0.02, 0.06, 0.3] : up ? [-0.05, 0.74, 0.14] : does === 'wave' || does === 'light' ? [0.22, 0.3, 0.05] : [0.14, 0.02, 0.24]);
+  const up = does === 'cheer' || does === 'page', keys = does === 'keys', left = !lump && arm(-1, does === 'frames' ? [-0.02, -0.16, 0.46] : does === 'paint' ? [-0.02, -0.2, 0.42] : does === 'list' || does === 'teach' || does === 'yawn' ? [0.1, -0.2, 0.42] : keys ? [-0.32, 0.06, 0.14] : up ? [0.05, 0.74, 0.14] : [-0.17, -0.24, 0.12]);
+  const right = !lump && arm(1, does === 'rocket' ? [0.13, 0.56, 0.1] : does === 'frames' ? [0.02, -0.16, 0.46] : does === 'paint' ? [0.02, -0.2, 0.42] : does === 'list' || does === 'teach' || does === 'yawn' ? [-0.1, -0.2, 0.42] : keys ? [0.32, 0.06, 0.14] : does === 'search' ? [0.02, 0.06, 0.3] : up ? [-0.05, 0.74, 0.14] : does === 'wave' || does === 'light' ? [0.22, 0.3, 0.05] : [0.14, 0.02, 0.24]);
 
   let shade, drops = [];
   if (does === 'umbrella') {
@@ -256,6 +258,29 @@ function creature({ THREE, kit }, login, scene) {
     const crayon = put(body, op.blend(0.01, sd.capsule([0, -0.22, 0], [0, 0.2, 0], 0.062, 0.062), sd.drop(0, 0.24, 0, 0.055, 0.014, 0.16)), [-0.13, -0.34, -0.13, 0.13, 0.48, 0.13], 0xf08a24, 228); crayon.position.set(0.56, 0.7, 0.34); crayon.rotation.set(0.1, 0, -0.25);
     const wrap = put(crayon, sd.cylinder(0, 0, 0, 0.07, 0.11, 0.01), [-0.13, -0.18, -0.13, 0.13, 0.18, 0.13], 0xfff1d8, 229); wrap.position.y = -0.04;
   }
+  let gape, yawning = false;
+  if (does === 'yawn') {                                           // ready for bed: a nightcap, and a pillow with a pause sign on it
+    const put = (to, f, box, c, at, n, more) => { const m = piece(f, box, c, clay(n, { lumps: 0.4, dents: 1, detail: 80, ...more })); m.position.set(...at); to.add(m); return m; };
+    const cone = op.blend(0.06, sd.ellipsoid(0, 0.02, 0, 0.32, 0.16, 0.3), sd.capsule([0, 0.08, 0], [0.09, 0.3, 0.02], 0.24, 0.16), sd.capsule([0.09, 0.3, 0.02], [0.33, 0.33, 0.06], 0.16, 0.095), sd.capsule([0.33, 0.33, 0.06], [0.47, 0.14, 0.12], 0.095, 0.05));
+    put(body, cone, [-0.42, -0.2, -0.4, 0.62, 0.56, 0.4], who.thing, [-0.03, 1.08, 0], 241, { paint: (x, y) => (Math.floor((x * 1.15 + y * 0.75) * 9 + 20) % 2 ? who.thing : 0xfff1d8) });
+    put(body, op.move(sd.torus(0, 0, 0, 0.31, 0.062), 0, 0, 0), [-0.44, -0.12, -0.44, 0.44, 0.12, 0.44], 0xfff1d8, [-0.03, 1.08, 0], 242);
+    put(body, sd.sphere(0, 0, 0, 0.09), [-0.15, -0.15, -0.15, 0.15, 0.15, 0.15], 0xfff1d8, [0.46, 1.16, 0.13], 243);
+    const pillow = put(body, op.blend(0.1, sd.ellipsoid(0, 0, 0, 0.31, 0.21, 0.13), sd.box(0, 0, 0, 0.31, 0.2, 0.05, 0.05)), [-0.44, -0.34, -0.24, 0.44, 0.34, 0.24], 0xfff1d8, [0, 0.36, 0.48], 244, { lumps: 0.7, dents: 2 }); pillow.rotation.x = -0.12;
+    for (const x of [-0.065, 0.065]) put(pillow, sd.capsule([0, -0.075, 0], [0, 0.075, 0], 0.036, 0.036), [-0.09, -0.16, -0.08, 0.09, 0.16, 0.08], who.thing, [x, 0, 0.13], 245 + (x > 0 ? 1 : 0), { dents: 0 });
+    gape = new THREE.Group(); gape.position.set(0, 0.7, 0.385); gape.rotation.x = 0.12; gape.visible = false; body.add(gape);
+    put(gape, sd.ellipsoid(0, 0, 0, 0.105, 0.12, 0.05), [-0.18, -0.2, -0.12, 0.18, 0.2, 0.12], 0x3a1512, [0, 0, 0], 247, { lumps: 0, dents: 0 });
+    put(gape, sd.ellipsoid(0, 0, 0, 0.066, 0.045, 0.025), [-0.12, -0.1, -0.08, 0.12, 0.1, 0.08], 0xf0605c, [0, -0.06, 0.036], 248, { lumps: 0, dents: 0 });
+  }
+
+  const tiles = [];
+  if (does === 'spell') {                                          // four letters, two of them the wrong way round until somebody says so
+    body.scale.setScalar(0.92);
+    [...'SIZE'].forEach((c, i) => {
+      const g = new THREE.Group(); scene.add(g);
+      g.add(piece(sd.box(0, 0, 0, 0.143, 0.16, 0.055, 0.035), [-0.24, -0.26, -0.14, 0.24, 0.26, 0.14], who.thing, clay(251 + i, { lumps: 0.4, dents: 1 })));
+      const w = kit.text(c, [0xdf3b2c, 0x2f8fdc, 0x55a63a, 0xf08a24][i], { size: 0.17, weight: 0.12, seed: 255 + i, wobble: 0.5 }), b = new THREE.Box3().setFromObject(w), mid = b.getCenter(new THREE.Vector3()); w.position.set(-mid.x, -mid.y, 0.07); g.add(w); tiles.push(g);
+    });
+  }
   if (lump) {                                                      // so that people know whose place this is
     const sign = new THREE.Group(); sign.position.set(0.02, 0.23, 0.56); sign.rotation.set(-0.14, 0, 0.03); scene.add(sign);
     sign.add(piece(sd.box(0, 0, 0, 0.52, 0.185, 0.035, 0.03), [-0.62, -0.28, -0.1, 0.62, 0.28, 0.1], 0xfff1d8, clay(231, { lumps: 0.5, dents: 2 })));
@@ -263,7 +288,7 @@ function creature({ THREE, kit }, login, scene) {
   }
 
   return {
-    laugh(on) { if (laugh) { laugh.visible = on; grin.visible = !on; } },
+    laugh(on) { if (laugh) { laugh.visible = on && !yawning; grin.visible = !on && !yawning; } },
     update(t) {
       const f = Math.round(t * 12) % LOOP; let s = 1 + 0.018 * wave(f, 2), shut = 1, look = [0, 0], y = 0, lean = 0;
       if (does === 'wave') { right.rotation.z = -0.12 + 0.34 * wave(f, 4); left.rotation.z = 0.06 * wave(f, 2); lean = 0.035 * wave(f, 2, 0.1); if (f === 20 || f === 21) shut = 0.12; }
@@ -326,6 +351,15 @@ function creature({ THREE, kit }, login, scene) {
         const hop = { 14: 0.05, 15: 0.08, 16: 0.03, 19: 0.05, 20: 0.08, 21: 0.03 }[f] ?? 0, tall = { 13: 0.88, 17: 0.86, 18: 0.92, 22: 0.86, 23: 1.04 }[f] ?? 1; dino.position.y = 1.12 + hop; dino.scale.set(1.12 / Math.sqrt(tall), 1.12 * tall, 1.12 / Math.sqrt(tall));
         neck.rotation.z = 0.1 * wave(f, 2); neck.rotation.y = f > 25 && f < 34 ? 0.7 : -0.15; dino.rotation.z = 0.03 * wave(f, 2, 0.2); look = f > 11 && f < 25 ? [-0.05, 0.5] : [0, 0]; if (f === 11 || f === 25) shut = 0.12; lean = 0.03 * wave(f, 1); right.rotation.z = 0.05 * wave(f, 2);
       }
+      if (gape) {                                                       // one long yawn, and a slow blink after it
+        const open = { 4: 0.3, 5: 0.55, 6: 0.8, 21: 0.75, 22: 0.45 }[f] ?? (f > 6 && f < 21 ? 1 + 0.05 * wave(f, 3) : 0); yawning = open > 0; gape.visible = yawning; gape.scale.set(0.75 + 0.25 * open, Math.max(0.01, open), 1); grin.visible = !yawning;
+        shut = f > 5 && f < 22 ? 0.1 : f === 5 || f === 22 || (f > 28 && f < 32) ? 0.5 : 0.85; s = 1 + 0.07 * Math.min(1, open) + 0.012 * wave(f, 1); lean = 0.05 * wave(f, 1); look = [0, f > 22 ? -0.25 : 0];
+      }
+      if (tiles.length) {                                               // SZIE, a puzzled look, a swap, SIZE
+        const q = f < 14 ? 0 : { 14: 0.15, 15: 0.4, 16: 0.65, 17: 0.9 }[f] ?? (f < 34 ? 1 : { 34: 0.65, 35: 0.25 }[f]), k = Math.sin(q * Math.PI), X = (i) => (i - 1.5) * 0.325;
+        tiles.forEach((g, i) => { const swap = i === 1 || i === 2, x = swap ? X(3 - i) + (X(i) - X(3 - i)) * q : X(i); g.position.set(x, 0.17 + (i === 1 ? 0.36 : i === 2 ? 0.05 : 0) * k + ({ 20: 0.06, 21: 0.08, 22: 0.03 }[f] ?? 0), 0.56 + (i === 2 ? 0.13 * k : 0)); g.rotation.set(-0.1, 0, swap ? (i === 1 ? 0.35 : -0.15) * k : 0); });
+        look = f < 14 ? [f < 7 ? -0.2 : 0.2, -0.5] : f < 19 ? [0, -0.3] : [0, 0]; lean = f < 14 ? (f < 7 ? -0.05 : 0.05) : 0; s = { 19: 0.9, 20: 1.07, 21: 1.05, 22: 1.02, 23: 0.92 }[f] ?? s; y = { 20: 0.06, 21: 0.09, 22: 0.05 }[f] ?? 0; if (f === 7 || f === 18) shut = 0.12;
+      }
       if (does === 'peek') {                                          // asleep, one look round, a hopeful bounce, asleep again
         shut = f < 7 || f > 32 ? 0.1 : f === 7 || f === 32 ? 0.5 : f === 19 ? 0.1 : 1;
         look = f < 14 ? [-0.5, 0.1] : f < 19 ? [0.5, 0.1] : [0, 0.15];
@@ -343,7 +377,7 @@ export function build(ctx) {
   const { kit, scene, camera, aspect } = ctx, login = process.env.WHO;
   if (!login) return everybody(ctx);
   const { does } = PEOPLE[login];
-  kit.frame(camera, aspect, { target: [{ umbrella: 0.1, light: 0.16 }[does] ?? 0, does === 'sit' ? 0.78 : 0.91, 0], dir: [0, 0.12, 1], width: 1.96, height: 2.0, fov: 16 });
+  kit.frame(camera, aspect, { target: [{ umbrella: 0.1, light: 0.16 }[does] ?? 0, { sit: 0.78, spell: 0.7 }[does] ?? 0.91, 0], dir: [0, 0.12, 1], width: 1.96, height: 2.0, fov: 16 });
   return creature(ctx, login, scene);
 }
 
