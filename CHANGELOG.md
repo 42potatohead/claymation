@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.7.0 (2026-12-29)
 
 ### Added
 - Letters and numbers in clay, in the sticker box, to spell a name on a creature. Tap them one after another, or type, and they line up on its tummy.
