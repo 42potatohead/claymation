@@ -42,7 +42,7 @@ footer { margin-top: 64px; padding-top: 24px; border-top: 2px solid var(--edge);
 @media (max-width: 520px) { .bar { gap: 0 14px; font-size: 16px; } .bar .home { font-size: 23px; } .bar .wide { display: none; } }
 
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); align-items: start; columns: auto; } .grid .card { margin: 0 0 20px; }   /* row by row, so the most stars come first to the eye too */
-.pinned { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; min-height: 56px; margin: 0 0 32px; padding: 6px 18px; border-radius: 6px; background: var(--ink); color: #fbf5ea; font-weight: 700; text-decoration: none; } .pinned:hover { text-decoration: underline; } .pin { padding: 0 .6em; border-radius: 99px; background: #f0c453; color: #2b2422; font-size: 13px; line-height: 1.7; font-weight: 800; }
+.pinned { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; min-height: 56px; margin: 0 0 32px; padding: 6px 18px; border-radius: 6px; background: var(--ink); color: #fbf5ea; font-weight: 700; text-decoration: none; } .pinned:hover { text-decoration: underline; } .pin { display: inline-block; padding: 0 .6em; border-radius: 99px; background: #f0c453; color: #2b2422; font-size: 13px; line-height: 1.7; font-weight: 800; }
 .lead b { color: var(--ink); font-weight: 700; }
 .card h2:has(.tile) { margin: 0 0 14px; }
 .card h2 .tile, .card h2 .tile:hover { display: flex; align-items: flex-end; min-height: 250px; padding: 22px 24px; font-stretch: 62.5%; font-weight: 900; font-size: clamp(50px, 5.4vw, 76px); line-height: .88; letter-spacing: -.01em; text-wrap: balance; text-decoration: none; }
