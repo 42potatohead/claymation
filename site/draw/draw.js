@@ -10,6 +10,7 @@ import { mend, colourIn, blob } from './mend.js';
 import { SKETCHES } from './sketches.js';
 import { stickerBox } from './stickers.js';
 import { thup, plop, squeak, soundOn, setSound } from './sound.js';
+import { colorFromKey } from './keys.js';
 
 const $ = (s) => document.querySelector(s), doc = document.documentElement;
 const table = $('#table'), canvas = $('#set'), ink = $('#ink'), pen = ink.getContext('2d'), lumps = $('#lumps');
@@ -436,6 +437,7 @@ $('#undo').onclick = undo;
 $('#clear').onclick = () => { lieDown(); busyDrawing(); sheet.length = 0; inked.clear(); wipe(); if (!beings.length) return;
   history = [{ cleared: { who: recipe(), guest: beings.map((b) => Boolean(b.guest)) } }]; for (const b of [...beings]) leave(b); store(); note('A clean sheet. Undo brings them back.'); plop(); if (tall > 3.3) moves.push(dolly(3.3)); refresh(); };
 addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'z' && !e.shiftKey && !e.target.closest('input, dialog')) { e.preventDefault(); undo(); } });
+addEventListener('keydown', (e) => { const name = !open && colorFromKey(e, Object.keys(COLORS)); if (name) { begin(); choose(name); } });
 const soundButton = $('#sound'), nameSound = () => { soundButton.textContent = soundOn() ? 'Mute' : 'Unmute'; };
 soundButton.onclick = () => { setSound(!soundOn()); nameSound(); }; nameSound();
 
