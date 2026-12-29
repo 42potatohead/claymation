@@ -4,7 +4,7 @@
 // After changing pieces.mjs or this file:  npm run made
 import fs from 'node:fs';
 import path from 'node:path';
-import { PIECES } from './pieces.mjs';
+import { PIECES, SHARED } from './pieces.mjs';
 import { site, repo, esc, page } from '../showcase/shell.mjs';
 
 const here = import.meta.dirname;
@@ -15,7 +15,7 @@ const send = `${repo}/issues/new?template=made.yml`;
 const tile = (href, colour, text) => `<h2><a class="media tile ${colour}" href="${href}">${esc(text)}</a></h2>`;
 const votes = process.env.VOTES && fs.existsSync(process.env.VOTES) ? JSON.parse(fs.readFileSync(process.env.VOTES, 'utf8')) : {};
 const starsOf = (p) => votes[p.id]?.stars ?? 0;
-const pieces = PIECES.toSorted((a, b) => starsOf(b) - starsOf(a));      // even ones stay in the order of pieces.mjs
+const pieces = PIECES.toSorted((a, b) => !!b.pin - !!a.pin || starsOf(b) - starsOf(a));      // pinned ones first, and even ones stay in the order of pieces.mjs
 const src = (f) => f.startsWith('https://') ? f : `media/${f}`;
 const face = ({ picture: p }) => {
   if (!p.clip) return `<img src="${src(p.still)}" alt="${esc(p.alt)}" loading="lazy">`;
@@ -26,7 +26,7 @@ const card = (s) => `
   <article class="card" id="${s.id}">
     ${s.picture ? `<a class="media" href="${s.see}" style="aspect-ratio: ${s.picture.aspect}" tabindex="-1">${face(s)}</a>
     <h2><a href="${s.see}">${esc(s.title)}</a></h2>` : tile(s.see, s.colour, s.title)}
-    <p class="by">by <a href="${s.who}">${esc(s.by)}</a></p>
+    <p class="by">by <a href="${s.who}">${esc(s.by)}</a>${s.pin ? `, ${esc(s.pin)} <span class="pin">Pinned</span>` : ''}</p>
     <p class="how">${esc(s.what)}</p>${s.ask ? `
     <p class="how">Made from one sentence: “${esc(s.ask)}”</p>` : ''}
     <div class="actions">${votes[s.id] ? `
@@ -38,6 +38,7 @@ const card = (s) => `
 
 const css = `
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); align-items: start; columns: auto; } .grid .card { margin: 0 0 20px; }   /* row by row, so the most stars come first to the eye too */
+.pinned { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; min-height: 56px; margin: 0 0 32px; padding: 6px 18px; border-radius: 6px; background: var(--ink); color: #fbf5ea; font-weight: 700; text-decoration: none; } .pinned:hover { text-decoration: underline; } .pin { padding: 0 .6em; border-radius: 99px; background: #f0c453; color: #2b2422; font-size: 13px; line-height: 1.7; font-weight: 800; }
 .lead b { color: var(--ink); font-weight: 700; }
 .card h2:has(.tile) { margin: 0 0 14px; }
 .card h2 .tile, .card h2 .tile:hover { display: flex; align-items: flex-end; min-height: 250px; padding: 22px 24px; font-stretch: 62.5%; font-weight: 900; font-size: clamp(50px, 5.4vw, 76px); line-height: .88; letter-spacing: -.01em; text-wrap: balance; text-decoration: none; }
@@ -80,7 +81,8 @@ fs.writeFileSync(path.join(out, 'index.html'), page({
   <header>
     <h1>Made by you</h1>
     <p class="lead">Clay that other people made with claymation. Take an idea, read the code, then make one of your own.${pieces.some((p) => votes[p.id]) ? ' <b>Star the ones you like and they move up.</b> Stars are kept on GitHub: press the 👍 there.' : ''}</p>
-  </header>
+  </header>${SHARED.map((s) => `
+  <a class="pinned" href="${s.see}"><span class="pin">Pinned</span><span>${esc(s.by)} ${esc(s.what)}</span><span aria-hidden="true">→</span></a>`).join('')}
   <div class="grid">${pieces.map(card).join('')}
   <article class="card" id="yours">
     ${tile(send, 'you', 'Yours goes here')}

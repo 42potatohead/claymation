@@ -63,11 +63,11 @@ test('the committed page and the row on the front page are up to date (npm run m
 });
 
 test('the pieces with the most stars come first, and even ones keep the order of the list', () => {
-  const last = PIECES.filter((p) => p.picture).at(-1), given = Object.fromEntries(PIECES.map((p, i) => [p.id, { stars: p === last ? 5 : 0, url: `https://github.com/x#${i}`, comment: i }]));
+  const last = PIECES.filter((p) => p.picture && !p.pin).at(-1), given = Object.fromEntries(PIECES.map((p, i) => [p.id, { stars: p === last ? 5 : 0, url: `https://github.com/x#${i}`, comment: i }]));
   const { page, home } = build({ votes: given });
-  assert.deepEqual([...page.matchAll(/<article class="card" id="([^"]+)"/g)].map((m) => m[1]), [last.id, ...PIECES.filter((p) => p !== last).map((p) => p.id), 'yours']);
+  assert.deepEqual([...page.matchAll(/<article class="card" id="([^"]+)"/g)].map((m) => m[1]), [...PIECES.filter((p) => p.pin), last, ...PIECES.filter((p) => p !== last && !p.pin)].map((p) => p.id).concat('yours'));
   assert.equal([...page.matchAll(/class="give"/g)].length, PIECES.length);
-  assert.ok(home.split('<section id="made">')[1].indexOf(last.see) < home.split('<section id="made">')[1].indexOf(PIECES[0].see)); assert.match(home, /★ 5/);
+  const row = home.split('<section id="made">')[1], unpinned = PIECES.find((p) => p.picture && !p.pin); assert.ok(row.indexOf(last.see) < row.indexOf(unpinned.see)); assert.match(home, /★ 5/);
 });
 
 test('stars: one issue, one comment for each piece, and nobody else can add or count for one', async () => {

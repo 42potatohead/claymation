@@ -2,6 +2,7 @@
 // even it keeps the order here, so put the one to open with first. The first four with a picture go on the front page. Only work that really uses the kit or the skill goes here: open
 // it, and find the kit in its code. Work that was only inspired by claymation, or is still a plan, stays out.
 //   id:      its stars hang on this, so it never changes
+//   pin:     for a maker everybody knows: who they are, in a few words. A pinned piece stays on top, whatever the stars say
 //   front:   its name on the front page, when that should say more than the title
 //   what:    one line on what it is, in our words
 //   by, who: the maker's name and their page
@@ -64,4 +65,9 @@ export const PIECES = [
     see: 'https://github.com/maxproske/clay-stickers', seeLabel: 'See them all', colour: 'butter',
     picture: { still: 'clay-cat.jpg', aspect: '16 / 9', alt: 'A red clay cat with a crown on, both arms up, between four more of itself: in yellow glasses, waving, asleep and worried', yes: 'https://github.com/maxproske/clay-stickers/blob/main/LICENSE' },
   },
+];
+
+// Somebody big who passed claymation on, without making a piece. Pinned in a line above the pieces, with a link to where they did.
+export const SHARED = [
+  { by: 'Three.js', what: 'shared claymation on X', see: 'https://x.com/threejs/status/2137535652090810645' },
 ];
