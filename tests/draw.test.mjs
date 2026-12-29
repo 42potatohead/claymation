@@ -77,6 +77,15 @@ test('a link opens as the same drawing', () => {
   const long = simplify(Array.from({ length: 4000 }, (_, i) => [Math.sin(i) * 2, 1 + Math.cos(i * 1.7)])); assert.ok(long.length <= 255 && decode(encode([{ seed: 1, ops: [{ stroke: long, color: 'sky' }] }])), 'a very long scribble fits');
 });
 
+test('a line can be thin or fat, in its clay, its link and its code', () => {
+  const bar = [[0, 0], [0.1, 0.4], [0.1, 0.8], [0.12, 1.2]], wide = (points, width) => { const d = kit.doodle([{ points, color: 0x3b84cc, width }]); d.pose(); solid(d); const w = d.width; assert.ok(d.eyes.every((e) => e.r < 0.22), 'eyes stay eyes, however fat the line'); d.dispose(); return w; };
+  assert.ok(wide(bar, 0.4) < wide(bar, 1) && wide(bar, 3) > wide(bar, 1) * 2, 'as thick as it was drawn'); assert.equal(wide(ring(0.5), 3), wide(ring(0.5)), 'a filled shape is as big as its outline');
+  const islands = (g) => { const up = Array.from({ length: g.attributes.position.count }, (_, i) => i), top = (i) => { while (up[i] !== i) i = up[i]; return i; }, ix = g.index.array; for (let i = 0; i < ix.length; i += 3) for (const k of [1, 2]) up[top(ix[i])] = top(ix[i + k]); return new Set(Array.from(ix, top)).size; };
+  for (const width of [0.1, 0.2, 0.4]) { const d = kit.doodle([{ points: ring(0.6), color: 0x3b84cc }]); d.add({ points: [[-0.3, 0.2], [0, 0.3], [0.3, 0.2]], width, local: true }); const thin = kit.doodle([{ points: bar, width }]); for (const p of [d.pieces[1], thin.pieces[0]]) assert.equal(islands(p.mesh.geometry), 1, `a line of ${width} is one piece`); d.dispose(); thin.dispose(); }
+  const some = [{ seed: 9, ops: [{ stroke: bar, color: 'sky', width: 2.5 }, { stroke: [[0, 0.5], [0.4, 0.7]], color: 'leaf' }] }], back = decode(encode(some));
+  assert.deepEqual(back[0].ops.map((o) => [o.width, o.color]), [[2.5, 'sky'], [undefined, 'leaf']]); assert.equal(encode(back), encode(some)); assert.equal(sceneCode(some).match(/width: 2\.5/g).length, 1);
+});
+
 test('a mangled link is no drawing, not a broken one', () => {
   const good = encode(who);
   for (const bad of ['', 'films', 'install', '2', '1abcdefgh', '2!!', '<script>', good.slice(0, 40), `${good}AAAA`, '2AAAAAAAAAAAA', good.replace(/^2/, '3')]) { const w = decode(bad); if (w) for (const { ops } of w) assert.ok(ops[0].stroke.length > 1, bad); }
