@@ -184,11 +184,13 @@ Your agent makes its films without a browser or a screen, and three.js 0.162 is 
 <a href="https://github.com/webdevsamran" title="webdevsamran: Keys 1 to 8 pick the clay colour on the front page"><img src="gallery/people/webdevsamran.png" width="56" alt="webdevsamran: Keys 1 to 8 pick the clay colour on the front page"></a>
 <a href="https://github.com/judelahage" title="judelahage: A clay film in one lesson, for a classroom"><img src="gallery/people/judelahage.png" width="56" alt="judelahage: A clay film in one lesson, for a classroom"></a>
 <a href="https://github.com/MikeFTV" title="MikeFTV: Draw one for me knows a dinosaur"><img src="gallery/people/MikeFTV.png" width="56" alt="MikeFTV: Draw one for me knows a dinosaur"></a>
+<a href="https://github.com/volkan-creator" title="volkan-creator: P pauses Pad Hop, and creatures left alone yawn"><img src="gallery/people/volkan-creator.png" width="56" alt="volkan-creator: P pauses Pad Hop, and creatures left alone yawn"></a>
+<a href="https://github.com/sarthakshetty94" title="sarthakshetty94: A misspelt option gets the right one suggested"><img src="gallery/people/sarthakshetty94.png" width="56" alt="sarthakshetty94: A misspelt option gets the right one suggested"></a>
 <a href="https://github.com/imanhaikal" title="imanhaikal: Pad Hop runs with storage blocked"><img src="gallery/people/imanhaikal.png" width="56" alt="imanhaikal: Pad Hop runs with storage blocked"></a>
 <a href="https://github.com/fournarin/claymation/labels/good%20first%20issue" title="You? Pick something small"><img src="gallery/people/you.svg" width="56" alt="You? Pick something small"></a>
 </p>
 
-<p align="center"><img src="gallery/people/everyone.webp" width="830" alt="A group photo in clay: 15 creatures squeezed together on a green hill, hopping and laughing under confetti, each holding something from what they did, with a plain lump of clay among them"></p>
+<p align="center"><img src="gallery/people/everyone.webp" width="830" alt="A group photo in clay: 17 creatures squeezed together on a green hill, hopping and laughing under confetti, each holding something from what they did, with a plain lump of clay among them"></p>
 
 <details>
 <summary><b>Who is who, and what they did</b></summary>
@@ -208,6 +210,8 @@ Your agent makes its films without a browser or a screen, and three.js 0.162 is 
 <img src="gallery/people/webdevsamran-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/webdevsamran"><b>webdevsamran</b></a>: Keys 1 to 8 pick the clay colour on the front page <a href="https://github.com/fournarin/claymation/pull/92">#92</a><br>
 <img src="gallery/people/judelahage-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/judelahage"><b>judelahage</b></a>: A clay film in one lesson, for a classroom <a href="https://github.com/fournarin/claymation/pull/95">#95</a><br>
 <img src="gallery/people/MikeFTV-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/MikeFTV"><b>MikeFTV</b></a>: Draw one for me knows a dinosaur <a href="https://github.com/fournarin/claymation/pull/99">#99</a><br>
+<img src="gallery/people/volkan-creator-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/volkan-creator"><b>volkan-creator</b></a>: P pauses Pad Hop, and creatures left alone yawn <a href="https://github.com/fournarin/claymation/pull/113">#113</a> <a href="https://github.com/fournarin/claymation/pull/114">#114</a><br>
+<img src="gallery/people/sarthakshetty94-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/sarthakshetty94"><b>sarthakshetty94</b></a>: A misspelt option gets the right one suggested <a href="https://github.com/fournarin/claymation/pull/116">#116</a><br>
 <a href="https://github.com/imanhaikal"><b>imanhaikal</b></a>: Pad Hop runs with storage blocked <a href="https://github.com/fournarin/claymation/pull/65">#65</a>
 
 </details>
