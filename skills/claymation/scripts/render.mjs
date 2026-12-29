@@ -54,8 +54,38 @@ process.on('warning', (w) => { if (w.code !== 'MODULE_TYPELESS_PACKAGE_JSON') fo
 
 const args = process.argv.slice(2);
 if (!args[0] || args.includes('--help')) { console.log(fs.readFileSync(new URL(import.meta.url)).toString().split('\n').slice(1).filter((l, i, a) => a.slice(0, i + 1).every((m) => m.startsWith('//'))).map((l) => l.replace(/^\/\/ ?/, '')).join('\n')); process.exit(0); }
-const opt = (name, def) => { const i = args.indexOf('--' + name); return i < 0 ? def : (args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : true); };
-const hasOpt = (name) => args.includes('--' + name);
+// Every option render.mjs understands. A misspelled one used to be quietly ignored, so
+// --szie 4k rendered at the normal size and --sill 1 rendered a whole video; now it stops.
+const KNOWN_OPTS = ['help', 'serve', 'still', 'sheet', 'mp4', 'webp', 'gif', 'gif-width', 'width', 'out', 'size',
+  'seconds', 'fps', 'light', 'nolens', 'grain', 'ss', 'frames', 'workers', 'stats', 'crop', 'loopcheck',
+  'clear', 'fast', 'watch', 'glb', 'obj', 'at', 'set', 'scale'];
+const editDistance = (a, b) => {
+  const row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = row[0]; row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const cur = row[j];
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+  }
+  return row[b.length];
+};
+for (const arg of args) {
+  if (!arg.startsWith('--')) continue; // the scene path, and values like -1 or 1280x720
+  const name = arg.slice(2).split('=', 1)[0];
+  if (KNOWN_OPTS.includes(name)) continue;
+  const near = KNOWN_OPTS.map((k) => [editDistance(name, k), k]).filter(([d]) => d <= 2).sort((a, b) => a[0] - b[0])[0];
+  console.error(`Unknown option --${name}.${near ? ` Did you mean --${near[1]}?` : ''}`);
+  process.exit(1);
+}
+const opt = (name, def) => {
+  const eq = args.find((a) => a.startsWith('--' + name + '='));
+  if (eq) return eq.slice(name.length + 3);
+  const i = args.indexOf('--' + name);
+  return i < 0 ? def : (args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : true);
+};
+const hasOpt = (name) => args.includes('--' + name) || args.some((a) => a.startsWith('--' + name + '='));
 const serveMode = hasOpt('serve');
 const watchMode = hasOpt('watch');
 const fastPng = hasOpt('fast');
