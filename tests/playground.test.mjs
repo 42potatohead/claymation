@@ -100,6 +100,32 @@ test('the frame buttons have names, pause first and wrap round the ends', () => 
   assert.deepEqual(step(0, -1), ['pause', 23], 'before the start is the end');
 });
 
+test('Space toggles playback and comma and period step only when no control has focus', () => {
+  const js = read('site/playground/playground.js');
+  const body = js.match(/function playbackKey\(e\) \{([\s\S]*?)\n\}/)[1];
+  const handle = new Function('e', 'document', '$', 'stepFrame', body);
+  const page = { body: {} }, preview = { body: {} };
+  const press = (key, extra = {}, doc = page) => {
+    const did = [];
+    handle({
+      key, code: key === ' ' ? 'Space' : '', target: doc.body, currentTarget: doc, ...extra,
+      preventDefault: () => did.push('prevent'), stopPropagation: () => did.push('stop'),
+    }, page, (id) => ({ click: () => did.push(id) }), (by) => did.push(by));
+    return did;
+  };
+  for (const [key, action] of [[' ', 'play'], [',', -1], ['.', 1]]) {
+    assert.deepEqual(press(key), [action, 'prevent']);
+    assert.deepEqual(press(key, { target: {} }), [], 'a focused control keeps its keys');
+    for (const flag of ['ctrlKey', 'metaKey', 'altKey', 'shiftKey', 'isComposing', 'defaultPrevented']) {
+      assert.deepEqual(press(key, { [flag]: true }), [], flag);
+    }
+  }
+  assert.deepEqual(press(' ', {}, preview), ['stop', 'play', 'prevent']);
+  assert.deepEqual(press(' ', { shiftKey: true }, preview), ['stop']);
+  assert.deepEqual(press(' ', { repeat: true }), ['prevent']);
+  assert.deepEqual(press('s'), []);
+});
+
 test('a double click puts the divider back in the middle', () => {
   assert.match(read('site/playground/playground.js'), /\$\('splitter'\)\.ondblclick = \(\) => split\(50\);/);
 });
