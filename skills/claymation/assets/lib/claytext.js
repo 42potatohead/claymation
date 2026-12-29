@@ -5,7 +5,7 @@
 //   logo(svgPathData, 0x5aa9e6, { size: 1.2 })               any SVG path (a logo, an icon, another script) as a slab
 //   textShape() and logoShape() give the distance functions instead of meshes, to blend into other pieces.
 //
-// Letters come from a small built-in stroke font (A to Z, 0 to 9, common punctuation and $ € £ ¥, lower case is
+// Letters come from a small built-in stroke font (A to Z, 0 to 9, common punctuation and $ € £ ¥ @ % =, lower case is
 // drawn as upper case). Each stroke is a centreline, so the same font gives a rolled coil or a flat slab. Any other
 // letter, such as Thai, an accented capital or Japanese, is traced in the browser from whatever font the machine
 // shows it in, so its details differ from one machine to the next. A brand mark or a hand-lettered word goes through
