@@ -8,7 +8,7 @@
 export const SHY = { imanhaikal: { did: 'Pad Hop runs with storage blocked', pr: [65] } };
 export const PEOPLE = {
   fournarin: { color: 0xdf3b2c, ears: 'cat', does: 'wave', did: 'Started it' },
-  flaviomartil: { color: 0x55a63a, ears: 'frog', does: 'umbrella', thing: 0xe2452f, did: 'The sounds in Pad Hop, the rainy light, and creatures that nod', pr: [13, 14, 91] },
+  flaviomartil: { color: 0x55a63a, ears: 'frog', does: 'umbrella', thing: 0xe2452f, did: 'Pad Hop sounds, rainy light, nodding creatures, Indonesian gift page, a lesson for ages 12+', pr: [13, 14, 91, 100, 131] },
   'Song-d-s': { color: 0x2f8fdc, ears: 'none', does: 'cheer', thing: 0xf7b92b, did: 'Pad Hop tells you your best score right', pr: [48] },
   MalcolmChen97: { color: 0x9a5bd0, ears: 'round', does: 'light', thing: 0xffcf2e, did: 'A wrong light says so instead of a black picture', pr: [57] },
   yuvvalhushcoder: { color: 0xf08a24, ears: 'long', does: 'sit', thing: 0xf3dfbd, did: 'The page you get for a wrong link', pr: [61] },
