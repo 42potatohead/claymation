@@ -157,7 +157,8 @@
 <script>
   // The words and links work without the clay. If it can't be drawn, say so instead of leaving dead buttons.
   function noClay(why) {
-    if (!sessionStorage.getItem('again')) { sessionStorage.setItem('again', '1'); return location.reload(); }     // once by itself: most of the time that is all it takes
+    let again = null; try { again = sessionStorage.getItem('again'); } catch { /* blocked storage never reloads itself */ }
+    if (!again) { try { sessionStorage.setItem('again', '1'); } catch { /* blocked storage */ } return location.reload(); }     // once by itself: most of the time that is all it takes
     document.documentElement.classList.add('broken'); const p = document.querySelector('.say .what'), b = document.createElement('button'); p.textContent = why; b.textContent = 'Reload'; b.className = 'again'; b.onclick = () => location.reload(); p.append(' ', b); }
 </script>
 <script type="module" src="made/alive.js"></script>
