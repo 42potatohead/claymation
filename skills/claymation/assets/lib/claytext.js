@@ -5,7 +5,7 @@
 //   logo(svgPathData, 0x5aa9e6, { size: 1.2 })               any SVG path (a logo, an icon, another script) as a slab
 //   textShape() and logoShape() give the distance functions instead of meshes, to blend into other pieces.
 //
-// Letters come from a small built-in stroke font (A to Z, 0 to 9, common punctuation and $ € £ ¥, lower case is
+// Letters come from a small built-in stroke font (A to Z, 0 to 9, common punctuation and $ € £ ¥ @ % =, lower case is
 // drawn as upper case). Each stroke is a centreline, so the same font gives a rolled coil or a flat slab. Any other
 // letter, such as Thai, an accented capital or Japanese, is traced in the browser from whatever font the machine
 // shows it in, so its details differ from one machine to the next. A brand mark or a hand-lettered word goes through
@@ -90,6 +90,9 @@ export const GLYPHS = {
   '¥': [0.66, [[[0, 1], [0.33, 0.52], [0.66, 1]], [[0.33, 0.52], [0.33, 0]], [[0.04, 0.48], [0.62, 0.48]], [[0.04, 0.23], [0.62, 0.23]]]],
   '(': [0.18, [arc(0.5, 0.5, 0.5, 0.62, 145, 215)]],
   ')': [0.18, [arc(-0.32, 0.5, 0.5, 0.62, 35, -35)]],
+  '=': [0.64, [[[0, 0.26], [0.64, 0.26]], [[0, 0.66], [0.64, 0.66]]]],
+  '%': [1.04, [[[0.3, 0], [0.74, 1]], arc(0.16, 0.82, 0.16, 0.16, 90, 450), arc(0.88, 0.18, 0.16, 0.16, -90, 270)]],
+  '@': [1, [arc(0.5, 0.5, 0.5, 0.5, 0, 290), arc(0.5, 0.5, 0.2, 0.2, 0, 360), arc(0.85, 0.5, 0.15, 0.22, 180, 360)]],
 };
 
 // ---------------------------------------------------------------------------------------------------------------
