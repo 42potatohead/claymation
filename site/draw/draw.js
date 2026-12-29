@@ -13,6 +13,10 @@ import { thup, plop, squeak, soundOn, setSound } from './sound.js';
 import { colorFromKey } from './keys.js';
 
 const $ = (s) => document.querySelector(s), doc = document.documentElement;
+// Storage can be blocked outright. Drawing, hints and Keep it must survive that (#39).
+const storeGet = (k) => { try { return sessionStorage.getItem(k); } catch { return null; } };
+const storeSet = (k, v) => { try { sessionStorage.setItem(k, v); } catch { /* blocked storage: the drawing lives in the address */ } };
+const storeDel = (k) => { try { sessionStorage.removeItem(k); } catch { /* blocked storage */ } };
 const table = $('#table'), canvas = $('#set'), ink = $('#ink'), pen = ink.getContext('2d'), lumps = $('#lumps');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const css = (c) => '#' + COLORS[c].toString(16).padStart(6, '0');
@@ -443,7 +447,7 @@ soundButton.onclick = () => { setSound(!soundOn()); nameSound(); }; nameSound();
 
 const recipe = () => beings.map(({ seed, ops }) => ({ seed, ops }));
 let keeper = null;                                   // keep.js, once it is here
-const store = () => { const who = recipe(); keeper?.drawnOn(); history.length = min(history.length, 200); window.history.replaceState(null, '', who.length ? '#' + encode(who) : location.pathname + location.search); sessionStorage.setItem('mine', location.hash); $('#keep').disabled = !who.length; $('#clear').disabled = !who.length; $('#undo').disabled = !history.length; tell(); };
+const store = () => { const who = recipe(); keeper?.drawnOn(); history.length = min(history.length, 200); window.history.replaceState(null, '', who.length ? '#' + encode(who) : location.pathname + location.search); storeSet('mine', location.hash); $('#keep').disabled = !who.length; $('#clear').disabled = !who.length; $('#undo').disabled = !history.length; tell(); };
 const HINTS = ['Your turn. Draw anything.', 'Pull its head. Poke its tummy.', 'Give it legs, or draw it a friend.', ''];
 let noting = 0; const note = (t) => { clearTimeout(noting); $('#hint').textContent = t; say(t); noting = setTimeout(() => { noting = 0; tell(); }, 6000); };
 // Who leads the film: the last one drawn, unless it is a small thing beside somebody big. A link keeps the order it was sent with.
@@ -496,9 +500,9 @@ for (const v of document.querySelectorAll('.films video')) films.observe(v);
 const cat = () => { const wide = canvas.clientWidth > canvas.clientHeight, x = wide ? 1.35 : 0.62, h = wide ? 1.4 : 1.02, path = $('#sketch path'), l = path.getTotalLength(); return Array.from({ length: 140 }, (_, i) => path.getPointAtLength(l * i / 139)).map((p) => [x + (p.x - 50) / 100 * h, (97 - p.y) / 100 * h]); };
 size(); choose(color, true);
 const [drawnBy, place, words] = location.hash.slice(1).split('.'), shared = decode(drawnBy), given = shared && place && { place, words: decodeURIComponent(words ?? '') };
-if (shared) { shared.forEach((w) => birth(w.ops, { seed: w.seed, quick: true })); fit(); begin(); store(); for (const b of beings) b.life.play('wave'); if (sessionStorage.getItem('mine') !== location.hash) note('Somebody made this for you. Draw one back.'); }
+if (shared) { shared.forEach((w) => birth(w.ops, { seed: w.seed, quick: true })); fit(); begin(); store(); for (const b of beings) b.life.play('wave'); if (storeGet('mine') !== location.hash) note('Somebody made this for you. Draw one back.'); }
 else Promise.race([$('#sketch path').getAnimations?.()[0]?.finished, new Promise((r) => setTimeout(r, 1600))]).then(() => { if ($('#sketch') && !recipe().some((w) => w.seed === 46)) { birth([{ stroke: simplify(cat(), 0.004), color: 'tomato' }], { seed: 46 }).guest = true; $('#keep').disabled = false; if (!chosen) choose('sky', true); } });
-layPalette(); doc.classList.add('live'); sessionStorage.removeItem('again'); tell(); if (calm.matches) { for (const b of beings) b.life.step(); refresh(); }
+layPalette(); doc.classList.add('live'); storeDel('again'); tell(); if (calm.matches) { for (const b of beings) b.life.step(); refresh(); }
 addEventListener('hashchange', () => { sculptOn(); const w = decode(location.hash.slice(1).split('.')[0]); if (w) { [...beings].forEach(leave); w.forEach((q) => birth(q.ops, { seed: q.seed, quick: true })); refresh(); } });
 
 // A graphics card short of memory can drop the whole table. The browser mostly gives it back; if not, start again: the drawing is in the address.
