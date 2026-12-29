@@ -55,9 +55,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node site/made/votes.mjs votes.json
-      - name: Look up the stars, npm and the tests for the README's pictures
+      - name: Look up npm and the tests for the README's pictures
         if: steps.pages.outputs.on == 'true' && github.repository == 'fournarin/claymation'
-        continue-on-error: true     # without them the pictures show the last facts kept in the repo, with their date
+        continue-on-error: true     # without them the pictures make no claim
         env:
           GH_TOKEN: ${{ github.token }}
         run: node site/proof/facts.mjs facts.json

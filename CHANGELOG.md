@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Added
-- The README shows the version on npm, whether the tests pass and how the stars came. The site draws these pictures again whenever it is published, and every 6 hours.
+- The README shows the version on npm and whether the tests pass. The site draws these pictures again whenever it is published, and every 6 hours.
 - [Made by you](https://fournarin.github.io/claymation/made/), a page of things other people made with claymation. Each piece names its maker and links to the original, and pictures come straight from their makers' own pages. A few open the front page and the README too. Send yours with the "Show something you made" form.
 - `render.mjs --watch` draws a still again every time you save the scene, `--serve` keeps a renderer warm and takes scenes as lines of JSON, and `--fast` skips the PNG compression. By samccone (#84).
 - `op.noise()` adds lumps to a shape without slowing the sculpting down. By samccone (#84).

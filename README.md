@@ -235,10 +235,4 @@ Once it's merged you're in the photo too, as a clay creature with something from
 
 Some of it needs no setup at all, like [a translation](CONTRIBUTING.md#something-small). The rest is in [CONTRIBUTING.md](CONTRIBUTING.md). Not sure about something, or want to talk an idea over? [Ask here](https://github.com/fournarin/claymation/discussions).
 
-## So far
-
-<p align="center"><a href="https://github.com/fournarin/claymation/stargazers"><picture><source media="(prefers-color-scheme: dark)" srcset="https://fournarin.github.io/claymation/proof/stars-dark.svg"><img src="https://fournarin.github.io/claymation/proof/stars-light.svg" width="830" alt="The number of stars on GitHub and the line of how they came: almost flat from 11 December 2026, then straight up after claymation was number one on Hacker News on 28 December"></picture></a></p>
-
-Every change is in the [changelog](CHANGELOG.md), and finished versions are under [releases](https://github.com/fournarin/claymation/releases).
-
-[MIT licence](LICENSE).
+Every change is in the [changelog](CHANGELOG.md), and finished versions are under [releases](https://github.com/fournarin/claymation/releases). [MIT licence](LICENSE).
