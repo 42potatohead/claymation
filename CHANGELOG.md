@@ -7,7 +7,7 @@
 - `op.noise()` adds lumps to a shape without slowing the sculpting down. By samccone (#84).
 - A `candle` light: warm, dim and low, for bedtime scenes. By ruchipotamsetti (#121).
 - Clay creatures yawn when nothing is going on, by volkan-creator (#114), and nod, by flaviomartil (#91). `life.play('yawn')` and `life.play('nod')` ask for it.
-- The docs list everything a creature can do, by devkappiushon (#73), and show the kit in Vue, by AbdulJAbbarMahar (#76).
+- The docs list everything a creature can do, by devkappiushon (#73), and show the kit in Vue, by AbdulJAbbarMahar (#76), and Svelte, by AyushX1602 (#132).
 
 ### Changed
 - Sculpting and rendering are much faster: shapes made of `kit.sd` and `kit.op` are compiled to WebAssembly. On an M1 Max a still takes about half a second where it took over two. By samccone (#84).
@@ -23,7 +23,7 @@
 - Esc closes the sticker box. By zeyadsleem (#117).
 - The front page remembers Mute. By VSK-18 (#78).
 - The playground steps one frame back or forward, by hansliu-dev (#80), has keys for play, pause and frames, by CabbageCannon (#119), and a Clear button for its console, by arry043 (#127).
-- Home and End move the playground's divider all the way, and screen readers hear where it is, by jay23606 (#71). Double click it to put it back in the middle, by VSK-18 (#83).
+- Double click the playground's divider to put it back in the middle. By VSK-18 (#83).
 - P pauses Pad Hop. By volkan-creator (#113).
 - [A one page activity for a classroom](https://github.com/fournarin/claymation/blob/main/docs/classroom.md). By judelahage (#95).
 - On a phone, saving a film or copying its link brings the answer into view. It used to come up below the edge of the card.
@@ -38,6 +38,7 @@
 - `render.mjs --clear` leaves out the paper behind a scene, so a still or a WebP is see-through round the clay. The title of the README is made with it, from `scripts/title.js`.
 - Show it to others, in the Keep it card, copies your drawing's link ready to paste and points to the thread where people post theirs. The bottom of the front page links there too.
 - Everybody who helps gets a clay creature in the README. `scripts/people.js` makes them.
+- Home and End move the playground's divider all the way, and screen readers hear where it is. By jay23606 (#71).
 - A broken link on the site ends on a page of its own, with a squashed lump of clay and the way back to drawing. By yuvvalhushcoder (#61).
 
 ### Changed
