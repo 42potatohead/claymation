@@ -27,7 +27,7 @@ export const PIECES = [
     id: 'blue', title: 'A blue one, arms in the air', by: 'Mark Pesce', who: 'https://www.linkedin.com/in/markpesce/', pin: 'who co-created VRML', post: true,
     what: 'Big eyes, pink cheeks and a loop on its head, waving both arms.',
     see: 'https://www.linkedin.com/feed/update/urn:li:share:7543446460483428352/', seeLabel: 'Watch it on LinkedIn', colour: 'sea',
-    embed: { url: 'https://www.linkedin.com/embed/feed/update/urn:li:share:7543446460483428352', top: 325, aspect: '6 / 5', alt: 'A round blue clay creature with big eyes, pink cheeks and a loop on its head, swinging its arms' },
+    embed: { url: 'https://www.linkedin.com/embed/feed/update/urn:li:share:7543446460483428352', top: 292, aspect: '1', alt: 'A round blue clay creature with big eyes, pink cheeks and a loop on its head, swinging its arms' },
   },
   {
     id: 'clayhack', title: 'ClayHack', front: 'ClayHack, all of NetHack in clay', by: 'Alex Melton', who: 'https://github.com/ammelto',
