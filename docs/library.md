@@ -208,7 +208,7 @@ skills/claymation/
                            sculptor), claypost.js (lens), claystage.js (one stage for the browser and the
                            headless renderer), claytext.js (letters and logos), claydoodle.js and clayalive.js
                            (a drawn line becomes a creature, and acts), clayexport.js (GLB and OBJ)
-  assets/scenes/           bunny.js (the shortest), starter.js, doodle.js (the front page's drawings) and five worked scenes
+  assets/scenes/           ball.js (the shortest), bunny.js, starter.js, doodle.js (the front page's drawings) and five worked scenes
   assets/games/pad-hop/    a complete game: pure rules, clay view, HTML input and HUD
   assets/pages/landing/    a landing page with a live clay hero that blends into the page
   assets/stage/            mountStage() for any page, and a full-window viewer

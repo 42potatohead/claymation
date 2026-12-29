@@ -14,9 +14,9 @@ export function build({ kit, scene, camera, aspect }) {
 
   kit.frame(camera, aspect, { target: [0, 0.9, 0], dir: [0.12, 0.25, 1], width: 2.4, height: 2.4 });
 
-  // Resting at y = 0 so kit.squash scales from the floor, with extra box margin for the hand-sculpted surface.
-  const shape = sd.sphere(0, radius, 0, radius);
-  const ball = piece(shape, [-0.6, -0.1, -0.6, 0.6, 1.0, 0.6], 0xe85d4a, { material: { hand: 1 } });
+  // The ball rests on y = 0, so kit.squash presses it onto the floor. The box it is made in has a little room to spare.
+  const shape = sd.sphere(0, radius, 0, radius), side = radius + 0.18;
+  const ball = piece(shape, [-side, -0.1, -side, side, radius * 2 + 0.16, side], 0xe85d4a, { material: { hand: 1 } });
   scene.add(ball);
 
   // Called twelve times a second: anticipates, stretches up, falls, squashes on landing and settles.
