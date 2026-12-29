@@ -1,27 +1,34 @@
 # Changelog
 
-## Unreleased
+## 1.6.0 (2026-12-29)
 
 ### Added
-- [Made by you](https://fournarin.github.io/claymation/made/), a page of things other people made with claymation. Each piece names its maker and links to the original, and pictures come straight from their makers' own pages. A few open the front page and the README too. Send yours with the "Show something you made" form.
 - `render.mjs --watch` draws a still again every time you save the scene, `--serve` keeps a renderer warm and takes scenes as lines of JSON, and `--fast` skips the PNG compression. By samccone (#84).
 - `op.noise()` adds lumps to a shape without slowing the sculpting down. By samccone (#84).
-- Keys 1 to 8 pick the clay colour on the front page. By webdevsamran (#92).
-- The playground steps one frame back or forward. By hansliu-dev (#80).
-- Home and End move the playground's divider all the way, and screen readers hear where it is. By jay23606 (#71).
-- Double click the playground's divider to put it back in the middle. By VSK-18 (#83).
+- A `candle` light: warm, dim and low, for bedtime scenes. By ruchipotamsetti (#121).
+- Clay creatures yawn when nothing is going on, by volkan-creator (#114), and nod, by flaviomartil (#91). `life.play('yawn')` and `life.play('nod')` ask for it.
 - The docs list everything a creature can do, by devkappiushon (#73), and show the kit in Vue, by AbdulJAbbarMahar (#76).
-- Clay creatures can nod, and do it on their own now and then. By flaviomartil (#91).
 
 ### Changed
-- On a phone, saving a film or copying its link brings the answer into view. It used to come up below the edge of the card.
-- The site's menu shows how many stars the repo has. The number is written in when the site is published, so your browser asks nobody.
 - Sculpting and rendering are much faster: shapes made of `kit.sd` and `kit.op` are compiled to WebAssembly. On an M1 Max a still takes about half a second where it took over two. By samccone (#84).
+- A video no longer leaves a folder of PNG frames beside it. Add `--frames` to get the folder. By samccone (#84).
 
 ### Fixed
-- `render.mjs` stops on a misspelled option (`Unknown option --szie. Did you mean --size?`) instead of quietly ignoring it and rendering the wrong thing.
-- The little clay face in the browser tab was cut short on every page but the front one.
+- `render.mjs` stops on a misspelled option (`Unknown option --szie. Did you mean --size?`) instead of quietly ignoring it and rendering the wrong thing. By sarthakshetty94 (#116).
+
+### On the site
+- [Made by you](https://fournarin.github.io/claymation/made/), a page of things other people made with claymation. Each piece names its maker and links to the original, and pictures come straight from their makers' own pages. A few open the front page and the README too. Send yours with the "Show something you made" form.
+- Draw one for me can draw a dinosaur. By MikeFTV (#99).
+- Keys 1 to 8 pick the clay colour on the front page. By webdevsamran (#92).
+- Esc closes the sticker box. By zeyadsleem (#117).
 - The front page remembers Mute. By VSK-18 (#78).
+- The playground steps one frame back or forward, by hansliu-dev (#80), has keys for play, pause and frames, by CabbageCannon (#119), and a Clear button for its console, by arry043 (#127).
+- Home and End move the playground's divider all the way, and screen readers hear where it is, by jay23606 (#71). Double click it to put it back in the middle, by VSK-18 (#83).
+- P pauses Pad Hop. By volkan-creator (#113).
+- [A one page activity for a classroom](https://github.com/fournarin/claymation/blob/main/docs/classroom.md). By judelahage (#95).
+- On a phone, saving a film or copying its link brings the answer into view. It used to come up below the edge of the card.
+- The menu shows how many stars the repo has. The number is written in when the site is published, so your browser asks nobody.
+- The little clay face in the browser tab was cut short on every page but the front one.
 
 ## 1.5.0 (2026-12-29)
 
