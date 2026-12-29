@@ -1,0 +1,30 @@
+name: Show something you made
+description: A film, page, game or still made with claymation, for the page of things people made.
+title: "Made with claymation: "
+body:
+  - type: input
+    id: link
+    attributes:
+      label: Where is it?
+      description: A page, a repository, a post or a video. No link? Drop a picture or a clip in the next box.
+  - type: textarea
+    id: what
+    attributes:
+      label: What is it?
+      description: A line or two. If you made it from a sentence, paste the sentence too.
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: What name should be on it?
+      description: Your GitHub name if you leave this empty.
+  - type: dropdown
+    id: picture
+    attributes:
+      label: May we show a picture or clip of it on the claymation site?
+      options:
+        - "Yes, with my name and a link"
+        - "No, a link only"
+    validations:
+      required: true

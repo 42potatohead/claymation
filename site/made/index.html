@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Made by you: things people made with claymation</title>
+  <meta name="description" content="Films, games, stickers and web pages that people made in clay with claymation, each with its maker and a link to the original.">
+  <link rel="canonical" href="https://fournarin.github.io/claymation/made/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Made by you: things people made with claymation">
+  <meta property="og:description" content="Films, games, stickers and web pages that people made in clay with claymation, each with its maker and a link to the original.">
+  <meta property="og:url" content="https://fournarin.github.io/claymation/made/">
+  <meta property="og:image" content="https://fournarin.github.io/claymation/gallery/social-preview.jpg">
+  
+  <meta name="twitter:card" content="summary_large_image">
+  <style>
+@font-face { font-family: Archivo; src: url(../draw/fonts/archivo.woff2) format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+:root { --paper: #f3e7d3; --edge: #e6d7be; --ink: #2b2422; --soft: #6d5f57; --side: 24px; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 500 17px/1.5 Archivo, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+a, button { color: inherit; font: inherit; } button { background: none; border: 0; padding: 0; cursor: pointer; } a { text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
+.bar { display: flex; align-items: center; gap: 4px 28px; flex-wrap: wrap; padding: 18px var(--side); font-weight: 700; }
+.bar a { min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; } .bar a:hover, .bar [aria-current] { text-decoration: underline; text-decoration-thickness: 2px; }
+.bar .home { font-weight: 900; font-stretch: 75%; font-size: 25px; margin-right: auto; }
+main { max-width: 1360px; margin: 0 auto; padding: 0 var(--side) 64px; }
+h1, .part { font-stretch: 62.5%; font-weight: 900; line-height: .92; letter-spacing: -.01em; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(56px, 9vw, 132px); padding: 40px 0 20px; } .part { font-size: clamp(38px, 5vw, 68px); padding-top: 72px; }
+.lead, .legend { max-width: 58ch; color: var(--soft); margin: 0 0 24px; } .lead { font-size: 19px; } .legend { margin: 12px 0 32px; }
+.install { display: flex; background: #fffaf0; border-radius: 10px; overflow: hidden; max-width: 560px; }
+.install code { flex: 1; min-width: 0; padding: 14px 16px; font: 600 15px/1.5 ui-monospace, "SF Mono", Menlo, monospace; overflow-wrap: anywhere; }
+.install button { flex: none; min-width: 84px; font-weight: 800; background: var(--ink); color: #fbf5ea; }
+.grid { columns: 3 330px; column-gap: 24px; }
+.card { break-inside: avoid; margin: 0 0 44px; scroll-margin-top: 20px; }
+.media { display: block; background: var(--edge); border-radius: 6px; overflow: hidden; }
+.media video, .media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.card h2 { margin: 14px 0 0; font-size: 19px; font-weight: 700; line-height: 1.38; text-wrap: pretty; } .card h2 a { text-decoration: none; } .card h2 a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+.how, .off { margin: 6px 0 0; font-size: 15px; line-height: 1.45; color: var(--soft); }
+.actions { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 4px 0 0; font-size: 15px; font-weight: 700; } .actions a, .actions button { min-height: 44px; display: inline-flex; align-items: center; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .25em; text-decoration-color: #2b242244; } .actions :hover { text-decoration-color: currentColor; }
+.single { max-width: 860px; } .single .card { margin: 0; } .single .card h2 { font-size: 26px; } .single .media.tall { max-width: 440px; }
+footer { margin-top: 64px; padding-top: 24px; border-top: 2px solid var(--edge); color: var(--soft); max-width: none; }
+@media (max-width: 520px) { .bar { gap: 0 14px; font-size: 16px; } .bar .home { font-size: 23px; } .bar .wide { display: none; } }
+
+.card h2:has(.tile) { margin: 0 0 14px; }
+.card h2 .tile, .card h2 .tile:hover { display: flex; align-items: flex-end; min-height: 250px; padding: 22px 24px; font-stretch: 62.5%; font-weight: 900; font-size: clamp(50px, 5.4vw, 76px); line-height: .88; letter-spacing: -.01em; text-wrap: balance; text-decoration: none; }
+.sea { background: #a9d3dc; } .butter { background: #f0c453; } .night { background: #2f3350; color: #ffd48a; } .lilac { background: #c9bce6; } .leaf { background: #9fc37a; } .you { background: #d8452e; color: #fff6ea; }
+.media { transition: transform .25s; } a.media:hover { transform: rotate(-.6deg) scale(1.01); }
+.card h2 { font-size: 22px; line-height: 1.25; } .by { margin: 2px 0 0; font-weight: 700; } .by a { text-decoration-thickness: 2px; text-decoration-color: #2b242244; } .by a:hover { text-decoration-color: currentColor; }
+@media (prefers-reduced-motion: reduce) { .media { transition: none; } a.media:hover { transform: none; } }
+</style>
+</head>
+<body>
+<nav class="bar" aria-label="Site"><a class="home" href="../">claymation</a><a href="../showcase/">Films</a><a href="./" aria-current="page">Made by you</a><a class="wide" href="../playground/">Playground</a><a href="https://github.com/fournarin/claymation">GitHub</a></nav>
+<main>
+
+  <header>
+    <h1>Made by you</h1>
+    <p class="lead">Clay that other people made with claymation. Take an idea, read the code, then make one of your own.</p>
+  </header>
+  <div class="grid">
+  <article class="card" id="pelican">
+    <h2><a class="media tile sea" href="https://mattcruikshank.github.io/pelican-bicycle/">A pelican riding a bicycle</a></h2>
+    <p class="by">by <a href="https://github.com/MattCruikshank">Matt Cruikshank</a></p>
+    <p class="how">It pedals along a seaside boardwalk in a blue scarf, with two fish in the basket and a gull looking on.</p>
+    <p class="how">Made from one sentence: “Generate a pelican riding a bicycle.”</p>
+    <div class="actions">
+      <a href="https://mattcruikshank.github.io/pelican-bicycle/">Watch it</a><a href="https://github.com/MattCruikshank/pelican-bicycle/blob/main/scenes/pelican-bicycle.js">The code</a>
+      <button type="button" data-copy="Generate a pelican riding a bicycle.">Copy the sentence</button>
+    </div>
+  </article>
+  <article class="card" id="clay-cat">
+    <a class="media" href="https://github.com/maxproske/clay-stickers" style="aspect-ratio: 16 / 9" tabindex="-1"><img src="media/clay-cat.jpg" alt="A red clay cat with a crown on, both arms up, between four more of itself: in yellow glasses, waving, asleep and worried" loading="lazy"></a>
+    <h2><a href="https://github.com/maxproske/clay-stickers">A red cat in five moods</a></h2>
+    <p class="by">by <a href="https://github.com/maxproske">maxproske</a></p>
+    <p class="how">Focused, happy, asleep, winning and worried, with a little set of stickers to go with them.</p>
+    <div class="actions">
+      <a href="https://github.com/maxproske/clay-stickers">See them all</a>
+    </div>
+  </article>
+  <article class="card" id="programmer">
+    <h2><a class="media tile night" href="https://github.com/cottongeeks/playground/tree/main/claymation-programmer">A programmer, late at night</a></h2>
+    <p class="by">by <a href="https://github.com/deepakjois">Deepak Jois</a></p>
+    <p class="how">He types in the glow of the monitor, reaches over and clicks the lamp on. It stutters, the desk goes warm, and he smiles.</p>
+    <div class="actions">
+      <a href="https://github.com/cottongeeks/playground/tree/main/claymation-programmer">Watch it</a><a href="https://github.com/cottongeeks/playground/blob/main/claymation-programmer/scenes/programmer.js">The code</a>
+    </div>
+  </article>
+  <article class="card" id="desk">
+    <h2><a class="media tile lilac" href="https://www.adamstirtan.net/">A desk on a home page</a></h2>
+    <p class="by">by <a href="https://github.com/adamstirtan">Adam Stirtan</a></p>
+    <p class="how">A desk with a steaming mug, a busy monitor and a rack of home servers, sculpted live in the page. Scroll down a little.</p>
+    <div class="actions">
+      <a href="https://www.adamstirtan.net/">Visit it</a><a href="https://github.com/adamstirtan/adamstirtan.net/blob/main/src/app/src/components/clayDeskScene.ts">The code</a>
+    </div>
+  </article>
+  <article class="card" id="doughnut-meadows">
+    <h2><a class="media tile leaf" href="https://slop-drift.vercel.app">Doughnut Meadows</a></h2>
+    <p class="by">by <a href="https://github.com/Harshit17x">Harshit Bisht</a></p>
+    <p class="how">A racing circuit in the browser game Slop Drift: apple trees, windmills, sunflowers and a bakery with a doughnut on its roof. It opens at level 7.</p>
+    <div class="actions">
+      <a href="https://slop-drift.vercel.app">Play it</a><a href="https://github.com/Harshit17x/Slop-Drift/tree/main/src/render/clay">The code</a>
+    </div>
+  </article>
+  <article class="card" id="yours">
+    <h2><a class="media tile you" href="https://github.com/fournarin/claymation/issues/new?template=made.yml">Yours goes here</a></h2>
+    <p class="how">A film, a page, a game, a still, half of something. A link is enough, and you say whether we may show a picture.</p>
+    <div class="actions"><a href="https://github.com/fournarin/claymation/issues/new?template=made.yml">Send it</a><a href="https://github.com/fournarin/claymation/discussions/32">Only a drawing? Post it here</a></div>
+  </article>
+  </div>
+  <footer>Each piece belongs to the person who made it, and its picture is here because they allow it. Is one of these yours, and you want it changed or gone? <a href="https://github.com/fournarin/claymation/issues/new">Say so</a> and it is done.</footer>
+</main>
+<script>
+const copy = async (text) => {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch { const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select();
+          const ok = document.execCommand('copy'); t.remove(); return ok; }
+};
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-copy]'); if (!b) return;
+  if (!await copy(b.dataset.copy)) return;
+  const was = b.dataset.label || (b.dataset.label = b.textContent);
+  b.textContent = b.dataset.done || 'Copied';
+  clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = was; }, 1600);
+});
+// Clips load and play only while on screen, and not at all for people who ask for less motion (they can tap to play).
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const seen = new IntersectionObserver((rows) => rows.forEach(({ target: v, isIntersecting }) => {
+  if (isIntersecting) { if (!v.src) v.src = v.dataset.src; if (!still) v.play().catch(() => {}); } else v.pause();
+}), { rootMargin: '200px' });
+document.querySelectorAll('video[data-src]').forEach((v) => {
+  if (still) { v.controls = true; v.preload = 'none'; v.src = v.dataset.src; } else seen.observe(v);
+});
+</script>
+</body>
+</html>

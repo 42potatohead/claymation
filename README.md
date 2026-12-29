@@ -31,6 +31,8 @@ In our [test runs](evals/README.md) a scene took an agent 3 to 21 minutes. Those
 
 We polished these by hand over many rounds. The [films page](https://fournarin.github.io/claymation/showcase/) also has the ones made from a single sentence, labelled with how long each took.
 
+Other people have made a pelican on a bicycle, a programmer at midnight and a racing circuit. They are all on [the page of things people made](https://fournarin.github.io/claymation/made/), and [yours can be too](https://github.com/fournarin/claymation/issues/new?template=made.yml).
+
 ## Without an agent
 
 Edit a scene in the [playground](https://fournarin.github.io/claymation/playground/), or use the kit from npm:
