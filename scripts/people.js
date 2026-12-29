@@ -1,24 +1,29 @@
 // Everybody who has helped, in clay: the group photo in the README.
-//   npm run gallery -- <login>     fetches their GitHub picture, takes the photo again and puts both in the README
+//   npm run gallery -- <login>     fetches their GitHub picture, takes the photo again and puts it all in the README
+//   npm run gallery -- faces       only the GitHub pictures and the list
 //   WHO=<login> node skills/claymation/scripts/render.mjs scripts/people.js --clear --still 0.5     only this one, to look at
-// To add somebody: a line in PEOPLE, before `you`, with something from what they did. `did` shows when you point at their picture.
+// To add somebody: a line in PEOPLE, before `you`, with something from what they did. `did` and `pr` are
+// for the list under the photo.
 // Helped, and would rather not be a clay creature. They are among the pictures, not in the photo.
-export const SHY = { imanhaikal: 'Pad Hop without storage' };
+export const SHY = { imanhaikal: { did: 'Pad Hop runs with storage blocked', pr: [65] } };
 export const PEOPLE = {
-  fournarin: { color: 0xdf3b2c, ears: 'cat', does: 'wave', did: 'started it' },
-  flaviomartil: { color: 0x55a63a, ears: 'frog', does: 'umbrella', thing: 0xe2452f, did: "Pad Hop's sounds, the rainy light" },
-  'Song-d-s': { color: 0x2f8fdc, ears: 'none', does: 'cheer', thing: 0xf7b92b, did: "Pad Hop's best score" },
-  MalcolmChen97: { color: 0x9a5bd0, ears: 'round', does: 'light', thing: 0xffcf2e, did: 'no more black pictures' },
-  yuvvalhushcoder: { color: 0xf08a24, ears: 'long', does: 'sit', thing: 0xf3dfbd, did: 'the page for wrong links' },
-  humoge7502: { color: 0x22a699, ears: 'round', does: 'search', thing: 0xf7b92b, did: "scenes that aren't there" },
-  jay23606: { color: 0xf7c52b, ears: 'frog', does: 'keys', thing: 0x4a4f63, did: 'Home and End in the playground' },
-  devkappiushon: { color: 0xf0709c, ears: 'long', does: 'list', thing: 0xfff6e8, did: 'everything a creature can do' },
-  AbdulJAbbarMahar: { color: 0xa9cc3b, ears: 'cat', does: 'page', thing: 0xfff6e8, did: 'the island on a Vue page' },
-  'VSK-18': { color: 0x9b6a48, ears: 'none', does: 'mute', thing: 0xf0709c, did: 'Mute that stays muted' },
-  'hansliu-dev': { color: 0x7fc9ee, ears: 'round', does: 'frames', thing: 0x3a3d4d, did: 'one frame at a time' },
-  samccone: { color: 0x5a62d6, ears: 'cat', does: 'rocket', thing: 0xe2452f, did: 'clay made many times faster' },
+  fournarin: { color: 0xdf3b2c, ears: 'cat', does: 'wave', did: 'Started it' },
+  flaviomartil: { color: 0x55a63a, ears: 'frog', does: 'umbrella', thing: 0xe2452f, did: 'The sounds in Pad Hop, and the rainy light', pr: [13, 14] },
+  'Song-d-s': { color: 0x2f8fdc, ears: 'none', does: 'cheer', thing: 0xf7b92b, did: 'Pad Hop tells you your best score right', pr: [48] },
+  MalcolmChen97: { color: 0x9a5bd0, ears: 'round', does: 'light', thing: 0xffcf2e, did: 'A wrong light says so instead of a black picture', pr: [57] },
+  yuvvalhushcoder: { color: 0xf08a24, ears: 'long', does: 'sit', thing: 0xf3dfbd, did: 'The page you get for a wrong link', pr: [61] },
+  humoge7502: { color: 0x22a699, ears: 'round', does: 'search', thing: 0xf7b92b, did: 'A missing scene file gets one clear line', pr: [69] },
+  jay23606: { color: 0xf7c52b, ears: 'frog', does: 'keys', thing: 0x4a4f63, did: 'Home and End keys in the playground', pr: [71] },
+  devkappiushon: { color: 0xf0709c, ears: 'long', does: 'list', thing: 0xfff6e8, did: 'Wrote down everything a creature can do', pr: [73] },
+  AbdulJAbbarMahar: { color: 0xa9cc3b, ears: 'cat', does: 'page', thing: 0xfff6e8, did: 'How to put the island on a Vue page', pr: [76] },
+  'VSK-18': { color: 0x9b6a48, ears: 'none', does: 'mute', thing: 0xf0709c, did: 'Mute stays muted, and a double click puts the playground divider back', pr: [78, 83] },
+  'hansliu-dev': { color: 0x7fc9ee, ears: 'round', does: 'frames', thing: 0x3a3d4d, did: 'One frame back or forward in the playground', pr: [80] },
+  samccone: { color: 0x5a62d6, ears: 'cat', does: 'rocket', thing: 0xe2452f, did: 'Clay is made many times faster', pr: [84] },
   you: { color: 0xcfc3b4, ears: 'none', does: 'peek' },                                    // the lump that is still waiting for somebody
 };
+
+// What each is doing the moment the photo is taken: the pose of their own loop, and how far they are off the ground.
+const SNAP = { umbrella: [12, 0], rocket: [12, 0], page: [10, 0.12], cheer: [4, 0.2], light: [22, 0.05], wave: [2, 0.26], mute: [5, 0.24], search: [6, 0.1], list: [23, 0.05], frames: [23, 0], sit: [17, 0], keys: [14, 0], peek: [24, 0] };
 
 // The group photo: friends squeezed together on a low hill, whoever holds something high at the back and whoever has
 // something in front of them at the front. ROOM is how much width each needs, and how far back they belong.
@@ -31,10 +36,11 @@ function photo() {
   for (const a of all) { rows[Math.min(deep - 1, Math.floor((w + a[1] / 2) / total * deep))].push(a); w += a[1]; }
   // Swap people about, and slide the row, until nobody stands right in front of a face. High ears need the most room behind them.
   const shift = rows.map(() => 0), spots = (row, by) => { let x = by - row.reduce((v, a) => v + a[1], 0) / 2; return row.map((a) => (x += a[1]) - a[1] / 2); };
-  const EARS = { long: 12, cat: 3 }, hides = (row, by, i) => { const at = spots(row, by), far = spots(rows[i - 1], shift[i - 1]); return by * by * 0.1 + row.reduce((v, a, k) => v + far.reduce((u, x, n) => u + Math.max(0, 0.8 - Math.abs(x - at[k])) ** 2 * (a[2] > 1 && EARS[PEOPLE[a[0]].ears] || 1) * (PEOPLE[rows[i - 1][n][0]].does === 'list' ? 2 : 1), 0), 0); };
+  const ears = (a, d) => (PEOPLE[a[0]].ears === 'long' && a[2] > 1 ? 14 * (Math.max(0, 0.48 - Math.abs(d - 0.2)) ** 2 + Math.max(0, 0.48 - Math.abs(d + 0.2)) ** 2) : 0);
+  const hides = (row, by, i) => { const at = spots(row, by), far = spots(rows[i - 1], shift[i - 1]); return by * by * 0.1 + row.reduce((v, a, k) => v + far.reduce((u, x, n) => u + Math.max(0, 0.8 - Math.abs(x - at[k])) ** 2 * (PEOPLE[a[0]].ears === 'cat' ? 3 : 1) * (PEOPLE[rows[i - 1][n][0]].does === 'list' ? 2 : 1) + ears(a, x - at[k]), 0), 0); };
   for (let i = 1; i < deep; i++) {
     let best = [Infinity];
-    for (const by of [0, -0.2, 0.2, -0.4, 0.4]) {
+    for (const by of [0, -0.1, 0.1, -0.2, 0.2, -0.3, 0.3, -0.4, 0.4]) {
       let row = rows[i], cost = hides(row, by, i);
       for (let again = true; again;) {
         again = false;
@@ -52,7 +58,7 @@ function photo() {
 }
 
 export const meta = {
-  size: process.env.WHO ? [480, 520] : [1600, Math.round(1600 * photo().high / photo().wide)], seconds: 3, light: [0xfff3e6, 2.9, [-2.6, 4.2, 3.4], 0xfffaf4, 0xc9b6b0, 1.25, 0xffffff, 0.9, 1.0], still: 0.5,
+  size: process.env.WHO ? [480, 520] : [2000, Math.round(2000 * photo().high / photo().wide)], seconds: 3, light: [0xfff3e6, 2.9, [-2.6, 4.2, 3.4], 0xfffaf4, 0xc9b6b0, 1.25, 0xffffff, 0.9, 1.0], still: 0.5,
   set: { size: process.env.WHO ? 5 : photo().wide * 1.15 }, lens: { blur: 0, vignette: 0, grain: 0 },
 };
 
@@ -275,7 +281,7 @@ export function build(ctx) {
 }
 
 function everybody({ THREE, kit, scene, camera, aspect }) {
-  const { sd, piece } = kit, { rows, at, wide, high } = photo(), live = [], back = (rows.length - 1) * DEEP, a = wide / 2, c = back / 2 + 0.85;
+  const { sd, piece } = kit, { rows, at, wide, high } = photo(), back = (rows.length - 1) * DEEP, a = wide / 2, c = back / 2 + 0.85;
   // The hill climbs towards the back and falls away at the sides.
   const hill = (x, z) => 0.2 + CLIMB * Math.min(rows.length - 0.8, -z / DEEP) * (z > 0 ? 0.5 : 1) - 0.18 * (x / a) ** 2;
   const smax = (p, q, k) => { const h = Math.max(k - Math.abs(p - q), 0) / k; return Math.max(p, q) + h * h * k / 4; };
@@ -285,23 +291,14 @@ function everybody({ THREE, kit, scene, camera, aspect }) {
     row.forEach(([login], n) => {
       const g = new THREE.Group(), near = Math.sin(k * 2.4), px = at[i][n], pz = -back + i * DEEP + near * 0.08;
       g.position.set(px, hill(px, pz) - 0.07, pz); g.rotation.set(0, -px / a * 0.3, -px / a * 0.05 + near * 0.03); g.scale.setScalar(1 + 0.05 * Math.sin(k * 1.7)); scene.add(g);
-      live.push({ one: creature({ THREE, kit }, login, g), by: (k++ * 7) % LOOP, g, y: g.position.y, size: g.scale.x, go: Math.round((px / wide + 0.5) * 20) + (rows.length - 1 - i) * 2 });
+      const one = creature({ THREE, kit }, login, g), [pose, up] = SNAP[PEOPLE[login].does]; k++;
+      one.update(pose / 12); one.laugh?.(true); g.position.y += up; if (up > 0.08) g.scale.y *= 1.05;
     });
   });
   kit.frame(camera, aspect, { target: [0, high / 2 - 0.75, -back / 2], dir: [0, 0.3, 1], width: wide + 0.1, height: high, fov: 14 });
-  const HOP = [[0, 0.86], [0.16, 1.1], [0.3, 1.05], [0.34, 1], [0.25, 1.02], [0.08, 1.08], [0, 0.82], [0, 0.96]];
-  const party = [0xdf3b2c, 0xf7c52b, 0x2f8fdc, 0xf0709c, 0x55a63a, 0x9a5bd0, 0xf08a24], bits = Array.from({ length: Math.round(wide * 5) }, (_, i) => {
+  const party = [0xdf3b2c, 0xf7c52b, 0x2f8fdc, 0xf0709c, 0x55a63a, 0x9a5bd0, 0xf08a24];
+  for (let i = 0; i < wide * 7; i++) {                                // confetti, most of it still up in the air
     const m = piece(i % 3 ? sd.box(0, 0, 0, 0.055, 0.03, 0.014, 0.012) : sd.sphere(0, 0, 0, 0.034), [-0.1, -0.08, -0.06, 0.1, 0.08, 0.06], party[i % party.length], { seed: 400 + i, lumps: 0.2, dents: 0, detail: 60, floor: null, material: { boil: 0 } }); scene.add(m);
-    return { m, x: ((i * 0.618) % 1 - 0.5) * wide * 0.98, z: -((i * 0.37) % 1) * back + 0.3, by: (i * 0.755) % 1 };
-  });
-  return {
-    update(t) {
-      const f = Math.round(t * 12) % LOOP;
-      for (const { one, by, g, y, size, go } of live) {                 // everybody does their own thing, and a cheer runs through the crowd
-        one.update(t + by / 12); const q = (f - go + LOOP) % LOOP, [up, tall] = HOP[q] ?? [0, 1]; one.laugh?.(q < 22);
-        g.position.y = y + up; g.scale.set(size / Math.sqrt(tall), size * tall, size / Math.sqrt(tall));
-      }
-      for (const { m, x, z, by } of bits) { const q = (f / LOOP + by) % 1; m.position.set(x + 0.09 * Math.sin((q * 2 + by) * Math.PI * 2), high - 0.3 - q * (high - 0.45), z); m.rotation.set(q * 12.566 + by * 6, by * 9, q * 6.283); m.scale.setScalar(Math.min(1, q * 12, (1 - q) * 12) || 0.001); }
-    },
-  };
+    m.position.set(((i * 0.618) % 1 - 0.5) * wide * 0.96, high - 0.72 - ((i * 0.755) % 1) * 1.3, -back - 0.2 + ((i * 0.37) % 1) * 0.4); m.rotation.set(i * 1.9, i * 2.3, i * 1.1);
+  }
 }
