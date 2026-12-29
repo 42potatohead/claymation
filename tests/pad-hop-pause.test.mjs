@@ -8,19 +8,24 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const html = readFileSync(path.resolve(here, '..', 'skills/claymation/assets/games/pad-hop/index.html'), 'utf8');
 
-function mountPage({ demo = false } = {}) {
+function mountPage({ demo = false, touch = false } = {}) {
+  const buttonListeners = { pause: new Map(), mute: new Map() };
+  const makeButton = (name) => ({
+    textContent: '',
+    hidden: false,
+    blurred: 0,
+    attrs: {},
+    addEventListener(type, fn) { buttonListeners[name].set(type, fn); },
+    setAttribute(k, v) { this.attrs[k] = v; },
+    blur() { this.blurred++; },
+  });
   const elements = {
     card: { hidden: true },
     cardText: { innerHTML: '' },
     score: { textContent: '' },
     best: { textContent: '' },
-    mute: {
-      textContent: '',
-      attrs: {},
-      addEventListener() {},
-      setAttribute(k, v) { this.attrs[k] = v; },
-      blur() {},
-    },
+    pause: makeButton('pause'),
+    mute: makeButton('mute'),
   };
   const calls = { pause: 0, play: 0, hops: [], restarts: 0, unlock: 0, plop: 0, toggles: 0 };
   const live = {
@@ -56,7 +61,7 @@ function mountPage({ demo = false } = {}) {
     location: { search: '' },
     document: { getElementById: (id) => elements[id] ?? null },
     localStorage: { getItem: () => null, setItem() {} },
-    matchMedia: () => ({ matches: false }),
+    matchMedia: () => ({ matches: touch }),
     addEventListener: (type, fn) => listeners.set(type, fn),
     requestAnimationFrame: () => 0,
     setTimeout: () => 0,
@@ -78,7 +83,11 @@ function mountPage({ demo = false } = {}) {
       listeners.get('keydown')(event);
       return state;
     };
-    return { elements, calls, live, keydown };
+    const clickButton = (name) => {
+      const btn = elements[name];
+      buttonListeners[name].get('click')?.({ currentTarget: btn });
+    };
+    return { elements, calls, live, keydown, clickButton };
   });
 }
 
@@ -139,4 +148,30 @@ test('P does nothing in demo mode or after game over', async () => {
   over.live.game.state = 'over';
   over.keydown('KeyP');
   assert.equal(over.calls.pause, 0);
+});
+
+test('pause button toggles pause, blurs itself, hides in demo mode, and uses touch copy on phones', async () => {
+  const { elements, calls, clickButton } = await mountPage({ touch: true });
+  assert.equal(elements.pause.hidden, false);
+  assert.equal(elements.pause.textContent, '❚❚');
+  assert.equal(elements.pause.attrs['aria-pressed'], 'false');
+  assert.equal(elements.pause.attrs['aria-label'], 'Pause (p)');
+
+  clickButton('pause');
+  assert.equal(calls.pause, 1);
+  assert.equal(elements.pause.blurred, 1);
+  assert.equal(elements.pause.textContent, '▶');
+  assert.equal(elements.pause.attrs['aria-pressed'], 'true');
+  assert.equal(elements.pause.attrs['aria-label'], 'Resume (p)');
+  assert.match(elements.cardText.innerHTML, /Tap the play button to carry on\./);
+
+  clickButton('pause');
+  assert.equal(calls.play, 2);
+  assert.equal(elements.pause.blurred, 2);
+  assert.equal(elements.pause.textContent, '❚❚');
+  assert.equal(elements.pause.attrs['aria-pressed'], 'false');
+  assert.equal(elements.pause.attrs['aria-label'], 'Pause (p)');
+
+  const demo = await mountPage({ demo: true });
+  assert.equal(demo.elements.pause.hidden, true);
 });
