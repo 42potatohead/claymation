@@ -2,7 +2,7 @@
 
 <p align="center"><b>A clay kit for three.js and your coding agent.</b><br>Draw something and it comes alive. Describe a scene and it becomes a film.</p>
 
-<p align="center"><a href="https://news.ycombinator.com/item?id=51090336"><picture><source media="(prefers-color-scheme: dark)" srcset="gallery/number-one-dark.webp"><img src="gallery/number-one-light.webp" width="440" alt="Number one on Hacker News, 28 December 2026"></picture></a><br>Shared by <a href="https://x.com/threejs/status/2137535652090810645">Three.js</a>, on the <a href="https://tympanus.net/codrops/discover/claymation/">Codrops</a> Discover page, and built by <a href="#come-and-help">22 people</a>.</p>
+<p align="center"><a href="https://news.ycombinator.com/item?id=51090336"><picture><source media="(prefers-color-scheme: dark)" srcset="gallery/number-one-dark.webp"><img src="gallery/number-one-light.webp" width="440" alt="Number one on Hacker News, 28 December 2026"></picture></a><br>Shared by <a href="https://x.com/threejs/status/2137535652090810645">Three.js</a>, on the <a href="https://tympanus.net/codrops/discover/claymation/">Codrops</a> Discover page, and built by <a href="#come-and-help">23 people</a>.</p>
 
 <p align="center"><a href="https://fournarin.github.io/claymation/"><img src="gallery/draw.webp" width="960" alt="A red clay cat stands on paper. A finger draws a blue circle beside it, which swells into clay and opens its eyes, then gets two legs and two arms pulled out of it. The pair turn up in a clay pond, on a floating island and beside HAPPY NEW YEAR in clay letters"></a></p>
 
@@ -195,11 +195,12 @@ Your agent makes its films without a browser or a screen, and three.js 0.162 is 
 <a href="https://github.com/CabbageCannon" title="CabbageCannon: Space plays the playground, comma and full stop step a frame"><img src="gallery/people/CabbageCannon.png" width="56" alt="CabbageCannon: Space plays the playground, comma and full stop step a frame"></a>
 <a href="https://github.com/ruchipotamsetti" title="ruchipotamsetti: A candle light, low and warm with long shadows"><img src="gallery/people/ruchipotamsetti.png" width="56" alt="ruchipotamsetti: A candle light, low and warm with long shadows"></a>
 <a href="https://github.com/arry043" title="arry043: A Clear button for the playground console"><img src="gallery/people/arry043.png" width="56" alt="arry043: A Clear button for the playground console"></a>
+<a href="https://github.com/AyushX1602" title="AyushX1602: How to put the island on a Svelte page"><img src="gallery/people/AyushX1602.png" width="56" alt="AyushX1602: How to put the island on a Svelte page"></a>
 <a href="https://github.com/imanhaikal" title="imanhaikal: Pad Hop runs with storage blocked"><img src="gallery/people/imanhaikal.png" width="56" alt="imanhaikal: Pad Hop runs with storage blocked"></a>
 <a href="https://github.com/fournarin/claymation/labels/good%20first%20issue" title="You? Pick something small"><img src="gallery/people/you.svg" width="56" alt="You? Pick something small"></a>
 </p>
 
-<p align="center"><img src="gallery/people/everyone.webp" width="830" alt="A group photo in clay: 21 creatures squeezed together on a green hill, hopping and laughing under confetti, each holding something from what they did, with a plain lump of clay among them"></p>
+<p align="center"><img src="gallery/people/everyone.webp" width="830" alt="A group photo in clay: 22 creatures squeezed together on a green hill, hopping and laughing under confetti, each holding something from what they did, with a plain lump of clay among them"></p>
 
 <details>
 <summary><b>Who is who, and what they did</b></summary>
@@ -225,6 +226,7 @@ Your agent makes its films without a browser or a screen, and three.js 0.162 is 
 <img src="gallery/people/CabbageCannon-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/CabbageCannon"><b>CabbageCannon</b></a>: Space plays the playground, comma and full stop step a frame <a href="https://github.com/fournarin/claymation/pull/119">#119</a><br>
 <img src="gallery/people/ruchipotamsetti-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/ruchipotamsetti"><b>ruchipotamsetti</b></a>: A candle light, low and warm with long shadows <a href="https://github.com/fournarin/claymation/pull/121">#121</a><br>
 <img src="gallery/people/arry043-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/arry043"><b>arry043</b></a>: A Clear button for the playground console <a href="https://github.com/fournarin/claymation/pull/127">#127</a><br>
+<img src="gallery/people/AyushX1602-clay.png" width="44" align="absmiddle" alt=""> <a href="https://github.com/AyushX1602"><b>AyushX1602</b></a>: How to put the island on a Svelte page <a href="https://github.com/fournarin/claymation/pull/132">#132</a><br>
 <a href="https://github.com/imanhaikal"><b>imanhaikal</b></a>: Pad Hop runs with storage blocked <a href="https://github.com/fournarin/claymation/pull/65">#65</a>
 
 </details>
