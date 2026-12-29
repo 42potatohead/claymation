@@ -111,3 +111,21 @@ test('the menu shows the star count when the site is published with one, and say
     assert.equal(stars(dir, '1156'), 1); assert.equal(fs.readFileSync(page, 'utf8').split('aria-label="1.1k stars"').length, 3, 'in the menu and in the card');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('the README pictures say what was looked up, and carry the date of the kept facts when nothing was', async () => {
+  const { facts } = await import('../site/proof/facts.mjs'), { proof } = await import('../site/proof/draw.mjs');
+  const ask = (total, conclusion) => async (p) => p === '' ? { stargazers_count: total } : p.startsWith('/actions') ? { workflow_runs: [{ conclusion: 'cancelled' }, { conclusion }] }
+    : Array.from({ length: Math.min(100, total - (Number(p.match(/&page=(\d+)/)[1]) - 1) * 100) }, (_, i) => ({ starred_at: new Date(Date.UTC(2026, 11, 11) + ((Number(p.match(/&page=(\d+)/)[1]) - 1) * 100 + i) * 1000).toISOString() }));
+  const npm = async () => ({ version: '1.5.0' }), now = new Date('2026-12-30T00:00:00Z');
+  const small = await facts(ask(1345, 'success'), npm, now), large = await facts(ask(60000, 'failure'), npm, now);
+  assert.deepEqual([small.climb.length, small.climb.at(-1)[1], small.tests, large.climb.length, large.tests], [135, 1341, true, 24, false]);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clay-proof-')), said = (name) => fs.readFileSync(path.join(dir, `${name}-dark.svg`), 'utf8').match(/<title>(.*)<\/title>/)[1];
+  try {
+    for (const [f, tests, stars] of [[small, 'Tests are passing', '1,345 stars on GitHub by 30 DEC 2026'], [large, 'Tests are failing', '60,000 stars on GitHub by 30 DEC 2026']]) {
+      fs.writeFileSync(path.join(dir, 'f.json'), JSON.stringify(f)); proof(dir, path.join(dir, 'f.json'));
+      assert.equal(said('tests'), tests); assert.ok(said('stars').startsWith(stars)); assert.equal(said('npm'), 'Version 1.5.0 on npm');
+      assert.doesNotMatch(fs.readFileSync(path.join(dir, 'stars-light.svg'), 'utf8'), /NaN|undefined/);
+    }
+    proof(dir, path.join(dir, 'missing.json')); assert.equal(said('tests'), 'Tests'); assert.match(said('stars'), /by 29 DEC 2026/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

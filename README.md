@@ -4,6 +4,8 @@
 
 <p align="center"><a href="https://news.ycombinator.com/item?id=51090336"><picture><source media="(prefers-color-scheme: dark)" srcset="gallery/number-one-dark.webp"><img src="gallery/number-one-light.webp" width="440" alt="Number one on Hacker News, 28 December 2026"></picture></a><br>Shared by <a href="https://x.com/threejs/status/2137535652090810645">Three.js</a>, on the <a href="https://tympanus.net/codrops/discover/claymation/">Codrops</a> Discover page, and built by <a href="#come-and-help">22 people</a>.</p>
 
+<p align="center"><a href="https://www.npmjs.com/package/claymation"><picture><source media="(prefers-color-scheme: dark)" srcset="https://fournarin.github.io/claymation/proof/npm-dark.svg"><img src="https://fournarin.github.io/claymation/proof/npm-light.svg" height="24" alt="On npm"></picture></a>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<a href="https://github.com/fournarin/claymation/actions/workflows/test.yml?query=branch%3Amain"><picture><source media="(prefers-color-scheme: dark)" srcset="https://fournarin.github.io/claymation/proof/tests-dark.svg"><img src="https://fournarin.github.io/claymation/proof/tests-light.svg" height="24" alt="Tests on the main branch"></picture></a></p>
+
 <p align="center"><a href="https://fournarin.github.io/claymation/"><img src="gallery/draw.webp" width="960" alt="A red clay cat stands on paper. A finger draws a blue circle beside it, which swells into clay and opens its eyes, then gets two legs and two arms pulled out of it. The pair turn up in a clay pond, on a floating island and beside HAPPY NEW YEAR in clay letters"></a></p>
 
 <p align="center"><a href="https://fournarin.github.io/claymation/"><b>Draw your own in the browser</b></a><br>Nothing to install, nothing uploaded, and it works on a phone, so hand it to a child. Stick on clay eyes, a hat or a moustache, put your creature in a clay pond, on a floating island or beside your own words, and keep the film or send it as a link. Then <a href="https://github.com/fournarin/claymation/discussions/32">show us what came out</a>, the ugly ones too. With a class or children at home, there is a <a href="docs/classroom.md">one page activity</a>.</p>
@@ -233,4 +235,10 @@ Once it's merged you're in the photo too, as a clay creature with something from
 
 Some of it needs no setup at all, like [a translation](CONTRIBUTING.md#something-small). The rest is in [CONTRIBUTING.md](CONTRIBUTING.md). Not sure about something, or want to talk an idea over? [Ask here](https://github.com/fournarin/claymation/discussions).
 
-MIT licence.
+## So far
+
+<p align="center"><a href="https://github.com/fournarin/claymation/stargazers"><picture><source media="(prefers-color-scheme: dark)" srcset="https://fournarin.github.io/claymation/proof/stars-dark.svg"><img src="https://fournarin.github.io/claymation/proof/stars-light.svg" width="830" alt="The number of stars on GitHub and the line of how they came: almost flat from 11 December 2026, then straight up after claymation was number one on Hacker News on 28 December"></picture></a></p>
+
+Every change is in the [changelog](CHANGELOG.md), and finished versions are under [releases](https://github.com/fournarin/claymation/releases).
+
+[MIT licence](LICENSE).
