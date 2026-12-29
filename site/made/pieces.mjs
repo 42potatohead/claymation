@@ -14,6 +14,7 @@
 //   picture: { still, clip, moving, aspect, alt, from }. `clip` is a film that plays while it is on screen, and `moving` the same as an animated picture, for the README. `from` is the part to show of a tall one, such as '50% 82%'. Shown straight from the address where its maker published it, so it is never copied
 //            into this MIT repository, and it is gone here when they take it down there. Only with a `yes`, the address where
 //            the maker allows a copy (their licence, or their answer), may it be a file in site/made/media.
+//            `bag`, in place of `still`, is eight small see-through pictures, laid out four and four
 //   live:    { from, stage, scene, alt } for a scene with no picture to show: the pages play it from the maker's repository, at the one commit named in
 //            `from` (alive.js). Read that commit's code before you put it in or move it on
 //   embed:   { url, wide, crop, aspect, alt } for a post with no picture we can point to: its site's own page for showing it elsewhere, opened `wide` pixels wide
@@ -28,6 +29,13 @@ export const PIECES = [
     what: 'Big eyes, pink cheeks and a loop on its head, waving both arms.',
     see: 'https://www.linkedin.com/feed/update/urn:li:share:7543446460483428352/', seeLabel: 'Watch it on LinkedIn', colour: 'sea',
     embed: { url: 'https://www.linkedin.com/embed/feed/update/urn:li:share:7543446460483428352', wide: 1000, crop: [0, 292, 1000], aspect: '1', alt: 'A round blue clay creature with big eyes, pink cheeks and a loop on its head, swinging its arms' },
+  },
+  {
+    id: 'clay-loot', title: 'Clay Loot', by: 'raulonastool', who: 'https://github.com/Raulonastool',
+    what: 'All 101 things an adventurer can carry in Loot, from linen shoes to a dragon’s crown, sculpted in clay. The film is three and a half minutes long, by candlelight, with an old keeper telling the story.',
+    see: 'https://x.com/raulonastool/status/2137916178286752202', seeLabel: 'Watch it on X',
+    code: 'https://github.com/Raulonastool/clay-loot/tree/main/src/sculpt', colour: 'night',
+    picture: { bag: ['head/crown', 'chest/dragonskin-armor', 'hand/ornate-gauntlets', 'foot/silk-slippers', 'weapon/tome', 'waist/brightsilk-sash', 'neck/necklace', 'ring/gold-ring'].map((f) => `https://raw.githubusercontent.com/Raulonastool/clay-loot/main/assets/pictures/items/${f}.webp`), aspect: '16 / 9', alt: 'Eight clay things for an adventurer: a jewelled crown, green dragonskin armour, blue gauntlets, silk slippers, a heavy book, a yellow sash, a bead necklace and a gold ring' },   // X's still of the film is one candle in the dark
   },
   {
     id: 'clayhack', title: 'ClayHack', front: 'ClayHack, all of NetHack in clay', by: 'Alex Melton', who: 'https://github.com/ammelto',
