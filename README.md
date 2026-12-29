@@ -18,7 +18,9 @@
 
 And one to watch live: a runner, a sunny cemetery and two goofy zombies in [**Just out for a jog**](https://jhic.github.io/) by [jhic](https://github.com/jhic).
 
-[See them all](https://fournarin.github.io/claymation/made/) and press **👍 Like** under your favourites. The page puts the most liked first. Made something? [Send yours](https://github.com/fournarin/claymation/issues/new?template=made.yml).
+[See them all](https://fournarin.github.io/claymation/made/) and press **👍 Like** under your favourites. The page puts the most liked first. [Send yours](https://github.com/fournarin/claymation/issues/new?template=made.yml).
+
+Made something with claymation? We love showing it off, so it may turn up on Made by you with your name and a link back. Rather not? [Tell us](https://github.com/fournarin/claymation/issues/new) and we'll take it down.
 
 ## What it is
 

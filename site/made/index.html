@@ -47,6 +47,7 @@ footer { margin-top: 64px; padding-top: 24px; border-top: 2px solid var(--edge);
 .card h2:has(.tile) { margin: 0 0 14px; }
 .card h2 .tile, .card h2 .tile:hover { display: flex; align-items: flex-end; min-height: 250px; padding: 22px 24px; font-stretch: 62.5%; font-weight: 900; font-size: clamp(50px, 5.4vw, 76px); line-height: .88; letter-spacing: -.01em; text-wrap: balance; text-decoration: none; }
 .sea { background: #a9d3dc; } .butter { background: #f0c453; } .night { background: #2f3350; color: #ffd48a; } .lilac { background: #c9bce6; } .leaf { background: #9fc37a; } .you { background: #d8452e; color: #fff6ea; }
+.media:has(.onair) { text-decoration: none; }
 .onair { position: relative; display: flex; align-items: flex-end; overflow: hidden; aspect-ratio: 16/9; padding: 18px 20px; border-radius: inherit; background: #f0c453; color: var(--ink); font-stretch: 62.5%; font-weight: 900; font-size: clamp(40px, 4.4vw, 60px); line-height: .88; }
 .onair iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; pointer-events: none; transition: opacity .6s; } .onair.alive iframe { opacity: 1; }
 .media { transition: transform .25s; } a.media:hover { transform: rotate(-.6deg) scale(1.01); }
@@ -182,7 +183,7 @@ footer { margin-top: 64px; padding-top: 24px; border-top: 2px solid var(--edge);
   </div>
   <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/" } }</script>
   <script type="module" src="alive.js"></script>
-  <footer>Each piece belongs to the person who made it, and most pictures here come straight from their own pages. Is one of these yours, and you want it changed or gone? <a href="https://github.com/fournarin/claymation/issues/new">Say so</a> and we will do it.</footer>
+  <footer>Each piece belongs to the person who made it, and most pictures here come straight from their own pages. Made something with claymation? We love showing it off, so it may turn up here with your name and a link back. Rather not, or want something changed? <a href="https://github.com/fournarin/claymation/issues/new">Tell us</a> and we'll take it down or put it right.</footer>
 </main>
 <script>
 const copy = async (text) => {
