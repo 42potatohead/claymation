@@ -438,7 +438,7 @@ function look() {
 // ---- the tools
 const say = (t) => { $('#say').textContent = t; };
 function choose(name, quietly) { color = name; if (!quietly) { box.tint(name); chosen = picked = true; lifted = performance.now(); if (sheet.length) rest(); plop(); say(`${name} clay`); } for (const b of lumps.children) { b.setAttribute('aria-checked', String(b.dataset.color === name)); b.tabIndex = b.dataset.color === name ? 0 : -1; } doc.style.setProperty('--now', css(name)); layPalette(); refresh(); }
-for (const name of Object.keys(COLORS)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.color = name; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', name); b.onclick = () => { begin(); choose(name); }; lumps.append(b); }
+for (const [i, name] of Object.keys(COLORS).entries()) { const b = document.createElement('button'); b.type = 'button'; b.dataset.color = name; b.title = `${name} (${i + 1})`; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', name); b.onclick = () => { begin(); choose(name); }; lumps.append(b); }
 lumps.addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const all = [...lumps.children], b = all[(all.findIndex((q) => q.dataset.color === color) + d + all.length) % all.length]; b.focus(); b.click(); });
 $('#undo').onclick = undo;
 $('#clear').onclick = () => { lieDown(); busyDrawing(); sheet.length = 0; inked.clear(); wipe(); if (!beings.length) return;
