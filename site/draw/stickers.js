@@ -20,6 +20,7 @@ export function stickerBox({ kit, canvas, toScreen, onSheet, unit, local, beings
   root.style.setProperty('--sheet', sheetOf(null));
   const wear = (c) => { paint = c; root.style.setProperty('--sheet', sheetOf(c)); };
   button.onclick = () => { const open = tray.hidden; tray.hidden = !open; button.setAttribute('aria-expanded', String(open)); button.lastElementChild.textContent = open ? 'Done' : 'Stickers'; begin(); let_(); wear(null); if (open && !beings.some((b) => b.d.stuck.length)) note('Drag one onto your clay.'); };
+  addEventListener('keydown', (e) => { if (e.key !== 'Escape' || tray.hidden || document.querySelector('dialog[open]')) return; button.click(); button.focus(); });
 
   // ---- on somebody
   const coat = (b) => nameOf(b.d.coat);
