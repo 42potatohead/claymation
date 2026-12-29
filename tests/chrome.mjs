@@ -9,6 +9,7 @@ export function serve(dir, { delay = 0, fail = () => false } = {}) {
     const url = decodeURIComponent(q.url.split('?')[0]); hits.push(url); let f = path.join(dir, url); if (f.endsWith('/')) f += 'index.html';
     if (server.fail(url)) { r.writeHead(503); return r.end(); }
     if (server.delay) await wait(server.delay);
+    await server.hold?.(url);
     if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
     r.writeHead(200, { 'content-type': types[f.split('.').pop()] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
   }).listen(0);

@@ -43,6 +43,8 @@ export declare const op: {
   squash(f: Shape, sy: number, y0?: number): Shape;
   /** Soft folds in cloth: ridges `spacing` apart across `across`, `depth` deep. */
   folds(f: Shape, across?: [number, number, number], spacing?: number, depth?: number, seed?: number): Shape;
+  /** Surface displacement by 3D value noise (moss, rough stone, wool). */
+  noise(f: Shape, scale?: number, amount?: number, seed?: number): Shape;
 };
 
 export declare function noise3(x: number, y: number, z: number, seed?: number): number;

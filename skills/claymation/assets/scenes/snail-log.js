@@ -20,19 +20,14 @@ export function build({ THREE, kit, scene, camera, aspect }) {
   // --- The log: a cylinder laid along x, bark grooves carved along it, cut flat where it rests on the floor.
   const R = 0.42, HALF = 1.25, Y = 0.4;
   const trunk = op.move(op.rotateZ(sd.cylinder(0, 0, 0, R, HALF, 0.09), Math.PI / 2), 0, Y, 0);
-  // Eleven grooves run along it. Each point only needs the two grooves either side of its angle round the log,
-  // so look those up instead of testing all eleven: the log sculpts several times faster.
+  // Eleven grooves run along it, carved together with op.union so the bark stays one sculpted shape.
   const grooves = [];
   for (let i = 0; i < 11; i++) {
     const a = (i / 11) * Math.PI * 2 + 0.3, pts = [];
     for (let k = 0; k <= 8; k++) { const x = -HALF + 0.12 + k * (2 * HALF - 0.24) / 8, w = a + 0.05 * Math.sin(k * 1.7 + i); pts.push([x, Y + Math.sin(w) * (R + 0.005), Math.cos(w) * (R + 0.005)]); }
     grooves.push(sd.coil(pts, 0.022, 0.016));
   }
-  const nearestGrooves = (x, y, z) => {
-    const u = ((Math.atan2(y - Y, z) - 0.3) / (Math.PI * 2) * 11 % 11 + 11) % 11, i = Math.floor(u);
-    return Math.min(grooves[i](x, y, z), grooves[(i + 1) % 11](x, y, z));
-  };
-  const bark = op.carve(0.025, trunk, nearestGrooves);
+  const bark = op.carve(0.025, trunk, op.union(...grooves));
   const logF = op.intersect(bark, sd.box(0, 0.5, 0, 2, 0.5, 1, 0.01));     // flat underneath: y >= 0
   const log = piece(logF, [-HALF - 0.1, -0.04, -R - 0.12, HALF + 0.1, Y + R + 0.1, R + 0.12], 0x8a5a3c, { seed: 11, lumps: 1.2, dents: 4, detail: 64 });
   world.add(log);
@@ -49,7 +44,7 @@ export function build({ THREE, kit, scene, camera, aspect }) {
   // Real moss is a mat of tiny cushions, so the skin is pushed in and out by a fine noise: it catches the light
   // in little bumps instead of reading as a flat green sheet. A deeper olive keeps it from glowing.
   const mossSkin = op.skin(trunk, mossRegion, 0.05, 0.04);
-  const mossF = (x, y, z) => mossSkin(x, y, z) - 0.014 * (kit.noise3(x * 18, y * 18, z * 18, 5) + 0.5 * kit.noise3(x * 41, y * 41, z * 41, 6));
+  const mossF = op.noise(op.noise(mossSkin, 18, 0.014, 5), 41, 0.007, 6);
   const moss = piece(mossF, [-1.15, Y + 0.1, -R - 0.06, 1.1, Y + R + 0.12, R + 0.06], 0x5f8c38, { seed: 14, lumps: 1.2, dents: 3, detail: 90, floor: null, material: { detail: 1.6, prints: 0.1, shine: 0.1 } });
   world.add(moss);
 

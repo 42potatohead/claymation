@@ -19,6 +19,7 @@ The kit in `assets/lib/` handles 2 to 4 for you. Your job is mostly 1: model the
 | Path | What it is |
 | --- | --- |
 | `assets/lib/claykit.js` | Shapes (`sd`, `op`), `sculpt`, `piece`, `strip`, the `clay` and `bead` materials, `eye`, `claySet` with light presets, `Clock`, `squash`, `hop`, `ease` and `frame` |
+| `assets/lib/claywasm.js` | In-memory WebAssembly SIMD128 (`f32x4`) SDF and Surface Nets engine used by `claykit.js` (falls back to JS automatically when unavailable) |
 | `assets/lib/claypost.js` | `clayLens`: tilt-shift focus band, vignette and grain |
 | `assets/lib/claystage.js` | `createStage`: the one stage core that the browser and the headless renderer both use |
 | `assets/lib/claytext.js` | `text` (words rolled or cut from clay, one mesh per letter) and `logo` (any SVG path as a clay slab), plus `textShape` and `logoShape` for the shapes alone |
@@ -92,6 +93,8 @@ You must look at what you made. Render a still and a contact sheet, and view the
 ```bash
 cd <skill folder> && npm install            # once: three 0.162.0, gl (headless WebGL), pngjs. Needs Node 22+
 node scripts/render.mjs path/to/scene.js --still 1.5 --out out/name   # no display needed, also on Linux
+node scripts/render.mjs path/to/scene.js --still 1.5 --fast --watch   # warm re-render on save with fast lossless PNG
+node scripts/render.mjs --serve --size hd --fast                      # persistent JSON-lines stdio renderer: send {scene,still,out,...}, get {ok,file,ms,...}
 node scripts/render.mjs path/to/scene.js --sheet 6 --out out/name     # 6 poses across the loop
 node scripts/render.mjs path/to/scene.js --still 1.5 --crop 600,200,320,180 --ss 4 --out out/zoom  # a box, drawn 4x
 node scripts/render.mjs path/to/scene.js --loopcheck                  # does the last frame lead into the first?

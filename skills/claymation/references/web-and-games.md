@@ -6,7 +6,7 @@ A clay scene runs in the browser on the same code as the headless renderer (`cla
 
 ```
 your-site/
-  clay/lib/claykit.js  claypost.js  claystage.js     (from assets/lib/)
+  clay/lib/claykit.js  claywasm.js  claypost.js  claystage.js  (from assets/lib/)
   clay/stage/stage.js                                (from assets/stage/)
   clay/scenes/your-scene.js
   index.html

@@ -180,9 +180,9 @@ node skills/claymation/scripts/render.mjs skills/claymation/assets/scenes/lily-p
 skills/claymation/
   SKILL.md                 the workflow, the look rules and the checklist the agent follows
   references/              shapes, motion, set-light-lens, web-and-games: detail it reads as needed
-  assets/lib/              claykit.js (shapes, sculpting, materials, set, clock), claypost.js (lens),
-                           claystage.js (one stage for the browser and the headless renderer),
-                           claytext.js (letters and logos), claydoodle.js and clayalive.js
+  assets/lib/              claykit.js (shapes, sculpting, materials, set, clock), claywasm.js (WASM SIMD128
+                           sculptor), claypost.js (lens), claystage.js (one stage for the browser and the
+                           headless renderer), claytext.js (letters and logos), claydoodle.js and clayalive.js
                            (a drawn line becomes a creature, and acts), clayexport.js (GLB and OBJ)
   assets/scenes/           bunny.js (the shortest), starter.js, doodle.js (the front page's drawings) and five worked scenes
   assets/games/pad-hop/    a complete game: pure rules, clay view, HTML input and HUD
