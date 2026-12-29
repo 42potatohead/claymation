@@ -12,9 +12,10 @@ const send = `${repo}/issues/new?template=made.yml`;
 
 // Without a picture the title is the picture.
 const tile = (href, colour, text) => `<h2><a class="media tile ${colour}" href="${href}">${esc(text)}</a></h2>`;
+const src = (f) => f.startsWith('https://') ? f : `media/${f}`;
 const face = ({ picture: p }) => {
-  if (!p.clip) return `<img src="media/${p.still}" alt="${esc(p.alt)}" loading="lazy">`;
-  return `<video muted loop playsinline preload="none" poster="media/${p.still}" data-src="media/${p.clip}" aria-label="${esc(p.alt)}"></video>`;
+  if (!p.clip) return `<img src="${src(p.still)}" alt="${esc(p.alt)}" loading="lazy">`;
+  return `<video muted loop playsinline preload="none" poster="${src(p.still)}" data-src="${src(p.clip)}" aria-label="${esc(p.alt)}"></video>`;
 };
 
 const card = (s) => `
@@ -45,7 +46,7 @@ fs.writeFileSync(path.join(out, 'index.html'), page({
   title: 'Made by you: things people made with claymation',
   desc: 'Films, games, stickers and web pages that people made in clay with claymation, each with its maker and a link to the original.',
   image: `${site}gallery/social-preview.jpg`, url: `${site}made/`, here: 'made', css,
-  footer: `Each piece belongs to the person who made it, and its picture is here because they allow it. Is one of these yours, and you want it changed or gone? <a href="${repo}/issues/new">Say so</a> and it is done.`,
+  footer: `Each piece belongs to the person who made it, and most pictures here come straight from their own pages. Is one of these yours, and you want it changed or gone? <a href="${repo}/issues/new">Say so</a> and we will do it.`,
   body: `
   <header>
     <h1>Made by you</h1>

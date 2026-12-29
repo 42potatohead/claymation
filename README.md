@@ -8,6 +8,17 @@
 
 <p align="center"><a href="https://fournarin.github.io/claymation/"><b>Draw your own in the browser</b></a><br>Nothing to install, nothing uploaded, and it works on a phone, so hand it to a child. Put your creature in a clay pond, on a floating island or beside your own words, and keep the film. Then <a href="https://github.com/fournarin/claymation/discussions/32">show us what came out</a>, the ugly ones too.</p>
 
+## Look what people made
+
+| | |
+| --- | --- |
+| <a href="https://mattcruikshank.github.io/pelican-bicycle/"><img src="https://raw.githubusercontent.com/MattCruikshank/pelican-bicycle/main/pelican-bicycle-web.webp" width="420" alt="A clay pelican in a blue scarf rides a red bicycle along a seaside boardwalk, two fish in the basket"></a><br><b>A pelican riding a bicycle</b> by [Matt Cruikshank](https://github.com/MattCruikshank) | <a href="https://github.com/cottongeeks/playground/tree/main/claymation-programmer"><img src="https://raw.githubusercontent.com/cottongeeks/playground/main/claymation-programmer/out/programmer.webp" width="420" alt="A clay programmer with a beard and round glasses types at night and clicks the desk lamp on"></a><br><b>A programmer, late at night</b> by [Deepak Jois](https://github.com/deepakjois) |
+| <a href="https://slop-drift.vercel.app"><img src="https://raw.githubusercontent.com/Harshit17x/Slop-Drift/main/src/assets/maps/previews/clay.jpg" width="420" alt="A racing car on a clay road between apple trees, flower beds, a cottage and a bakery with a doughnut on its roof"></a><br><b>Doughnut Meadows</b> by [Harshit Bisht](https://github.com/Harshit17x), in the racing game Slop Drift | <a href="https://github.com/maxproske/clay-stickers"><img src="site/made/media/clay-cat.jpg" width="420" alt="A red clay cat with a crown on, both arms up, between four more of itself: in yellow glasses, waving, asleep and worried"></a><br><b>A red cat in five moods</b> by [maxproske](https://github.com/maxproske) |
+
+[See them all](https://fournarin.github.io/claymation/made/), or [send yours](https://github.com/fournarin/claymation/issues/new?template=made.yml).
+
+## What it is
+
 claymation is a clay kit for three.js, with a skill that teaches your coding agent to use it. Describe a scene, and the agent sculpts it, lights it, animates it twelve poses a second and renders the video. Every shape is made in code, with no downloaded models and no video AI.
 
 Good for launch loops, page heroes, greetings, title letters and small games.
@@ -30,8 +41,6 @@ In our [test runs](evals/README.md) a scene took an agent 3 to 21 minutes. Those
 | <img src="gallery/pad-hop.webp" width="420" alt="A clay frog hopping across drifting lily pads"><br>[Play it](https://fournarin.github.io/claymation/games/pad-hop/): *"A frog crosses an endless pond by hopping onto drifting lily pads."* | <img src="gallery/clay-letters.webp" width="420" alt="Clay letters spelling HELLO hop one after another beside a beating clay heart"><br>*"Rolled clay letters spelling HELLO hop one after another on a craft table, then the clay heart cut from a sheet beside them beats twice. Loops."* |
 
 We polished these by hand over many rounds. The [films page](https://fournarin.github.io/claymation/showcase/) also has the ones made from a single sentence, labelled with how long each took.
-
-Other people have made a pelican on a bicycle, a programmer at midnight and a racing circuit. They are all on [the page of things people made](https://fournarin.github.io/claymation/made/), and [yours can be too](https://github.com/fournarin/claymation/issues/new?template=made.yml).
 
 ## Without an agent
 

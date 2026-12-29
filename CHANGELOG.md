@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Added
-- [Made by you](https://fournarin.github.io/claymation/made/), a page of things other people made with claymation. Each piece names its maker and links to the original, and a picture is shown only when its maker allows it. Send yours with the "Show something you made" form.
+- [Made by you](https://fournarin.github.io/claymation/made/), a page of things other people made with claymation. Each piece names its maker and links to the original, and pictures come straight from their makers' own pages. A few open the front page and the README too. Send yours with the "Show something you made" form.
 
 ### Fixed
 - The little clay face in the browser tab was cut short on every page but the front one.

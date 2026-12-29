@@ -29,7 +29,7 @@ h1 br { display: none; }
 header { position: relative; z-index: 2; display: flex; align-items: center; gap: 28px; padding: 18px var(--side); font-weight: 700; pointer-events: none; }
 header > * { pointer-events: auto; } header a, header button { text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
 header a:hover, header button:hover { text-decoration: underline; }
-.under { display: flex; justify-content: space-between; align-items: center; height: 44px; padding: 0 var(--side); font-weight: 650; text-decoration: none; background: var(--ink); color: #fbf5ea; white-space: nowrap; overflow: hidden; } .under:hover { text-decoration: underline; } .under:focus-visible { outline-color: #fbf5ea; outline-offset: -6px; }
+.under { display: flex; justify-content: space-between; align-items: center; height: 44px; padding: 0 var(--side); font-weight: 650; text-decoration: none; background: var(--ink); color: #fbf5ea; white-space: nowrap; overflow: hidden; } .under:hover { text-decoration: underline; } .peek { display: flex; gap: 3px; margin: 0 18px 0 auto; } .peek img { width: 74px; height: 44px; object-fit: cover; } .under:focus-visible { outline-color: #fbf5ea; outline-offset: -6px; }
 header .home { font-weight: 900; font-stretch: 75%; font-size: 25px; margin-right: auto; }
 
 .say { position: absolute; z-index: 1; left: var(--side); top: clamp(84px, 15svh, 170px); width: min(46vw, 640px); pointer-events: none; }
@@ -76,7 +76,8 @@ h2 { font-stretch: 62.5%; font-weight: 900; font-size: clamp(42px, 6vw, 84px); l
 .lead { font-size: clamp(17px, 1.5vw, 20px); max-width: 56ch; margin: 0 0 34px; color: var(--soft); }
 .films { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(12, 1fr); gap: 34px 22px; }
 .films li { grid-column: span 4; } .films li:nth-child(-n+2) { grid-column: span 6; }
-.films a { display: block; text-decoration: none; } .films video { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 6px; background: var(--edge); }
+.films a { display: block; text-decoration: none; } .films .more { display: flex; align-items: flex-end; aspect-ratio: 16/9; padding: 18px 20px; border-radius: 6px; background: #d8452e; color: #fff6ea; font-stretch: 62.5%; font-weight: 900; font-size: clamp(40px, 4.4vw, 62px); line-height: .9; }
+.films video, .films img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 6px; background: var(--edge); }
 .films p { margin: 12px 0 0; font-weight: 650; line-height: 1.38; } .films small { display: block; font-size: 15px; font-weight: 500; color: var(--soft); margin-top: 3px; } .films a:hover p { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .2em; }
 .start { display: grid; grid-template-columns: 1fr 1fr; gap: 40px clamp(32px, 6vw, 96px); padding-bottom: clamp(56px, 8vw, 104px); } .start > div { min-width: 0; }
 h3 { margin: 0 0 8px; font-size: 21px; font-weight: 800; } .start p { margin: 0 0 14px; max-width: 48ch; color: var(--soft); }
@@ -119,7 +120,7 @@ dialog { border: 0; padding: 0; background: none; color: var(--ink); width: 100%
 
 @media (max-aspect-ratio: 1/1) {
   .table { --unit: min(100vw / 2.5, var(--h) / 3.7); --cat: 1.02; --catx: calc(50% + .62 * var(--unit)); --floor: calc(50% + 1.067 * var(--unit)); }
-  .under { font-size: min(17px, 4.6vw); }
+  .under { font-size: min(17px, 4.6vw); } .peek { margin-right: 12px; } .peek img + img { display: none; }
   header { padding-top: 10px; gap: 18px; font-size: 16px; } header .home { font-size: 22px; }
   .say { top: 62px; right: var(--side); width: auto; } h1 { font-size: min(14.6vw, 9.4svh); max-width: 6em; text-wrap: wrap; } h1 br { display: block; } .say .what { display: none; } .broken .say .what { display: block; margin-top: 12px; }
   .bench { flex-direction: column-reverse; align-items: stretch; gap: clamp(0px, 3vw - 14px, 12px); padding-bottom: 6px; } .lumps { justify-content: space-between; gap: 0; } .lumps button { width: 12%; min-width: 0; height: clamp(54px, 10vw, 88px); }
