@@ -28,6 +28,7 @@
     "skills/claymation/assets/stage/stage.js",
     "skills/claymation/assets/scenes/",
     "skills/claymation/scripts/render.mjs",
+    "skills/claymation/scripts/match.mjs",
     "types/*.d.ts"
   ],
   "sideEffects": false,
