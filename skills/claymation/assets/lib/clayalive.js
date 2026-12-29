@@ -61,9 +61,11 @@ export const ACTS = {
   waddle: S({ squash: 0.93, look: [0.7, 0] }, ...[1, -1, 1, -1, 1, -1].flatMap((s, i) => { const x = 0.24 * Math.sin(Math.PI * (i + 1) / 7); return [{ roll: s * 0.1, squash: 1.03, x, sway: s * 0.5 }, { roll: s * 0.16, x, sway: s * 0.7 }, { roll: s * 0.05, squash: 0.95, x }].map((r) => ({ ...r, look: [i < 3 ? 0.7 : -0.7, 0] })); }), { squash: 0.96 }, {}),
   // hello, from somebody with no arms to wave
   bow: S({ squash: 1.05, look: [0, 0.2] }, { squash: 1.08, bend: -0.05 }, { bend: 0.16, squash: 0.95, shut: 0.5 }, ...hold({ bend: 0.3, squash: 0.88, shut: 1 }, 4), { bend: 0.14, shut: 0.5 }, { squash: 1.05, bend: -0.03 }, {}),
+  // yes: a little dip to gather itself, a lift, then two nods down, eyes going with each one
+  nod: S({ squash: 0.96, look: [0, -0.2] }, { squash: 0.94, bend: 0.04, shut: 0.2, look: [0, -0.35] }, { squash: 1.05, bend: -0.04, look: [0, 0.4] }, { squash: 0.96, bend: 0.05, look: [0, -0.2] }, { squash: 0.89, bend: 0.17, shut: 0.3, look: [0, -0.7], mouth: 'smile' }, ...hold({ squash: 0.91, bend: 0.18, shut: 0.45, look: [0, -0.8] }, 2), { squash: 1.01, bend: 0.04, look: [0, -0.1] }, { squash: 0.96, bend: 0.06, look: [0, -0.25] }, { squash: 0.9, bend: 0.18, shut: 0.3, look: [0, -0.7] }, ...hold({ squash: 0.92, bend: 0.18, shut: 0.45, look: [0, -0.8] }, 2), { squash: 1.03, look: [0, 0.05], mouth: 'smile' }, {}),
   amazed: S({ squash: 0.9, mouth: 'oh' }, { squash: 1.12, mouth: 'oh' }, ...hold({ squash: 1.03, mouth: 'oh' }, 6), { shut: 1 }, {}),
 };
-const IDLE = ['look', 'hop', 'wave', 'peek', 'dance', 'stretch', 'sneeze', 'puzzled', 'yawn', 'go'];
+const IDLE = ['look', 'hop', 'wave', 'peek', 'dance', 'stretch', 'sneeze', 'puzzled', 'yawn', 'nod', 'go'];
 
 export function alive(d, { seed = 1, calm = false } = {}) {
   let s = (seed * 7919 + 17) % 2147483647, frame = 0, act = null, at = 0, wait = 10; const turns = [...IDLE];
