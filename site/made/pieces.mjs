@@ -37,6 +37,13 @@ export const PIECES = [
     picture: { still: 'clayhack.jpg', clip: 'clayhack.mp4', moving: 'clayhack.webp', aspect: '16 / 9', yes: 'https://github.com/ammelto/clayhack/blob/main/LICENSE.md', alt: 'ClayHack in fat clay letters on a stone floor. Below them stand a Valkyrie in a winged helmet, a kitten, a gnome in a red hat, a newt and two small monsters' },   // rendered by us from their title scene, under the game's own licence (CREDITS.md)
   },
   {
+    id: 'kite-fighting', title: 'Kite Fighting', front: 'Kite Fighting, a 30-second film', by: 'Javed', who: 'https://github.com/jjavedapr216',
+    what: 'Two boys on facing rooftops in a small Indian town, and two kites. The strings cross, one gets cut, and the loser claps for the winner. Seven scenes with sound, played live in the page.',
+    see: 'https://jjavedapr216.github.io/kite-fighting/', seeLabel: 'Watch it',
+    code: 'https://github.com/jjavedapr216/kite-fighting/tree/main/scenes', colour: 'sea',
+    picture: { still: 'https://jjavedapr216.github.io/kite-fighting/pictures/share.jpg', aspect: '16 / 9', alt: 'A clay boy on a rooftop holds up a red kite under the title Kite Fighting' },
+  },
+  {
     id: 'jog', title: 'Just out for a jog', by: 'jhic', who: 'https://github.com/jhic',
     what: 'A runner in a striped sweater looks back at the two goofy, gap-toothed zombies behind. A little film on a home page, sculpted live.',
     see: 'https://jhic.github.io/', seeLabel: 'Watch it',
@@ -64,6 +71,13 @@ export const PIECES = [
     picture: { still: 'https://pbs.twimg.com/amplify_video_thumb/2132033984507138048/img/07ze4ORrsMUcCVyj.jpg', aspect: '16 / 9', alt: 'A clay island with palm trees, two people waving, longtail boats, a monkey, a food stall and a hot air balloon' },
   },
   {
+    id: 'chick', title: 'A chick that copies you', by: 'mina', who: 'https://github.com/feed-mina',
+    what: 'A chick in a yellow hood with rabbit ears. Turn on the webcam and it nods, blinks, talks and waves along with you. You download one page and open it, and the buttons are in Korean.',
+    see: 'https://github.com/feed-mina/zegan-webcam', seeLabel: 'Get the page',
+    code: 'https://github.com/feed-mina/zegan-webcam/blob/main/src/chick.js', colour: 'butter',
+    live: { from: 'https://cdn.jsdelivr.net/gh/feed-mina/zegan-webcam@48e268791c354691e19798b16f05e9a20f3bce04/', stage: 'https://cdn.jsdelivr.net/npm/claymation@1.6.0/skills/claymation/assets/stage/stage.js', scene: 'src/chick.js', alt: 'A clay chick in a yellow hood with rabbit ears, pink cheeks and a small orange beak, on a round green stand' },
+  },
+  {
     id: 'programmer', title: 'A programmer, late at night', by: 'Deepak Jois', who: 'https://github.com/deepakjois',
     what: 'He types in the glow of the monitor, reaches over and clicks the lamp on. It stutters, the desk goes warm, and he smiles.',
     see: 'https://github.com/cottongeeks/playground/tree/main/claymation-programmer', seeLabel: 'Watch it',
@@ -75,7 +89,13 @@ export const PIECES = [
     what: 'A racing circuit in the browser game Slop Drift: apple trees, windmills, sunflowers and a bakery with a doughnut on its roof. It opens at level 7.',
     see: 'https://slop-drift.vercel.app', seeLabel: 'Play it',
     code: 'https://github.com/Harshit17x/Slop-Drift/tree/main/src/render/clay', colour: 'leaf',
-    picture: { still: 'https://raw.githubusercontent.com/Harshit17x/Slop-Drift/main/src/assets/maps/previews/clay.jpg', aspect: '16 / 9', alt: 'A racing car on a clay road between apple trees, flower beds, a cottage and a bakery with a doughnut on its roof' },
+    picture: { still: 'https://raw.githubusercontent.com/Harshit17x/Slop-Drift/main/src/assets/maps/previews/clay.jpg', clip: 'https://github.com/user-attachments/assets/e8ebce2e-ceb6-42dc-9d48-7d54b0533f6a', moving: 'https://github.com/user-attachments/assets/eda01b8c-5352-4c72-a8a4-1e4f990d3bde', aspect: '16 / 9', alt: 'A racing car on a clay road between apple trees, flower beds, a cottage and a bakery with a doughnut on its roof' },   // the lap is the one Harshit recorded for us: https://github.com/Harshit17x/Slop-Drift/issues/47
+  },
+  {
+    id: 'tama', title: 'A pet that grows while you learn', by: 'Mehdi Badjian', who: 'https://github.com/mehdibadjian',   // no picture: none is published that shows the clay
+    what: 'Tama-Tama teaches children Mandarin and maths, and Tama lives in it: a round clay pet in an eggshell to feed, dress up and dance with. There are three clay games to play too.',
+    see: 'https://tama-tama.vercel.app/pet', seeLabel: 'Meet Tama',
+    code: 'https://github.com/mehdibadjian/tama-tama/tree/main/lib/clay/scenes', colour: 'lilac',
   },
   {
     id: 'deaglepc', title: 'A name with a penguin and an orca', by: 'deaglepc', who: 'https://x.com/DeaglePc', post: true,
@@ -112,4 +132,4 @@ export const SHARED = [
 
 // The row on the front page, picked by eye: the first one is the biggest, then two and two, then two and a card for the rest. Likes don't
 // move these. The README shows the ones with a picture.
-export const ROW = ['jog', 'krabi', 'pelican', 'doughnut-meadows', 'castle', 'clayhack', 'programmer'];
+export const ROW = ['jog', 'kite-fighting', 'krabi', 'doughnut-meadows', 'pelican', 'clayhack', 'programmer'];
