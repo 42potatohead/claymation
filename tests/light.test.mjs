@@ -14,6 +14,19 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'clay-light-'));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const run = (...a) => execFileSync(process.execPath, [path.join(skill, 'scripts/render.mjs'), path.join(skill, 'assets/scenes/bunny.js'), '--size', '160x160', '--ss', '1', ...a], { encoding: 'utf8', stdio: 'pipe' });
 
+test('underwater uses an overhead blue-green key and restrained cool fill', () => {
+  const [keyColor, keyIntensity, direction, skyColor, , fillIntensity, , rimIntensity] = LIGHTS.underwater;
+  const channels = (color) => [(color >> 16) & 255, (color >> 8) & 255, color & 255];
+  assert.deepEqual(direction, [0, 5, 0]);
+  assert.ok(keyIntensity < LIGHTS.studio[1]);
+  assert.ok(fillIntensity < LIGHTS.studio[5]);
+  assert.ok(rimIntensity < LIGHTS.studio[7]);
+  for (const color of [keyColor, skyColor]) {
+    const [red, green, blue] = channels(color);
+    assert.ok(green > red && blue > red, 'key and fill are blue-green');
+  }
+});
+
 test('a misspelt --light stops before rendering and lists the names it knows', () => {
   const out = path.join(tmp, 'typo');
   assert.throws(() => run('--still', '0', '--light', 'goldn', '--out', out), (e) => {

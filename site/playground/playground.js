@@ -440,7 +440,7 @@ addEventListener('hashchange', async () => {
 // Start.
 Promise.all(EXAMPLES.map((n) => example(n).catch(() => null))).then(async () => {
   const want = await fromHash();
-  $('light').value = ['studio', 'morning', 'golden', 'overcast', 'rainy', 'night', 'candle', 'snow'].includes(want.light) ? want.light : '';
+  $('light').value = ['studio', 'morning', 'golden', 'overcast', 'rainy', 'underwater', 'night', 'candle', 'snow'].includes(want.light) ? want.light : '';
   $('orbit').checked = want.orbit;
   load(want.code);
   run();
