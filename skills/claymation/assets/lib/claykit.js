@@ -1609,7 +1609,7 @@ vClayPos = transformed;
 #ifdef CLAY_REST
 vClayPos = rest;
 #endif
-if (uClayBoil > 0.0) transformed += ${m.defines.SEA_WAVES ? 'objectNormal' : 'normal'} * uClayBoil * clayNoise(transformed * 9.0 + vec3(uClaySeed * 3.17, uClaySeed * 1.91, uClaySeed * 2.53));`);
+if (uClayBoil > 0.0) transformed += ${m.defines.SEA_WAVES || 'CLAY_BEND' in m.defines ? 'objectNormal' : 'normal'} * uClayBoil * clayNoise(transformed * 9.0 + vec3(uClaySeed * 3.17, uClaySeed * 1.91, uClaySeed * 2.53));`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform float uClayDetail; uniform float uClayPrints; uniform float uClayScale; uniform float uClayTint; uniform float uClayWax; uniform float uClayGrip; uniform float uClayOff; varying vec3 vClayPos;

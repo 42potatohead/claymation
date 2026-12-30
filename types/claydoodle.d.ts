@@ -48,6 +48,11 @@ export interface Doodle {
   /** Move several pieces that are stuck on, each laid on the clay again only once. */
   arrange(changes: [Stuck, Partial<StickerPlace>][]): void;
   pose(p?: Partial<DoodlePose>): void;
+  /** With gpu: bend it on the processor now, so the arrays of its meshes hold the shape that is drawn. Picking and
+   * model export do this by themselves. The next pose that changes the clay goes back to the shader. */
+  bake(): Doodle;
+  /** Whether the vertex shader bends it. */
+  gpu: boolean;
   current(): DoodlePose;
   dispose(): void;
   [key: string]: unknown;
@@ -64,4 +69,4 @@ export declare const REST: DoodlePose;
 export declare function isClosed(points: Point[]): boolean;
 /** Even, smoothed points along a hand-drawn line, with its corners kept. */
 export declare function tidy(points: Point[], step?: number): Point[];
-export declare function doodle(strokes?: { points: Point[]; color?: number; width?: number }[], options?: { seed?: number; line?: number; eyes?: boolean }): Doodle;
+export declare function doodle(strokes?: { points: Point[]; color?: number; width?: number }[], options?: { seed?: number; line?: number; eyes?: boolean; /** Bend in the vertex shader: a pose costs a few numbers, not every point. */ gpu?: boolean }): Doodle;

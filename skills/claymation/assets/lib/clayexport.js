@@ -41,6 +41,10 @@ function gather(scene, { set = false } = {}) {
   return { roots, nodes };
 }
 
+// Clay bent in a vertex shader (kit.doodle with gpu) holds its resting shape in its arrays: bend it on the processor
+// first, so the file gets what was drawn.
+function bakeAll(nodes) { for (const n of nodes) n.userData.clayBake?.(); }
+
 // Sample the scene's motion: pose it at every stop-motion frame and keep a key wherever a node moved, turned,
 // scaled, or showed and hid (as scale 0, since glTF has no visibility). Returns a THREE.AnimationClip with
 // discrete (STEP) tracks, or null when nothing moves.
@@ -90,6 +94,7 @@ export async function toGLB(scene, { stage = null, at = null, animate = true, se
     clip = sampleMotion(nodes, stage.pose, { seconds: stage.meta.seconds, fps: stage.meta.fps, loop: stage.meta.loop, name: 'loop' });
   }
   if (stage) stage.pose(at ?? stage.meta.still ?? 0);
+  bakeAll(nodes);
   const was = new Map(nodes.map((n) => [n, n.visible]));
   // A piece hidden in the first frame but shown later must still be in the file; its scale keys hide it.
   for (const n of nodes) if (clip && n.userData.exportShows) n.visible = true;
@@ -142,7 +147,8 @@ export async function toGLB(scene, { stage = null, at = null, animate = true, se
 // colours show it as rendered; the .mtl carries the flat colour for those that do not.
 export function toOBJ(scene, { set = false, scale = 1, name = 'clay' } = {}) {
   scene.updateMatrixWorld(true);
-  const { roots } = gather(scene, { set });
+  const { roots, nodes } = gather(scene, { set });
+  bakeAll(nodes);
   const lines = [`# ${name}: exported from claymation (three.js ${THREE.REVISION}). Units: scene units x ${scale}.`, `mtllib ${name}.mtl`];
   // Flatten small batches so the individual strings for a large mesh can be collected early.
   const chunks = [];
