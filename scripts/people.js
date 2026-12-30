@@ -41,7 +41,7 @@ export const PEOPLE = {
   AtharvVhanalkar: { color: 0x48557d, ears: 'none', does: 'whale', thing: 0x3f9be0, did: 'A whale and a penguin for "Draw one for me"', pr: [196, 200] },
   Juste012: { color: 0x9aa6f0, ears: 'long', does: 'shiver', thing: 0xf2503b, did: 'A creature can shiver', pr: [215] },
   'Himanshu-0FFicial': { color: 0xc9591f, ears: 'none', does: 'dive', thing: 0xf7c52b, did: 'An underwater light, number keys in the colour tooltips, a snail to draw, and Italian gift cards', pr: [198, 227, 228, 231] },
-  bitboxx: { color: 0x4fc98a, ears: 'round', does: 'surf', thing: 0xf2503b, did: 'The sea waves can run on the GPU, and fast clay if you ask for it', pr: [219, 225] },
+  bitboxx: { color: 0x4fc98a, ears: 'round', does: 'surf', thing: 0xf2503b, did: 'Sea waves on the GPU or twice as fast on the CPU, fast clay, lighter OBJ export', pr: [219, 225, 238] },
   you: { color: 0xcfc3b4, ears: 'none', does: 'peek' },                                    // the lump that is still waiting for somebody
 };
 
