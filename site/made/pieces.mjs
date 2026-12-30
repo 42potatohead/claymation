@@ -138,6 +138,13 @@ export const PIECES = [
     code: 'https://github.com/kinchahoy/speaker-for-the-creds/blob/main/speaker/castle-clay.ts', colour: 'night',
     picture: { still: 'castle.jpg', clip: 'castle.mp4', moving: 'castle.webp', aspect: '16 / 9', alt: 'A clay castle room at night: a keeper in a purple hood points the way, a little white robot holds a blue key, and torches light up three small doors', yes: 'https://github.com/kinchahoy/speaker-for-the-creds/blob/main/LICENSE' },   // rendered by us from their scene, MIT (CREDITS.md)
   },
+  {
+    id: 'midnight-sale', title: 'The Midnight Sale', by: 'Ruchita Potamsetti', who: 'https://x.com/ruchita_twts',
+    what: 'At midnight a small mouse sells milk by candlelight. A big cat walks up, the mouse dives behind the counter, and the cat only wants a bottle.',
+    see: 'https://ruchipotamsetti.github.io/midnight-sale/', seeLabel: 'Watch it',
+    code: 'https://github.com/ruchipotamsetti/midnight-sale/blob/main/midnight-sale.js', colour: 'night',
+    live: { from: 'https://cdn.jsdelivr.net/gh/ruchipotamsetti/midnight-sale@81b844626a1d4a9fe97cb3a4ba909a6e48dd8360/', stage: 'stage/stage.js', scene: 'midnight-sale.js', alt: 'A ginger clay cat in a blue scarf stands at a candlelit milk stall with a 50% OFF sign, while a mouse peeks over the counter' },
+  },
 ];
 
 // Somebody big who passed claymation on, without making a piece. Pinned in a line above the pieces, with a link to where they did.
