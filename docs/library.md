@@ -129,6 +129,7 @@ The acts it knows:
 | `dance` | sways from side to side, twice |
 | `sneeze` | leans one way and holds its breath, then sneezes to the other side |
 | `peek` | turns to one side to look, then turns back |
+| `shy` | turns away, looks down, peeks back, then turns away again |
 | `stretch` | grows tall with its eyes shut and its mouth open |
 | `yawn` | slows down, shuts its eyes and holds a wide yawn before exhaling back to rest |
 | `puzzled` | looks up with its body tilted |
