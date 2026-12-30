@@ -19,14 +19,14 @@ export function stickerBox({ kit, canvas, toScreen, onSheet, unit, local, beings
   let paint = null, chosen = null;                                          // the colour the box is in, or its own; the piece the buttons are for: { b, s }
 
   const cell = (i) => { const n = i < PIECES ? i : i - PIECES; return `--x:${n % 6};--y:${Math.floor(n / 6)}`; };
-  const key = (cls, label, inner) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.setAttribute('aria-label', label); b.innerHTML = inner; tray.append(b); return b; };
+  const key = (cls, label, inner) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.setAttribute('aria-label', label); b.title = label; b.innerHTML = inner; tray.append(b); return b; };
   // The two boxes are one tray: a tile swaps the pieces for the letters, and back.
   const swap = key('swap', 'Letters and numbers', '<span aria-hidden="true"><b>A</b><b>B</b><b>C</b></span><i aria-hidden="true"></i>');
   NAMES.forEach((name, i) => { const b = key(isLetter(name) ? `letter ${name}` : 'piece', called(name), `<i style="${cell(i)}"></i>`); b.dataset.name = name; });
   const back = key('erase', 'Take off the last letter', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h12v14H9l-7-7zM12 9l6 6M18 9l-6 6"/></svg>');
   let dressed = false;
   const wear = (c) => { paint = c; root.style.setProperty('--sheet', sheetOf(c)); if (dressed) root.style.setProperty('--abc', sheetOf(c, true)); };
-  const turnTo = (abc) => { tray.classList.toggle('abc', abc); swap.setAttribute('aria-label', abc ? 'Back to the stickers' : 'Letters and numbers'); if (abc) { dressed = true; wear(paint); } tray.scrollLeft = tray.scrollTop = 0; let_(); };
+  const turnTo = (abc) => { tray.classList.toggle('abc', abc); const label = abc ? 'Back to the stickers' : 'Letters and numbers'; swap.setAttribute('aria-label', label); swap.title = label; if (abc) { dressed = true; wear(paint); } tray.scrollLeft = tray.scrollTop = 0; let_(); };
   wear(null);
   swap.onclick = () => turnTo(!tray.classList.contains('abc'));
   button.onclick = () => { const open = tray.hidden; word = null; tray.hidden = !open; button.setAttribute('aria-expanded', String(open)); button.lastElementChild.textContent = open ? 'Done' : 'Stickers'; begin(); let_(); wear(null); if (open && !beings.some((b) => b.d.stuck.length)) note('Drag one onto your clay.'); };
@@ -159,7 +159,7 @@ export function stickerBox({ kit, canvas, toScreen, onSheet, unit, local, beings
 
   // ---- the buttons beside a piece
   for (const [what, [label, path]] of Object.entries(ICONS)) {
-    const b = document.createElement('button'); b.type = 'button'; b.dataset.what = what; b.setAttribute('aria-label', label); b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`; grip.append(b);
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.what = what; b.setAttribute('aria-label', label); b.title = label; b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`; grip.append(b);
     b.onclick = () => {
       if (!chosen) return; const { b: who, s } = chosen; idle = performance.now(); if (what === 'off') return off(who, s);
       if (what === 'turn') change(who, s, { turn: tidy(((s.turn + PI / 8 + PI) % (PI * 2)) - PI) }); else change(who, s, { size: tidy(max(0.06, min(1.6, s.size * (what === 'bigger' ? 1.2 : 1 / 1.2)))) }); plop();
