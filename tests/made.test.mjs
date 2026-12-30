@@ -76,7 +76,7 @@ test('the pieces with the most likes come first, and even ones keep the order of
 
 test('a piece that plays live comes from one commit of its maker\'s repository, in a closed frame', () => {
   for (const p of PIECES.filter((p) => p.live)) {
-    assert.match(p.live.from, new RegExp(`^https://cdn\\.jsdelivr\\.net/gh/${p.who.split('/').at(-1)}/[^/@]+@[0-9a-f]{40}/$`), p.id); assert.ok(p.live.alt);
+    assert.match(p.live.from, new RegExp(`^https://cdn\\.jsdelivr\\.net/gh/${p.code.split('/')[3]}/[^/@]+@[0-9a-f]{40}/$`), p.id); assert.ok(p.live.alt);
     if (p.live.stage.startsWith('https:')) assert.match(p.live.stage, /^https:\/\/cdn\.jsdelivr\.net\/npm\/claymation@\d+\.\d+\.\d+\//, `${p.id}: one version of our own stage`);
   }
   for (const id of ROW) { const p = PIECES.find((p) => p.id === id); assert.ok(p.picture || p.live || p.embed, `${id} has something to show`); }
