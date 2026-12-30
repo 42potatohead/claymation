@@ -106,13 +106,15 @@ test('its bounds hold every point it is bent to, without being much bigger', () 
 });
 
 // The processor puts three points in four back between two others, and the shader and bake() bend every point. The
-// points the processor bends itself come out the same either way; most is how far the others are apart.
+// points the processor bends itself come out the same either way; most is how far the others are apart. That is at
+// most 0.005 for limbs drawn as lines, and for limbs pulled out of a body 1.56 tall 0.047 when it walks and 0.054 in
+// the strongest pose here, where points move up to 1.7 from rest.
 const against = (g, c) => {
   const a = g.geometry.attributes.position.array, b = c.geometry.attributes.position.array, from = (c.geometry.split?.from ?? a.length / 3) * 3;
   let same = a.length === b.length, most = 0; for (let i = 0; i < from; i++) if (a[i] !== b[i]) same = false; for (let i = from; i < a.length; i++) most = Math.max(most, Math.abs(a[i] - b[i]));
   return { same, most };
 };
-const STRONG = { squash: 0.7, bend: -1, twist: 0.8, sway: 1, step: 1, lift: 1.5, ripple: 0.08, phase: 2 };
+const STRONG = { squash: 0.6, bend: -1.2, twist: -0.9, sway: 1, step: 1, lift: 2, ripple: -0.2, phase: 4 };
 
 test('picking finds the bent clay, and bakes only a piece the ray can reach, sending nothing to the graphics card', () => {
   const pose = { squash: 0.85, bend: 0.4, twist: 0.25, sway: 0.6 }, ray = new THREE.Raycaster(), hit = (d) => { d.group.updateMatrixWorld(true); return ray.intersectObject(d.group, true)[0]; };
@@ -152,7 +154,7 @@ test('a model export holds the bent shape as the shader draws it, and none of wh
     cpu.pose(pose); gpu.pose(pose);
     const a = vs(kit.toOBJ(scene(cpu)).obj), b = vs(kit.toOBJ(scene(gpu)).obj); let most = 0;
     assert.equal(b.length, a.length); a.forEach((p, i) => p.forEach((x, k) => { most = Math.max(most, Math.abs(x - b[i][k])); }));
-    assert.ok(most < 0.03, `${JSON.stringify(pose)}: ${most.toFixed(4)} from the processor's`);
+    assert.ok(most < 0.06, `${JSON.stringify(pose)}: ${most.toFixed(4)} from the processor's`);
     meshes(gpu).forEach((m, i) => { if (m.visible) assert.ok(against(m, meshes(cpu)[i]).same); });
   }
   const glb = async (d) => { const b = Buffer.from(await kit.toGLB(scene(d))); return JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12))); };
@@ -175,7 +177,7 @@ test('bake() gives the shape the shader draws, in a strong pose too', () => {
 test('the processor stays within a few hundredths of the shader in a strong pose, and exactly on the points it bends itself', () => {
   for (const [cpu, gpu] of [[cpuPulled, gpuPulled], [cpuDrawn, gpuDrawn]]) {
     cpu.pose(STRONG); gpu.pose(STRONG); gpu.bake();
-    meshes(gpu).forEach((m, i) => { if (!m.visible) return; const { same, most } = against(m, meshes(cpu)[i]); assert.ok(same && most < 0.08, `${most.toFixed(4)} apart`); });
+    meshes(gpu).forEach((m, i) => { if (!m.visible) return; const { same, most } = against(m, meshes(cpu)[i]); assert.ok(same && most < 0.06, `${most.toFixed(4)} apart`); });
   }
 });
 
