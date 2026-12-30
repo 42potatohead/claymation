@@ -73,6 +73,26 @@ test('no scene the playground opens has a piece cut flat by its box', async () =
   assert.deepEqual(cut, []);
 });
 
+test('the campfire is in the picker, dances, and ends its loop where it began', async () => {
+  assert.match(read('site/playground/index.html'), /<option value="campfire">A campfire<\/option>/);
+  assert.match(read('site/playground/playground.js'), /const EXAMPLES = \[[^\]]*'campfire'/);
+  const three = createRequire(path.join(repo, 'skills/claymation/package.json')).resolve('three').replace(/three\.cjs$/, 'three.module.js');
+  const THREE = await import(pathToFileURL(three).href), kit = await import('../skills/claymation/assets/lib/index.js');
+  const { meta, build } = await import('../skills/claymation/assets/scenes/campfire.js'), scene = new THREE.Scene();
+  const show = await build({ THREE, kit, scene, set: kit.claySet(scene, meta.set), camera: new THREE.PerspectiveCamera(), aspect: 16 / 9 });
+  const pose = (t) => {
+    const at = [];
+    show.update(t); scene.updateMatrixWorld(true);
+    scene.traverse((o) => { at.push(...o.matrixWorld.elements); if (o.isPointLight) at.push(o.intensity); });
+    return at;
+  };
+  const apart = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+  const start = pose(0), frames = Array.from({ length: meta.seconds * 12 }, (_, i) => pose(i / 12));
+  assert.ok(apart(start, pose(meta.seconds)) < 1e-9, 'the pose at the end of the loop is the pose at the start');
+  assert.deepEqual(pose(0), start, 'the same time gives the same pose, whatever was shown before');
+  frames.forEach((frame, i) => assert.ok(apart(frame, frames[(i + 1) % frames.length]) > 0.02, `the fire moves after frame ${i}`));
+});
+
 test('the splitter announces its range and value, and Home and End move it to the ends', () => {
   const html = read('site/playground/index.html'), js = read('site/playground/playground.js');
   const tag = html.match(/<div id="splitter"[^>]*>/)[0];
