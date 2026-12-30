@@ -169,6 +169,15 @@ test('a model export holds the bent shape as the shader draws it, and none of wh
   assert.ok(p.every((x, i) => Math.abs(x - q[i]) < 0.01), 'the same bent bounds in the file');
 });
 
+test('an export that fails part way leaves what the shader reads where it was', async () => {
+  const s = new THREE.Scene(), camera = new THREE.PerspectiveCamera(); camera.userData.self = camera;   // camera.clone() cannot copy that
+  s.add(gpuPulled.group); gpuPulled.pose({ sway: 0.4 });
+  await assert.rejects(kit.toGLB(s, { camera }));
+  s.remove(gpuPulled.group);
+  assert.ok(gpuPulled.body.mesh.geometry.attributes.clayRest && gpuPulled.body.mesh.geometry.attributes.clayPull, 'still there');
+  assert.ok(gpuPulled.body.mesh.userData.bend, 'and its userData'); gpuPulled.pose({ sway: 0.5 });
+});
+
 test('bake() gives the shape the shader draws, in a strong pose too', () => {
   for (const d of [gpuPulled, gpuDrawn]) {
     const shown = draw(d, STRONG); d.bake();
