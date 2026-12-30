@@ -93,6 +93,24 @@ test('the campfire is in the picker, dances, and ends its loop where it began', 
   frames.forEach((frame, i) => assert.ok(apart(frame, frames[(i + 1) % frames.length]) > 0.02, `the fire moves after frame ${i}`));
 });
 
+test('the birthday cake is in the picker, its candles flicker, and it ends its loop where it began', async () => {
+  assert.match(read('site/playground/index.html'), /<option value="birthday-cake">A birthday cake<\/option>/);
+  assert.match(read('site/playground/playground.js'), /const EXAMPLES = \[[^\]]*'birthday-cake'/);
+  const three = createRequire(path.join(repo, 'skills/claymation/package.json')).resolve('three').replace(/three\.cjs$/, 'three.module.js');
+  const THREE = await import(pathToFileURL(three).href), kit = await import('../skills/claymation/assets/lib/index.js');
+  const { meta, build } = await import('../skills/claymation/assets/scenes/birthday-cake.js'), scene = new THREE.Scene();
+  const show = await build({ THREE, kit, scene, set: kit.claySet(scene, meta.set), camera: new THREE.PerspectiveCamera(), aspect: 16 / 9 });
+  const flames = [], lamps = [];
+  scene.traverse((o) => { if (o.material?.isMeshBasicMaterial) flames.push(o); if (o.isPointLight) lamps.push(o); });
+  assert.equal(flames.length, 5, 'a flame on each candle'); assert.equal(lamps.length, 1, 'and the light they throw');
+  const pose = (t) => { show.update(t); scene.updateMatrixWorld(true); return [...flames.map((f) => [...f.matrixWorld.elements]), lamps.map((l) => l.intensity)]; };
+  const apart = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+  const start = pose(0), end = pose(meta.seconds), frames = Array.from({ length: meta.seconds * 12 }, (_, i) => pose(i / 12));
+  start.forEach((part, k) => assert.ok(apart(part, end[k]) < 1e-9, 'the pose at the end of the loop is the pose at the start'));
+  assert.deepEqual(pose(0), start, 'the same time gives the same pose, whatever was shown before');
+  frames.forEach((frame, i) => flames.forEach((_, k) => assert.ok(apart(frame[k], frames[(i + 1) % frames.length][k]) > 0.005, `flame ${k} moves after frame ${i}`)));
+});
+
 test('the splitter announces its range and value, and Home and End move it to the ends', () => {
   const html = read('site/playground/index.html'), js = read('site/playground/playground.js');
   const tag = html.match(/<div id="splitter"[^>]*>/)[0];
