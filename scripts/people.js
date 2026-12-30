@@ -28,7 +28,7 @@ export const PEOPLE = {
   CabbageCannon: { color: 0x9bd07c, ears: 'none', does: 'cabbage', thing: 0xf0563c, did: 'Space plays the playground, comma and full stop step a frame', pr: [119] },
   ruchipotamsetti: { color: 0x2f7355, ears: 'round', does: 'candle', thing: 0xffc23d, did: 'A candle light, low and warm with long shadows, and @ % = clay letters', pr: [121, 236] },
   arry043: { color: 0xf6efe2, ears: 'round', does: 'sweep', thing: 0xf0b63c, did: 'A Clear button for the playground console, and a turtle to draw', pr: [127, 230] },
-  AyushX1602: { color: 0xa39a35, ears: 'cat', does: 'balloon', thing: 0xff5a2b, did: 'How to put the island on a Svelte page', pr: [132] },
+  AyushX1602: { color: 0xa39a35, ears: 'cat', does: 'balloon', thing: 0xff5a2b, did: 'How to put the island on a Svelte page, and Greek gift cards', pr: [132, 278] },
   wooruang: { color: 0x2463b8, ears: 'none', does: 'penguin', thing: 0xf6a12c, did: 'A shared film says hello in Korean', pr: [138] },
   rohith200589: { color: 0x4b4957, ears: 'round', does: 'coin', thing: 0xf5b72e, did: 'Clay letters can spell $ € £ ¥, Pad Hop pauses when the tab is hidden, creatures can cheer, and a campfire scene for the playground', pr: [139, 166, 232, 275] },
   'rickyjohndeluna-sys': { color: 0x17b4cf, ears: 'frog', does: 'ball', thing: 0xf2503b, did: 'The bouncing ball and the little rocket, two scenes to try in the playground', pr: [156, 177] },
@@ -44,15 +44,16 @@ export const PEOPLE = {
   bitboxx: { color: 0x4fc98a, ears: 'round', does: 'surf', thing: 0xf2503b, did: 'Sea waves on the GPU or twice as fast on the CPU, fast clay, lighter OBJ export', pr: [219, 225, 238] },
   'aaxb360-star': { color: 0x11707f, ears: 'none', does: 'octopus', thing: 0xf2705a, did: 'READMEs in three more languages, gift cards in six, a cactus, snowman and octopus to draw, rain and flower scenes, a shy act and sticker tooltips', pr: [241, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258] },
   Ankitkumar1141: { color: 0x4e67ad, ears: 'none', does: 'owl', thing: 0xc27d3a, did: 'An owl for "Draw one for me"', pr: [274] },
+  PallaviBobde: { color: 0x8662b8, ears: 'cat', does: 'cake', thing: 0xee8ca4, did: 'A birthday cake scene for the playground', pr: [277] },
   you: { color: 0xcfc3b4, ears: 'none', does: 'peek' },                                    // the lump that is still waiting for somebody
 };
 
 // The pose of their own loop each starts from, so the first picture is a good photo too.
-const SNAP = { umbrella: 12, rocket: 12, page: 10, cheer: 4, light: 22, wave: 2, mute: 5, search: 6, list: 23, paint: 33, frames: 23, sit: 17, keys: 14, teach: 30, dino: 8, yawn: 13, spell: 30, box: 4, cabbage: 0, candle: 2, sweep: 9, balloon: 16, penguin: 10, coin: 5, ball: 7, model: 20, tip: 14, help: 6, snow: 8, save: 12, undo: 4, whale: 13, shiver: 3, dive: 8, surf: 5, octopus: 6, owl: 6, peek: 24 };
+const SNAP = { umbrella: 12, rocket: 12, page: 10, cheer: 4, light: 22, wave: 2, mute: 5, search: 6, list: 23, paint: 33, frames: 23, sit: 17, keys: 14, teach: 30, dino: 8, yawn: 13, spell: 30, box: 4, cabbage: 0, candle: 2, sweep: 9, balloon: 16, penguin: 10, coin: 5, ball: 7, model: 20, tip: 14, help: 6, snow: 8, save: 12, undo: 4, whale: 13, shiver: 3, dive: 8, surf: 5, octopus: 6, owl: 6, cake: 0, peek: 24 };
 
 // The group photo: friends squeezed together on a low hill, whoever holds something high at the back and whoever has
 // something in front of them at the front. ROOM is how much width each needs, and how far back they belong.
-const ROOM = { umbrella: [1.2, 9], rocket: [1.3, 8], page: [1.05, 7], cheer: [1.05, 7], dino: [1.15, 7.5], light: [1.2, 6], wave: [1.15, 5], mute: [1.2, 4], search: [1.15, 4], list: [1.05, 2], teach: [1.2, 0.5], yawn: [1.15, 7.2], spell: [1.4, 0.7], box: [1.15, 0.6], cabbage: [1.2, 0.85], paint: [1.2, 0.9], candle: [1.3, 3], coin: [1.15, 0.83], ball: [1.15, 7.6], model: [1.2, 3.5], tip: [1.45, 9.5], help: [1.4, 0.9], snow: [1.25, 0.7], save: [1.25, 0.75], undo: [1.35, 8.5], whale: [1.25, 4.5], shiver: [1.2, 1.2], dive: [1.25, 2.6], surf: [1.45, 0.65], octopus: [1.3, 4.6], owl: [1.28, 4.7], penguin: [1.2, 0.55], balloon: [1.25, 6.5], sweep: [1.3, 0.82], frames: [1.25, 1], sit: [1.4, 1], keys: [1.65, 0.7], peek: [1.25, 0] };
+const ROOM = { umbrella: [1.2, 9], rocket: [1.3, 8], page: [1.05, 7], cheer: [1.05, 7], dino: [1.15, 7.5], light: [1.2, 6], wave: [1.15, 5], mute: [1.2, 4], search: [1.15, 4], list: [1.05, 2], teach: [1.2, 0.5], yawn: [1.15, 7.2], spell: [1.4, 0.7], box: [1.15, 0.6], cabbage: [1.2, 0.85], paint: [1.2, 0.9], candle: [1.3, 3], coin: [1.15, 0.83], ball: [1.15, 7.6], model: [1.2, 3.5], tip: [1.45, 9.5], help: [1.4, 0.9], snow: [1.25, 0.7], save: [1.25, 0.75], undo: [1.35, 8.5], whale: [1.25, 4.5], shiver: [1.2, 1.2], dive: [1.25, 2.6], surf: [1.45, 0.65], octopus: [1.3, 4.6], owl: [1.28, 4.7], cake: [1.25, 0.88], penguin: [1.2, 0.55], balloon: [1.25, 6.5], sweep: [1.3, 0.82], frames: [1.25, 1], sit: [1.4, 1], keys: [1.65, 0.7], peek: [1.25, 0] };
 const DEEP = 0.86, CLIMB = 0.5;
 let taken;
 const photo = () => (taken ??= arrange());
@@ -66,7 +67,7 @@ function arrange() {
   const shift = rows.map(() => 0), spots = (row, by) => { let x = by - row.reduce((v, a) => v + a[1], 0) / 2; return row.map((a) => (x += a[1]) - a[1] / 2); };
   const ears = (a, d) => (PEOPLE[a[0]].ears === 'long' && (a[2] > 1 || PEOPLE[a[0]].does === 'sit') ? 14 * (Math.max(0, 0.48 - Math.abs(d - 0.2)) ** 2 + Math.max(0, 0.48 - Math.abs(d + 0.2)) ** 2) : 0);
   const bulb = (a, d) => (PEOPLE[a[0]].does === 'light' || PEOPLE[a[0]].does === 'balloon' || PEOPLE[a[0]].does === 'sweep' || PEOPLE[a[0]].does === 'undo' ? 150 * Math.max(0, 0.5 - Math.abs(d - (PEOPLE[a[0]].does === 'sweep' ? -0.5 : 0.5))) ** 2 : 0);      // held up high, right where the next face is
-  const hides = (row, by, i) => { const at = spots(row, by), far = spots(rows[i - 1], shift[i - 1]); return by * by * 0.1 + row.reduce((v, a, k) => v + far.reduce((u, x, n) => u + Math.max(0, 0.8 - Math.abs(x - at[k])) ** 2 * (PEOPLE[a[0]].does === 'yawn' ? 8 : PEOPLE[a[0]].does === 'page' || PEOPLE[a[0]].does === 'cheer' ? 6 : PEOPLE[a[0]].ears === 'cat' || PEOPLE[a[0]].does === 'teach' ? 3 : 1) * ({ list: 8, teach: 5, yawn: 3, keys: 6, sit: 16, wave: 2, frames: 2, box: 5, umbrella: 3, rocket: 5, ball: 6, snow: 5, help: 4, save: 4, undo: 4, whale: 5, shiver: 3, dive: 3, surf: 4, octopus: 5, sweep: 2, candle: 5, coin: 6, cabbage: 3, paint: 3 }[PEOPLE[rows[i - 1][n][0]].does] ?? 1) + (PEOPLE[rows[i - 1][n][0]].does === 'sweep' ? 150 * Math.max(0, 0.65 - Math.abs(x - 0.5 - at[k])) ** 2 : 0) + ears(a, x - at[k]) + bulb(a, x - at[k]), 0), 0); };
+  const hides = (row, by, i) => { const at = spots(row, by), far = spots(rows[i - 1], shift[i - 1]); return by * by * 0.1 + row.reduce((v, a, k) => v + far.reduce((u, x, n) => u + Math.max(0, 0.8 - Math.abs(x - at[k])) ** 2 * (PEOPLE[a[0]].does === 'peek' ? 0.1 : PEOPLE[a[0]].does === 'yawn' ? 8 : PEOPLE[a[0]].does === 'page' || PEOPLE[a[0]].does === 'cheer' ? 6 : PEOPLE[a[0]].ears === 'cat' || PEOPLE[a[0]].does === 'teach' ? 3 : 1) * ({ list: 8, teach: 5, yawn: 3, keys: 6, sit: 16, wave: 2, frames: 2, box: 5, umbrella: 3, rocket: 5, ball: 6, snow: 5, help: 4, save: 4, undo: 4, whale: 5, shiver: 3, dive: 3, surf: 4, octopus: 5, owl: 4, cake: 16, sweep: 2, candle: 5, coin: 6, cabbage: 3, paint: 3 }[PEOPLE[rows[i - 1][n][0]].does] ?? 1) + (PEOPLE[rows[i - 1][n][0]].does === 'sweep' ? 150 * Math.max(0, 0.65 - Math.abs(x - 0.5 - at[k])) ** 2 : 0) + ears(a, x - at[k]) + bulb(a, x - at[k]), 0), 0); };
   const span = (row) => row.reduce((v, a) => v + a[1], 0), most = Math.max(...rows.map(span));
   for (let i = 1; i < deep; i++) {
     let best = [Infinity];
@@ -139,8 +140,8 @@ function creature({ THREE, kit }, login, scene) {
 
   // Arms turn at the shoulder.
   const arm = (s, to) => { const a = piece(sd.capsule([0, 0, 0], to, 0.09, 0.105), [-0.6, -0.6, -0.3, 0.6, 0.9, 0.5], color, clay(20 + s, { dents: 1 })); a.position.set(s * 0.4, 0.62, 0.05); body.add(a); return a; };
-  const up = does === 'cheer' || does === 'page' || does === 'tip', keys = does === 'keys', left = !lump && arm(-1, does === 'tip' ? [-0.24, 0.66, 0.12] : does === 'penguin' ? [-0.045, -0.24, 0.45] : does === 'whale' ? [-0.26, -0.02, 0.1] : does === 'shiver' ? [0.2, -0.14, 0.42] : does === 'coin' ? [0.05, -0.2, 0.42] : does === 'surf' ? [-0.3, 0.2, 0.08] : does === 'save' ? [0.08, -0.2, 0.42] : does === 'undo' ? [-0.2, 0.7, 0.12] : does === 'snow' ? [0.11, -0.22, 0.42] : does === 'help' ? [-0.1, -0.08, 0.34] : does === 'model' ? [0.1, -0.2, 0.42] : does === 'ball' ? [-0.3, 0.02, 0.1] : does === 'frames' ? [-0.02, -0.16, 0.46] : does === 'paint' ? [-0.02, -0.2, 0.42] : does === 'list' || does === 'teach' || does === 'yawn' ? [0.1, -0.2, 0.42] : keys ? [-0.32, 0.06, 0.14] : up ? [0.05, 0.74, 0.14] : [-0.17, -0.24, 0.12]);
-  const right = !lump && arm(1, does === 'tip' ? [0.24, 0.66, 0.12] : does === 'penguin' ? [0.045, -0.24, 0.45] : does === 'whale' ? [0.26, -0.02, 0.1] : does === 'shiver' ? [-0.2, -0.2, 0.42] : does === 'coin' ? [-0.05, -0.2, 0.42] : does === 'surf' ? [0.2, 0.06, 0.02] : does === 'save' ? [-0.08, -0.2, 0.42] : does === 'undo' ? [0.2, 0.7, 0.12] : does === 'snow' ? [-0.11, -0.22, 0.42] : does === 'help' ? [0.16, 0.24, 0.32] : does === 'model' ? [-0.1, -0.2, 0.42] : does === 'ball' ? [0.3, 0.02, 0.1] : does === 'rocket' ? [0.13, 0.56, 0.1] : does === 'candle' ? [0.1, -0.1, 0.3] : does === 'sweep' ? [0.06, -0.06, 0.34] : does === 'frames' ? [0.02, -0.16, 0.46] : does === 'paint' ? [0.02, -0.2, 0.42] : does === 'list' || does === 'teach' || does === 'yawn' ? [-0.1, -0.2, 0.42] : keys ? [0.32, 0.06, 0.14] : does === 'search' ? [0.02, 0.06, 0.3] : up ? [-0.05, 0.74, 0.14] : does === 'wave' || does === 'light' || does === 'balloon' ? [0.22, 0.3, 0.05] : [0.14, 0.02, 0.24]);
+  const up = does === 'cheer' || does === 'page' || does === 'tip', keys = does === 'keys', left = !lump && arm(-1, does === 'tip' ? [-0.24, 0.66, 0.12] : does === 'penguin' ? [-0.045, -0.24, 0.45] : does === 'whale' ? [-0.26, -0.02, 0.1] : does === 'shiver' ? [0.2, -0.14, 0.42] : does === 'coin' ? [0.05, -0.2, 0.42] : does === 'cake' ? [0.06, -0.27, 0.42] : does === 'surf' ? [-0.3, 0.2, 0.08] : does === 'save' ? [0.08, -0.2, 0.42] : does === 'undo' ? [-0.2, 0.7, 0.12] : does === 'snow' ? [0.11, -0.22, 0.42] : does === 'help' ? [-0.1, -0.08, 0.34] : does === 'model' ? [0.1, -0.2, 0.42] : does === 'ball' ? [-0.3, 0.02, 0.1] : does === 'frames' ? [-0.02, -0.16, 0.46] : does === 'paint' ? [-0.02, -0.2, 0.42] : does === 'list' || does === 'teach' || does === 'yawn' ? [0.1, -0.2, 0.42] : keys ? [-0.32, 0.06, 0.14] : up ? [0.05, 0.74, 0.14] : [-0.17, -0.24, 0.12]);
+  const right = !lump && arm(1, does === 'tip' ? [0.24, 0.66, 0.12] : does === 'penguin' ? [0.045, -0.24, 0.45] : does === 'whale' ? [0.26, -0.02, 0.1] : does === 'shiver' ? [-0.2, -0.2, 0.42] : does === 'coin' ? [-0.05, -0.2, 0.42] : does === 'cake' ? [-0.06, -0.27, 0.42] : does === 'surf' ? [0.2, 0.06, 0.02] : does === 'save' ? [-0.08, -0.2, 0.42] : does === 'undo' ? [0.2, 0.7, 0.12] : does === 'snow' ? [-0.11, -0.22, 0.42] : does === 'help' ? [0.16, 0.24, 0.32] : does === 'model' ? [-0.1, -0.2, 0.42] : does === 'ball' ? [0.3, 0.02, 0.1] : does === 'rocket' ? [0.13, 0.56, 0.1] : does === 'candle' ? [0.1, -0.1, 0.3] : does === 'sweep' ? [0.06, -0.06, 0.34] : does === 'frames' ? [0.02, -0.16, 0.46] : does === 'paint' ? [0.02, -0.2, 0.42] : does === 'list' || does === 'teach' || does === 'yawn' ? [-0.1, -0.2, 0.42] : keys ? [0.32, 0.06, 0.14] : does === 'search' ? [0.02, 0.06, 0.3] : up ? [-0.05, 0.74, 0.14] : does === 'wave' || does === 'light' || does === 'balloon' ? [0.22, 0.3, 0.05] : [0.14, 0.02, 0.24]);
 
   let shade, drops = [];
   if (does === 'umbrella') {
@@ -517,6 +518,25 @@ function creature({ THREE, kit }, login, scene) {
     glow = new THREE.PointLight(0xff9a30, 1, 1.1, 1.6); glow.position.set(-0.12, 0.62, 0.62); dish.add(glow);
   }
 
+  let cakeFlame, cakeGlow;
+  if (does === 'cake') {                                           // a pink iced birthday cake with a cherry and a striped candle that ducks a draught
+    const cake = new THREE.Group(); cake.position.set(0, 0.17, 0.58); cake.rotation.x = 0.16; body.add(cake);
+    const put = (to, f, box, c, n, more) => { const m = piece(f, box, c, clay(n, { lumps: 0.3, dents: 0, detail: 90, ...more })); to.add(m); return m; };
+    put(cake, sd.cylinder(0, 0, 0, 0.27, 0.024, 0.018), [-0.34, -0.08, -0.34, 0.34, 0.08, 0.34], 0x5f9ea0, 471, { detail: 80 });
+    put(cake, sd.cylinder(0, 0.1, 0, 0.205, 0.08, 0.025), [-0.28, -0.02, -0.28, 0.28, 0.22, 0.28], 0xe8b56c, 472, { paint: (x, y) => (Math.abs(y - 0.1) < 0.024 ? 0xc23a4c : 0xe8b56c) });
+    const drops = Array.from({ length: 6 }, (_, i) => { const a = (i / 6) * Math.PI * 2 + 0.35, x = Math.sin(a) * 0.205, z = Math.cos(a) * 0.205; return sd.capsule([x, 0.17, z], [x, 0.11 - 0.025 * Math.sin(i * 2.1), z], 0.028, 0.024); });
+    put(cake, op.blend(0.02, sd.cylinder(0, 0.175, 0, 0.22, 0.026, 0.02), ...drops), [-0.29, 0.03, -0.29, 0.29, 0.25, 0.29], who.thing, 473, { detail: 100 });
+    put(cake, sd.sphere(0, 0, 0, 0.044), [-0.08, -0.08, -0.08, 0.08, 0.08, 0.08], 0xfbeeda, 474, { detail: 100 }).position.set(0.11, 0.21, 0.07);
+    put(cake, sd.sphere(0, 0, 0, 0.036), [-0.07, -0.07, -0.07, 0.07, 0.07, 0.07], 0xc93240, 475, { detail: 110, material: { hand: 1, boil: 0, shine: 0.7 } }).position.set(0.11, 0.252, 0.07);
+    const stick = put(cake, sd.cylinder(0, 0.075, 0, 0.034, 0.08, 0.012), [-0.08, -0.04, -0.08, 0.08, 0.2, 0.08], 0xfaf1e2, 476, { detail: 150, paint: (x, y, z) => ((((Math.atan2(z, x) / (Math.PI * 2) + y * 9) % 1 + 1) % 1) < 0.5 ? 0x6fb7d6 : 0xfaf1e2) });
+    stick.position.set(-0.02, 0.19, 0);
+    put(cake, sd.capsule([0, 0.15, 0], [0.004, 0.19, 0], 0.011, 0.011), [-0.05, 0.11, -0.05, 0.05, 0.23, 0.05], 0x3a2c28, 477, { detail: 150 }).position.set(-0.02, 0.19, 0);
+    cakeFlame = new THREE.Group(); cakeFlame.position.set(-0.02, 0.375, 0); cake.add(cakeFlame);
+    const lick = (rad, h, c, n, z, glowEm = 0.45) => { const m = put(cakeFlame, sd.drop(0, 0, 0, rad, 0.008, h), [-0.1, -0.06, -0.1, 0.1, h + 0.08, 0.1], c, n, { lumps: 0.2, detail: 130 }); m.position.set(0, 0.038, z); m.material.emissive.set(c); m.material.emissiveIntensity = glowEm; };
+    lick(0.044, 0.125, 0xff7a1c, 478, 0, 0.45); lick(0.028, 0.072, 0xffe066, 479, 0.028, 0.65);
+    cakeGlow = new THREE.PointLight(0xffa440, 0.9, 1.0, 1.6); cakeGlow.position.set(-0.02, 0.47, 0.14); cake.add(cakeGlow);
+  }
+
   const tiles = [];
   if (does === 'spell') {                                          // four letters, two of them the wrong way round until somebody says so
     body.scale.setScalar(0.92);
@@ -696,6 +716,16 @@ function creature({ THREE, kit }, login, scene) {
         look = f < 10 || f > 31 ? [0, 0] : [0.5, 0.05]; if (f === 10 || f === 31) shut = 0.12; lean = f > 12 && f < 19 ? -0.05 : 0.03 * wave(f, 2);
         s = { 19: 0.92, 20: 1.07, 21: 1.04, 22: 1.02, 23: 0.94 }[f] ?? s; y = { 20: 0.05, 21: 0.07, 22: 0.03 }[f] ?? 0;
       }
+      if (cakeFlame) {                                                  // candle flickers, ducks from a passing draught, and pops back
+        const draught = f > 13 && f < 22 ? Math.sin(((f - 13) / 8) * Math.PI) : 0;
+        const tall = 1 + 0.12 * wave(f, 6) - 0.38 * draught;
+        cakeFlame.scale.set(1 / Math.sqrt(Math.max(0.4, tall)), Math.max(0.4, tall), 1);
+        cakeFlame.rotation.z = -0.09 * wave(f, 5) - 0.65 * draught;
+        cakeGlow.intensity = 0.9 * Math.max(0.4, tall);
+        look = f > 12 && f < 24 ? [0.1, -0.42] : [0, -0.25]; if (f === 13 || f === 28) shut = 0.12;
+        lean = -0.04 * draught + 0.03 * wave(f, 2);
+        s = { 21: 0.94, 22: 1.05, 23: 1.03 }[f] ?? s; y = { 22: 0.04, 23: 0.06 }[f] ?? 0;
+      }
       if (tiles.length) {                                               // SZIE, a puzzled look, a swap, SIZE
         const q = f < 14 ? 0 : { 14: 0.15, 15: 0.4, 16: 0.65, 17: 0.9 }[f] ?? (f < 34 ? 1 : { 34: 0.65, 35: 0.25 }[f]), k = Math.sin(q * Math.PI), X = (i) => (i - 1.5) * 0.325;
         tiles.forEach((g, i) => { const swap = i === 1 || i === 2, x = swap ? X(3 - i) + (X(i) - X(3 - i)) * q : X(i); g.position.set(x, 0.17 + (i === 1 ? 0.36 : i === 2 ? 0.05 : 0) * k + ({ 20: 0.06, 21: 0.08, 22: 0.03 }[f] ?? 0), 0.56 + (i === 2 ? 0.13 * k : 0)); g.rotation.set(-0.1, 0, swap ? (i === 1 ? 0.35 : -0.15) * k : 0); });
@@ -718,7 +748,7 @@ export function build(ctx) {
   const { kit, scene, camera, aspect } = ctx, login = process.env.WHO;
   if (!login) return everybody(ctx);
   const { does } = PEOPLE[login];
-  kit.frame(camera, aspect, { target: [{ umbrella: 0.1, light: 0.16, candle: 0.1, sweep: -0.06, balloon: 0.12 }[does] ?? 0, { surf: 0.9, octopus: 0.96, owl: 1.0, dive: 0.98, whale: 0.96, undo: 1.02, save: 0.8, help: 0.8, snow: 0.86, model: 0.96, tip: 1.02, balloon: 1.13, ball: 1.12, sit: 0.78, spell: 0.7, cabbage: 0.75, box: 0.76, sweep: 0.78, coin: 0.82, penguin: 0.72 }[does] ?? 0.91, 0], dir: [0, 0.12, 1], width: 1.96, height: does === 'balloon' ? 2.44 : does === 'ball' ? 2.4 : does === 'model' ? 2.15 : does === 'tip' || does === 'undo' || does === 'whale' || does === 'dive' || does === 'surf' || does === 'octopus' || does === 'owl' ? 2.3 : 2.0, fov: 16 });
+  kit.frame(camera, aspect, { target: [{ umbrella: 0.1, light: 0.16, candle: 0.1, sweep: -0.06, balloon: 0.12 }[does] ?? 0, { surf: 0.9, octopus: 0.96, owl: 1.0, dive: 0.98, whale: 0.96, undo: 1.02, save: 0.8, help: 0.8, snow: 0.86, cake: 0.72, model: 0.96, tip: 1.02, balloon: 1.13, ball: 1.12, sit: 0.78, spell: 0.7, cabbage: 0.75, box: 0.76, sweep: 0.78, coin: 0.82, penguin: 0.72 }[does] ?? 0.91, 0], dir: [0, 0.12, 1], width: 1.96, height: does === 'balloon' ? 2.44 : does === 'ball' ? 2.4 : does === 'model' ? 2.15 : does === 'tip' || does === 'undo' || does === 'whale' || does === 'dive' || does === 'surf' || does === 'octopus' || does === 'owl' ? 2.3 : 2.0, fov: 16 });
   return creature(ctx, login, scene);
 }
 
