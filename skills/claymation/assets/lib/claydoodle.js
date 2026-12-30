@@ -329,11 +329,14 @@ export function sticker(name, { color = STICKERS[name].color, seed = 1 } = {}) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// 7. Bending on the graphics card, for kit.doodle(strokes, { gpu: true }). The points stay at rest and the vertex
-//    shader does what bend() does further down, step for step: stride, walk, swing, sway, swell, squash, ripple,
-//    twist and bend. A pose is then a few numbers, not a hundred thousand points to move and send again. Each point
-//    is bent from where it lies at rest, so the points refine() put between two others need no second pass.
-//    GLSL ES 1.0, so headless-gl's WebGL1 runs it as well.
+// 7. Bending on the graphics card, for kit.doodle(strokes, { gpu: true }). The shape at rest sits in attributes of
+//    its own, sent again only when a mark changes it, and the vertex shader does what bend() does further down, step
+//    for step: stride, walk, swing, sway, swell, squash, ripple, twist and bend. A pose is then a few numbers, not a
+//    hundred thousand points to move and send again. The shader bends every point from where it lies at rest, the
+//    points refine() put between two others too, where the processor puts those back between their two ends; the two
+//    part by up to 0.054 on a creature 1.56 tall in the strongest poses. d.bake() bends as the shader does. Which
+//    limb a point of a body goes with is one more attribute, so a program reads no more than the 8 attributes every
+//    WebGL1 device has, however many limbs. GLSL ES 1.0, so headless-gl's WebGL1 runs it as well.
 
 const GLSL_BEND = `
 uniform vec4 uBendA;   // squash, 1 / sqrt(squash), foot, height after the squash
@@ -452,8 +455,8 @@ function bentBox(b, { swell, squash: s, foot, height, bend: k, twist, ripple, ph
 
 export const REST = { squash: 1, bend: 0, twist: 0, lean: 0, turn: 0, x: 0, y: 0, sway: 0, swell: 1, eyes: 1, look: [0, 0], shut: 0, mouth: 'smile', step: 0, lift: 0, ripple: 0, phase: 0 };
 
-// gpu: bend in the vertex shader. The arrays of a mesh then hold its clay at rest; d.bake() puts the bent shape in
-// them for anything that reads them, and picking and model export call it themselves.
+// gpu: bend in the vertex shader. position and normal of a mesh then hold what was last baked, not what is drawn;
+// d.bake() bends them as the shader does for anything that reads them, and picking and model export call it themselves.
 export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true, gpu = false } = {}) {
   const group = new THREE.Group(), hull = new THREE.Group(); group.add(hull);
   const d = { group, hull, pieces: [], eyes: [], mouths: {}, marks: [], pulls: [], stuck: [], done: [], origin: null, foot: 0, height: 1, width: 1, seed, coat: 0xd9472f, gpu };
@@ -986,8 +989,8 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true, gpu 
     const [x0, y0, z0, x1, y1, z1] = bentBox(box, { ...P, swell: M.x, foot: d.foot, height: d.height, wide: 9 / (d.width || 1), turns }), e = 1e-3 * (1 + max(x1 - x0, y1 - y0, z1 - z0));
     const s = g.boundingSphere; s.center.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); s.radius = hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + e;
   };
-  // Bend everything on the processor now, so that the arrays of every mesh hold what is drawn: for reading points,
-  // picking or export. The next pose that changes the clay goes back to the shader.
+  // Bend everything on the processor now, every point as the shader does, so that the arrays of every mesh hold what
+  // is drawn: for reading points, picking or export. The shader goes on drawing; nothing is sent to the graphics card.
   d.bake = () => {
     if (!gpu) return d;
     for (const p of [...d.pieces, ...d.stuck.flatMap((s) => s.lumps), ...Object.values(d.mouths)]) bake(p);   // hidden mouths too: an animated export shows them later

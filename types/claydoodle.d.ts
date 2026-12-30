@@ -48,8 +48,8 @@ export interface Doodle {
   /** Move several pieces that are stuck on, each laid on the clay again only once. */
   arrange(changes: [Stuck, Partial<StickerPlace>][]): void;
   pose(p?: Partial<DoodlePose>): void;
-  /** With gpu: bend it on the processor now, so the arrays of its meshes hold the shape that is drawn. Picking and
-   * model export do this by themselves. The next pose that changes the clay goes back to the shader. */
+  /** With gpu: bend it on the processor now, every point as the shader does, so the position and normal arrays of its
+   * meshes hold the shape that is drawn. Picking and model export do this by themselves. */
   bake(): Doodle;
   /** Whether the vertex shader bends it. */
   gpu: boolean;

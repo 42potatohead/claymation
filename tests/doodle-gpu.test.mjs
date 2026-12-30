@@ -59,12 +59,16 @@ const cpuPulled = pulled(false), gpuPulled = pulled(true), cpuDrawn = drawn(fals
 // The graphics card works in single precision and a software one (SwiftShader, as on CI) with rougher sines, so the
 // two pictures differ a little at outlines and shadow edges: a mean of up to 0.02 on Metal and 0.17 in SwiftShader, with
 // at most 0.1% of the pixels off. Any of bend, twist, sway or ripple off by 0.05 gives a mean of 0.5 or more and 0.37%.
-test('the shader bends a creature as the processor does, shadows, stickers, marks and limbs included', () => {
+test('the shader bends a creature as the processor does in WebGL 1, shadows, glossy stickers, marks and limbs included', () => {
+  assert.equal(renderer.capabilities.isWebGL2, false);
   for (const [name, cpu, gpu] of [['pulled', cpuPulled, gpuPulled], ['drawn', cpuDrawn, gpuDrawn]]) for (const pose of POSES) {
     const { mean, off } = compare(draw(cpu, pose), draw(gpu, pose));
     assert.ok(mean < 0.3 && off < 0.0025, `${name} ${JSON.stringify(pose)}: mean ${mean.toFixed(3)}, ${(off * 100).toFixed(2)}% of pixels off`);
     gpu.eyes.forEach((e, i) => assert.ok(e.group.position.distanceTo(cpu.eyes[i].group.position) < 1e-9, 'the eyes are where the processor puts them'));
   }
+  const glossy = meshes(gpuDrawn).filter((m) => m.material.isMeshPhysicalMaterial), bends = (m) => 'CLAY_BEND' in (m.material.defines ?? {});
+  assert.ok(glossy.length && glossy.every(bends), 'glossy stickers bend in the shader');
+  assert.ok(!meshes(cpuDrawn).some(bends) && !meshes(cpuPulled).some(bends), 'the clay bent on the processor keeps its own shader, boil included');
 });
 
 test('the shadow is cast by the bent shape, not the one at rest', () => {
@@ -201,7 +205,11 @@ test('a finger mark gives the limbs new weights in the buffers they had, so none
   gl.createBuffer = function () { live++; return createBuffer.call(this); }; gl.deleteBuffer = function (b) { live--; return deleteBuffer.call(this, b); };
   try {
     const d = pulled(true); draw(d, { sway: 0.3 }); const was = live;
-    for (const x of [-0.2, 0, 0.2]) { d.mark({ r: 0.08, depth: 0.03, path: [{ p: [x, 0.7, +d.top(x, 0.7).toFixed(3)], n: [0, 0, 1] }] }); draw(d, { sway: 0.3 }); }
+    const rest = d.body.mesh.geometry.attributes.clayRest;
+    for (const x of [-0.2, 0, 0.2]) {
+      const was = rest.version; d.mark({ r: 0.08, depth: 0.03, path: [{ p: [x, 0.7, +d.top(x, 0.7).toFixed(3)], n: [0, 0, 1] }] }); draw(d, { sway: 0.3 });
+      assert.ok(rest.array === d.body.shape && rest.version > was, 'the mark is sent to the shader');
+    }
     assert.equal(live, was, 'buffers on the graphics card after three marks');
     d.dispose();
   } finally { gl.createBuffer = createBuffer; gl.deleteBuffer = deleteBuffer; }
