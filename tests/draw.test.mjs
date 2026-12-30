@@ -348,6 +348,8 @@ test('a gift card says every step of making the film in its own language', async
   const page = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
   assert.ok(GIFT.it, 'the gift card has Italian words');
   assert.match(page, /\bit: \['Qualcuno/, 'the shared-film greeting has Italian words');
+  assert.ok(GIFT.el, 'the gift card has Greek words');
+  assert.match(page, /\bel: \['Κάποιος/, 'the shared-film greeting has Greek words');
   for (const id of ['making', 'makingSay', 'makingCount', 'makingSlow', 'retry', 'filmState']) assert.match(page, new RegExp(`id="${id}"`), id);
 });
 
