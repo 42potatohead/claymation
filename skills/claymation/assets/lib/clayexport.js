@@ -41,6 +41,10 @@ function gather(scene, { set = false } = {}) {
   return { roots, nodes };
 }
 
+// Clay bent in a vertex shader (kit.doodle with gpu) holds its resting shape in its arrays: bend it on the processor
+// first, so the file gets what was drawn.
+function bakeAll(nodes) { for (const n of nodes) n.userData.clayBake?.(); }
+
 // Sample the scene's motion: pose it at every stop-motion frame and keep a key wherever a node moved, turned,
 // scaled, or showed and hid (as scale 0, since glTF has no visibility). Returns a THREE.AnimationClip with
 // discrete (STEP) tracks, or null when nothing moves.
@@ -90,42 +94,46 @@ export async function toGLB(scene, { stage = null, at = null, animate = true, se
     clip = sampleMotion(nodes, stage.pose, { seconds: stage.meta.seconds, fps: stage.meta.fps, loop: stage.meta.loop, name: 'loop' });
   }
   if (stage) stage.pose(at ?? stage.meta.still ?? 0);
+  bakeAll(nodes);
   const was = new Map(nodes.map((n) => [n, n.visible]));
-  // A piece hidden in the first frame but shown later must still be in the file; its scale keys hide it.
-  for (const n of nodes) if (clip && n.userData.exportShows) n.visible = true;
-  for (const n of nodes) delete n.userData.exportShows;
-  // Lights and cameras inside the pieces stay out of the file.
-  const extras = [];
-  for (const o of roots) o.traverse((n) => { if ((n.isLight || n.isCamera) && n.visible) { extras.push(n); n.visible = false; } });
-  // glTF vertex colours must lie in 0..1. A few pieces brighten themselves with colours above 1: clamp a copy.
-  const swapped = [];
-  for (const n of nodes) {
-    const col = n.isMesh && n.geometry.attributes.color;
-    if (!col || swapped.some(([g]) => g === n.geometry)) continue;
-    if (col.array.some((x) => x > 1 || x < 0)) {
-      const copy = col.clone(); for (let i = 0; i < copy.array.length; i++) copy.array[i] = Math.min(1, Math.max(0, copy.array[i]));
-      swapped.push([n.geometry, col]); n.geometry.setAttribute('color', copy);
-    }
-  }
-  // userData is a scene's own working state (a game keeps its whole board there) and the clay's shader
-  // settings: none of it means anything to another program, and the exporter would write all of it out.
-  const kept = new Map();
-  for (const n of nodes) {
-    kept.set(n, n.userData); n.userData = {};
-    for (const m of [n.material].flat()) {
-      if (!m || kept.has(m)) continue;
-      kept.set(m, m.userData); m.userData = {};
-      if (!m.name && m.color) m.name = 'clay #' + m.color.getHexString();   // something to find it by in Blender
-    }
-  }
-  const top = new THREE.Group(); top.name = name; top.scale.setScalar(scale);
-  const order = scene.children.slice();
-  for (const o of roots) top.add(o);                 // moved under one root for the export, put back after
+  const extras = [], swapped = [], inputs = [], kept = new Map(), order = scene.children.slice(), top = new THREE.Group();
   let cam = null;
-  if (camera) { cam = camera.clone(); cam.name = 'camera'; top.add(cam); }
+  // Everything from here changes the scene for the file, and finally puts it back, also when a step throws.
   try {
-    const out = await new GLTFExporter().parseAsync(top, { binary: true, trs: true, onlyVisible: true, animations: clip ? [clip] : [] });
-    return out;
+    // A piece hidden in the first frame but shown later must still be in the file; its scale keys hide it.
+    for (const n of nodes) if (clip && n.userData.exportShows) n.visible = true;
+    for (const n of nodes) delete n.userData.exportShows;
+    // Lights and cameras inside the pieces stay out of the file.
+    for (const o of roots) o.traverse((n) => { if ((n.isLight || n.isCamera) && n.visible) { extras.push(n); n.visible = false; } });
+    // glTF vertex colours must lie in 0..1. A few pieces brighten themselves with colours above 1: clamp a copy.
+    for (const n of nodes) {
+      const col = n.isMesh && n.geometry.attributes.color;
+      if (!col || swapped.some(([g]) => g === n.geometry)) continue;
+      if (col.array.some((x) => x > 1 || x < 0)) {
+        const copy = col.clone(); for (let i = 0; i < copy.array.length; i++) copy.array[i] = Math.min(1, Math.max(0, copy.array[i]));
+        swapped.push([n.geometry, col]); n.geometry.setAttribute('color', copy);
+      }
+    }
+    // What a creature bent in the shader reads (its shape at rest, the limb each point goes with) means nothing to
+    // another program, and the arrays already hold the bent shape.
+    for (const n of nodes) {
+      const g = n.isMesh && n.geometry; if (!g) continue;
+      for (const k of Object.keys(g.attributes)) if (k.startsWith('clay')) { inputs.push([g, k, g.attributes[k]]); g.deleteAttribute(k); }
+    }
+    // userData is a scene's own working state (a game keeps its whole board there) and the clay's shader
+    // settings: none of it means anything to another program, and the exporter would write all of it out.
+    for (const n of nodes) {
+      kept.set(n, n.userData); n.userData = {};
+      for (const m of [n.material].flat()) {
+        if (!m || kept.has(m)) continue;
+        kept.set(m, m.userData); m.userData = {};
+        if (!m.name && m.color) m.name = 'clay #' + m.color.getHexString();   // something to find it by in Blender
+      }
+    }
+    top.name = name; top.scale.setScalar(scale);
+    for (const o of roots) top.add(o);                 // moved under one root for the export, put back after
+    if (camera) { cam = camera.clone(); cam.name = 'camera'; top.add(cam); }
+    return await new GLTFExporter().parseAsync(top, { binary: true, trs: true, onlyVisible: true, animations: clip ? [clip] : [] });
   } finally {
     if (cam) top.remove(cam);
     for (const o of roots) scene.add(o);
@@ -133,6 +141,7 @@ export async function toGLB(scene, { stage = null, at = null, animate = true, se
     for (const [n, v] of was) n.visible = v;
     for (const n of extras) n.visible = true;
     for (const [g, col] of swapped) g.setAttribute('color', col);
+    for (const [g, k, a] of inputs) g.setAttribute(k, a);
     for (const [o, u] of kept) o.userData = u;
   }
 }
@@ -142,7 +151,8 @@ export async function toGLB(scene, { stage = null, at = null, animate = true, se
 // colours show it as rendered; the .mtl carries the flat colour for those that do not.
 export function toOBJ(scene, { set = false, scale = 1, name = 'clay' } = {}) {
   scene.updateMatrixWorld(true);
-  const { roots } = gather(scene, { set });
+  const { roots, nodes } = gather(scene, { set });
+  bakeAll(nodes);
   const lines = [`# ${name}: exported from claymation (three.js ${THREE.REVISION}). Units: scene units x ${scale}.`, `mtllib ${name}.mtl`];
   // Flatten small batches so the individual strings for a large mesh can be collected early.
   const chunks = [];

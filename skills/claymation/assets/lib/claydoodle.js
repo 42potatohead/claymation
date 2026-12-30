@@ -10,6 +10,7 @@
 //
 // Every mesh keeps its shape at rest and is bent on the processor for each pose. Somebody who
 // holds still is not bent again. Shadows, picking and model export all see the bent shape with no shader of their own.
+// With { gpu: true } the vertex shader bends it instead (section 7), and d.bake() gives the processor the bent shape.
 
 import * as THREE from 'three';
 import { sd, op, clay, handmade, sculpt, noise3 } from './claykit.js';
@@ -328,14 +329,169 @@ export function sticker(name, { color = STICKERS[name].color, seed = 1 } = {}) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// 7. The creature.
+// 7. Bending on the graphics card, for kit.doodle(strokes, { gpu: true }). The shape at rest sits in attributes of
+//    its own, sent again only when a mark changes it, and the vertex shader does what bend() does further down, step
+//    for step: stride, walk, swing, sway, swell, squash, ripple, twist and bend. A pose is then a few numbers, not a
+//    hundred thousand points to move and send again. The shader bends every point from where it lies at rest, the
+//    points refine() put between two others too, where the processor puts those back between their two ends; the two
+//    part by up to 0.054 on a creature 1.56 tall in the strongest poses. d.bake() bends as the shader does. Which
+//    limb a point of a body goes with is one more attribute, so a program reads no more than the 8 attributes every
+//    WebGL1 device has, however many limbs. GLSL ES 1.0, so headless-gl's WebGL1 runs it as well.
+
+const GLSL_BEND = `
+uniform vec4 uBendA;   // squash, 1 / sqrt(squash), foot, height after the squash
+uniform vec4 uBendB;   // bend, twist, ripple, ripple waves per unit
+uniform vec4 uBendC;   // phase, sway, step, lift
+uniform vec4 uBendM;   // this piece: swell, 1 to bend here (0 while the processor does), side it walks on (0: no leg), 1 if it sways
+uniform vec4 uBendL;   // where it hangs from: x, y, how far it reaches, 1 if drawn through
+uniform vec4 uBendP;   // the limb pulled out of the body that a sticker moves with: x, y, how much it walks times the side it
+                       // walks on, how much it waves
+attribute vec3 clayRest; attribute vec3 clayRestN;   // the shape at rest: position and normal hold what was baked
+#ifdef CLAY_PULLS
+attribute vec4 clayPull;   // the same as uBendP for each point of a body with limbs pulled out of it
+#endif
+vec2 clayTread(vec2 p, vec2 at, float side, float k) {
+  vec2 d = p - at; float a = uBendC.z * side * 0.34 * k, c = cos(a), q = sin(a), up = max(0.0, uBendC.w * side) * 0.24 * k;
+  return vec2(at.x + d.x * c - d.y * q, at.y + (d.x * q + d.y * c) * (1.0 - up));
+}
+void clayTurn(inout vec3 p, inout vec3 n, vec2 at, float a) {
+  vec2 d = p.xy - at; float c = cos(a), q = sin(a);
+  p.xy = vec2(at.x + d.x * c - d.y * q, at.y + d.x * q + d.y * c); n.xy = vec2(n.x * c - n.y * q, n.x * q + n.y * c);
+}
+void clayBend(inout vec3 p, inout vec3 n) {
+  vec4 pull = uBendP;
+#ifdef CLAY_PULLS
+  pull = clayPull;
+#endif
+  bool go = uBendC.z != 0.0 || uBendC.w != 0.0;
+  float sway = uBendC.y, far = max(uBendL.z, 1e-6); bool both = uBendL.w > 0.5;
+  if (go && pull.z != 0.0) p.xy = clayTread(p.xy, pull.xy, pull.z < 0.0 ? -1.0 : 1.0, abs(pull.z));
+  if (go && uBendM.z != 0.0) { vec2 d = p.xy - uBendL.xy; p.xy = clayTread(p.xy, uBendL.xy, both ? (d.x < 0.0 ? -1.0 : 1.0) : uBendM.z, min(1.0, 1.6 * length(d) / far)); }
+  if (sway != 0.0 && pull.w != 0.0) clayTurn(p, n, pull.xy, sway * pull.w * (pull.x < 0.0 ? -1.0 : 1.0));
+  if (sway != 0.0 && uBendM.w != 0.0) { vec2 d = p.xy - uBendL.xy; clayTurn(p, n, uBendL.xy, sway * (both ? 0.6 : 1.0) * ((both ? d.x : uBendL.x) < 0.0 ? -1.0 : 1.0) * min(1.0, length(d) / far)); }
+  float s = uBendA.x, sw = uBendA.y, H = uBendA.w, k = uBendB.x, twist = uBendB.y, ripple = uBendB.z;
+  p.z *= uBendM.x; n.z /= max(uBendM.x, 0.05);
+  p.x *= sw; p.z *= sw; p.y = (p.y - uBendA.z) * s; n.x /= sw; n.z /= sw; n.y /= s;
+  if (ripple != 0.0) p.y += ripple * (1.0 + sin(p.x * uBendB.w + uBendC.x)) * 0.5;
+  float t = clamp(p.y / H, -0.2, 1.4);
+  if (twist != 0.0) { float a = twist * t, c = cos(a), q = sin(a); p.xz = vec2(p.x * c + p.z * q, p.z * c - p.x * q); n.xz = vec2(n.x * c + n.z * q, n.z * c - n.x * q); }
+  if (abs(k) > 1e-4) { float a = k * t, c = cos(a), q = sin(a), r = H / k; p.xy = vec2(r * (1.0 - c) + p.x * c, r * q - p.x * q); n.xy = vec2(n.x * c + n.y * q, n.y * c - n.x * q); }
+  n = normalize(n);
+}
+`;
+
+// Teach a material to bend. The surface bends its normal with the point, so light, the boil and the shadow it takes
+// all see the bent shape; the shadow pass only needs the point. Programs are shared by every material that bends.
+// While the processor bends the piece instead (a sticker that is landing), position and normal are drawn as they are.
+function bendable(m, u, pulls, depth) {
+  const compile = m.onBeforeCompile, key = m.customProgramCacheKey;
+  m.defines = { ...m.defines, CLAY_BEND: '', ...(pulls ? { CLAY_PULLS: '' } : {}) };
+  m.onBeforeCompile = (shader, renderer) => {
+    compile.call(m, shader, renderer);
+    Object.assign(shader.uniforms, u);
+    const vs = shader.vertexShader.replace('#include <common>', `#include <common>\n${GLSL_BEND}`);
+    shader.vertexShader = depth
+      ? vs.replace('#include <begin_vertex>', '#include <begin_vertex>\nif (uBendM.y > 0.5) { transformed = clayRest; vec3 clayN = clayRestN; clayBend(transformed, clayN); }')
+      : vs.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvec3 clayBent = vec3(position);\nif (uBendM.y > 0.5) { clayBent = clayRest; objectNormal = clayRestN; clayBend(clayBent, objectNormal); }')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = clayBent;');
+  };
+  m.customProgramCacheKey = () => key.call(m) + ':bend' + (pulls ? 'p' : '');
+  return m;
+}
+
+// [x0, y0, z0, x1, y1, z1] around the points of a flat array.
+function extent(a) {
+  const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < a.length; i += 3) for (let k = 0; k < 3; k++) { const v = a[i + k]; if (v < b[k]) b[k] = v; if (v > b[k + 3]) b[k + 3] = v; }
+  return b;
+}
+
+// The box [u0, v0, u1, v1] holds after a turn about (cu, cv) by any angle from lo to hi, the offset in v then scaled
+// by each of fs (a leg drawn up as it lifts: the least and the most). A turned box is spanned by its turned corners,
+// and each corner moves along an arc whose ends and quarter turns are its extremes.
+function turnBox([u0, v0, u1, v1], cu, cv, lo, hi, fs = [1]) {
+  const out = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const u of [u0, u1]) for (const v of [v0, v1]) {
+    const r = hypot(u - cu, v - cv), phi = Math.atan2(v - cv, u - cu), at = [lo, hi];
+    for (let m = Math.ceil((phi + lo) / (PI / 2)); m * PI / 2 <= phi + hi; m++) at.push(m * PI / 2 - phi);
+    for (const a of at) {
+      const x = cu + r * cos(phi + a), y = r * sin(phi + a);
+      out[0] = min(out[0], x); out[2] = max(out[2], x); for (const f of fs) { out[1] = min(out[1], cv + y * f); out[3] = max(out[3], cv + y * f); }
+    }
+  }
+  return out;
+}
+
+// The least and the most distance from (cx, cy) to a point of the box [x0, y0, x1, y1].
+const reachOf = ([x0, y0, x1, y1], cx, cy) => [hypot(max(x0 - cx, 0, cx - x1), max(y0 - cy, 0, cy - y1)), max(hypot(x0 - cx, y0 - cy), hypot(x0 - cx, y1 - cy), hypot(x1 - cx, y0 - cy), hypot(x1 - cx, y1 - cy))];
+
+// A box sure to hold everything the shader can make of what lies in box b, without bending a single point: for
+// culling, shadows and picking. turns are the limbs' turns in the order the shader makes them: the arguments of
+// turnBox() after the box, or a function of the box so far that gives them. The twist turns about the middle line,
+// and the bend moves each point along an arc as well.
+function bentBox(b, { swell, squash: s, foot, height, bend: k, twist, ripple, phase, wide, turns }) {
+  let [x0, y0, z0, x1, y1, z1] = b;
+  for (const turn of turns) [x0, y0, x1, y1] = turnBox([x0, y0, x1, y1], ...(typeof turn === 'function' ? turn([x0, y0, x1, y1]) : turn));
+  const w = 1 / sqrt(s), H = height * s || 1;
+  [z0, z1] = [min(z0 * swell, z1 * swell) * w, max(z0 * swell, z1 * swell) * w]; x0 *= w; x1 *= w; y0 = (y0 - foot) * s; y1 = (y1 - foot) * s;
+  if (ripple) {                                            // the hump's height over the piece's width: the sine at its ends and its peaks between
+    const lo = x0 * wide + phase, hi = x1 * wide + phase, at = [lo, hi]; for (let m = Math.ceil(lo / PI - 0.5); (m + 0.5) * PI <= hi; m++) at.push((m + 0.5) * PI);
+    const h = at.map((a) => ripple * (1 + sin(a)) / 2); y0 += min(...h); y1 += max(...h);
+  }
+  const t = (y) => clamp(y / H, -0.2, 1.4);
+  if (twist) { const a0 = twist * t(y0), a1 = twist * t(y1); [x0, z0, x1, z1] = turnBox([x0, z0, x1, z1], 0, 0, -max(a0, a1), -min(a0, a1)); }
+  if (abs(k) > 1e-4) {
+    const a0 = min(k * t(y0), k * t(y1)), a1 = max(k * t(y0), k * t(y1)), r = H / k, at = [a0, a1];
+    for (let m = Math.ceil(a0 / (PI / 2)); m * PI / 2 <= a1; m++) at.push(m * PI / 2);
+    let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity;
+    for (const x of [x0, x1]) for (const a of at) { const c = cos(a), q = sin(a), u = r * (1 - c) + x * c, v = r * q - x * q; u0 = min(u0, u); u1 = max(u1, u); v0 = min(v0, v); v1 = max(v1, v); }
+    [x0, y0, x1, y1] = [u0, v0, u1, v1];
+  }
+  return [x0, y0, z0, x1, y1, z1];
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// 8. The creature.
 
 export const REST = { squash: 1, bend: 0, twist: 0, lean: 0, turn: 0, x: 0, y: 0, sway: 0, swell: 1, eyes: 1, look: [0, 0], shut: 0, mouth: 'smile', step: 0, lift: 0, ripple: 0, phase: 0 };
 
-export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {}) {
+// gpu: bend in the vertex shader. position and normal of a mesh then hold what was last baked, not what is drawn;
+// d.bake() bends them as the shader does for anything that reads them, and picking and model export call it themselves.
+export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true, gpu = false } = {}) {
   const group = new THREE.Group(), hull = new THREE.Group(); group.add(hull);
-  const d = { group, hull, pieces: [], eyes: [], mouths: {}, marks: [], pulls: [], stuck: [], done: [], origin: null, foot: 0, height: 1, width: 1, seed, coat: 0xd9472f };
+  const d = { group, hull, pieces: [], eyes: [], mouths: {}, marks: [], pulls: [], stuck: [], done: [], origin: null, foot: 0, height: 1, width: 1, seed, coat: 0xd9472f, gpu };
   let body = null;
+
+  // What every piece of this creature bends by, shared by all its materials, and set once a pose.
+  const shared = { uBendA: { value: new THREE.Vector4(1, 1, 0, 1) }, uBendB: { value: new THREE.Vector4() }, uBendC: { value: new THREE.Vector4() } };
+  let posed = 0;                                             // counts the poses that changed the clay: what is baked is of one
+  const ball = new THREE.Sphere();
+  // Picking. three.js tests the bounding box after the sphere, and a piece keeps its box at rest for refit(), so it
+  // stays out of this. With the shader the arrays get the bent shape first, of a piece the ray can reach only.
+  function raycast(raycaster, hits) {
+    const g = this.geometry, box = g.boundingBox, b = this.userData.bend;
+    if (b?.u.uBendM.value.y > 0) {
+      ball.copy(g.boundingSphere).applyMatrix4(this.matrixWorld);
+      if (ball.isEmpty() || !raycaster.ray.intersectsSphere(ball)) return;
+      bake(this.userData.piece ?? this.userData.lump);
+    }
+    g.boundingBox = null;
+    try { THREE.Mesh.prototype.raycast.call(this, raycaster, hits); } finally { g.boundingBox = box; }
+  }
+  // The shader reads the shape at rest from attributes of its own, so position and normal can hold the bent shape for
+  // picking and export without being bent a second time.
+  const wire = (mesh, pulls = false) => {
+    const u = { ...shared, uBendM: { value: new THREE.Vector4(1, 1, 0, 0) }, uBendL: { value: new THREE.Vector4(0, 0, 1, 0) }, uBendP: { value: new THREE.Vector4() } };
+    bendable(mesh.material, u, pulls, false);
+    const depth = bendable(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), u, pulls, true), far = bendable(new THREE.MeshDistanceMaterial(), u, pulls, true);
+    mesh.customDepthMaterial = depth; mesh.customDistanceMaterial = far;
+    mesh.material.addEventListener('dispose', () => { depth.dispose(); far.dispose(); });
+    const g = mesh.geometry, { position, normal } = g.attributes;
+    g.setAttribute('clayRest', new THREE.BufferAttribute(position.array.slice(), 3)); g.setAttribute('clayRestN', new THREE.BufferAttribute(normal.array.slice(), 3));
+    mesh.userData.bend = { u, from: null, box: null, pulls: pulls ? '' : null, baked: -1 };
+    g.boundingSphere ??= new THREE.Sphere();
+  };
+  if (gpu) group.userData.clayBake = () => d.bake();
 
   const refit = () => {
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -355,7 +511,8 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
     if (piece.mesh) { hull.remove(piece.mesh); piece.mesh.geometry.dispose(); piece.mesh.material.dispose(); }
     const g = mesh.geometry; g.computeBoundingBox();
     Object.assign(piece, { mesh, base: g.attributes.position.array.slice(), baseN: g.attributes.normal.array.slice(), low: g.boundingBox.min.y });
-    mesh.userData.piece = piece; hull.add(mesh); if (piece === body) loosen(); remark(piece);
+    mesh.userData.piece = piece; mesh.raycast = raycast; hull.add(mesh); if (piece === body) loosen(); remark(piece);
+    if (gpu) wire(mesh, piece === body && Boolean(body.swing));
   };
 
   // Which of the body's points belong to a limb that was pulled out of it, and how far along, so it can wave.
@@ -636,7 +793,8 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
       parts.forEach((part, m) => {
         const at = n * parts.length + m; let l = s.lumps[at];
         if (!l) {
-          const mesh = partMesh(part, s.color ?? def.color, seed * 1.37 + m * 2.1); mesh.userData.stuck = s; hull.add(mesh); l = s.lumps[at] = { kind: 'sticker', part, mesh, side: 1 };
+          const mesh = partMesh(part, s.color ?? def.color, seed * 1.37 + m * 2.1); mesh.userData.stuck = s; mesh.raycast = raycast; hull.add(mesh); l = s.lumps[at] = { kind: 'sticker', part, mesh, side: 1 };
+          mesh.userData.lump = l; if (gpu) wire(mesh);
         }
         if (l.side !== mirror) { const ix = l.mesh.geometry.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = t; } l.mesh.geometry.index.needsUpdate = true; l.side = mirror; }
         const { pos, nrm } = part, a = l.base ??= new Float32Array(pos.length), b = l.baseN ??= new Float32Array(pos.length), box = [Infinity, Infinity, -Infinity, -Infinity], e = k * 0.04, cu = c / k, wu = w / k;
@@ -704,7 +862,7 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
   };
 
   d.mark = (m) => { d.marks.push(m); d.done.push({ mark: m }); d.remark(); return m; };
-  d.remark = () => { bent = ''; for (const p of d.pieces) remark(p); for (const s of d.stuck) for (const l of s.lumps) remark(l); };
+  d.remark = () => { bent = ''; posed++; for (const p of [...d.pieces, ...d.stuck.flatMap((s) => s.lumps)]) { remark(p); if (gpu) rest(p); } };
 
   // ---- bending. Everything below works on points in the creature's own space, feet at y = foot.
   let P = { ...REST };
@@ -756,6 +914,88 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
   };
   // A piece that was just pressed on: it lands too big or too small round its own middle, and settles.
   const swellUp = ({ mesh }, k) => { const g = mesh.geometry, p = g.attributes.position.array, { center: c } = g.boundingSphere; for (let i = 0; i < p.length; i += 3) { p[i] = c.x + (p[i] - c.x) * k; p[i + 1] = c.y + (p[i + 1] - c.y) * k; p[i + 2] = c.z + (p[i + 2] - c.z) * k; } };
+  // The processor bends it after all, and the shader draws position and normal as they are until the next gpuBend().
+  const cpuBend = (piece, host = piece, near = -1) => { bendMesh(piece, host, near); const b = piece.mesh.userData.bend; b.u.uBendM.value.y = 0; b.baked = posed; };
+  // Bend every point into position and normal, as the shader does: none is put back between two others, so picking and
+  // export find the clay where it is drawn. Nothing is sent to the graphics card, which bends from the shape at rest.
+  const bake = (piece, host = piece.kind === 'sticker' ? piece.host : piece, near = piece.kind === 'sticker' ? piece.near : -1) => {
+    const b = piece.mesh.userData.bend; if (b.u.uBendM.value.y < 0.5 || b.baked === posed) return;
+    const { position, normal } = piece.mesh.geometry.attributes, pos = position.array, nrm = normal.array, a = piece.shape, n = piece.shapeN, f = bend(host), o = new Float64Array(6);
+    for (let i = 0, k = 0; i < a.length; i += 3, k++) {
+      f(a[i], a[i + 1], a[i + 2], n[i], n[i + 1], n[i + 2], o, host === piece ? k : near);
+      pos[i] = o[0]; pos[i + 1] = o[1]; pos[i + 2] = o[2]; nrm[i] = o[3]; nrm[i + 1] = o[4]; nrm[i + 2] = o[5];
+    }
+    b.baked = posed;
+  };
+  // The shape at rest the shader bends from, sent again when a mark has changed it.
+  const rest = (piece) => {
+    const b = piece.mesh.userData.bend; if (b.from === piece.shape) return;
+    const { clayRest, clayRestN } = piece.mesh.geometry.attributes; clayRest.array = piece.shape; clayRestN.array = piece.shapeN;
+    clayRest.needsUpdate = clayRestN.needsUpdate = true; b.from = piece.shape; b.box = extent(piece.shape);
+  };
+  // The same in the shader: the resting shape, sent once, and what this piece moves by.
+  const gpuBend = (piece, host = piece, near = -1) => {
+    const g = piece.mesh.geometry, b = piece.mesh.userData.bend, { uBendM: { value: M }, uBendL: { value: L }, uBendP: { value: Q } } = b.u;
+    rest(piece);
+    const go = Boolean(P.step || P.lift), walk = Boolean(host.leg && !host.trunk), sways = Boolean(host.attach && !host.leg && !host.trunk), [px = 0, py = 0] = host.attach ?? [];
+    M.set(P.swell * (host.pop ?? 1), 1, walk ? host.turn ?? 1 : 0, sways ? 1 : 0); L.set(px, py, host.reach ?? 1, host.both ? 1 : 0);
+    // How far each turn can go, for the bounds: the arguments of turnBox() after the box. k is the most a point goes
+    // with the limb, or exactly how much when all of them go alike.
+    const limb = (p) => [p.attach[0], p.attach[1], p.turn ?? 1, p.attach[0] < 0 ? -1 : 1], pack = (p, s, v) => [p.attach[0], p.attach[1], s * (p.turn ?? 1), v], span = (a, exact) => (exact ? [a, a] : [min(0, a), max(0, a)]);
+    const tread = ([x, y, side], k, exact) => { const f = 1 - max(0, P.lift * side) * 0.24 * k; return [x, y, ...span(P.step * side * 0.34 * k, exact), exact ? [f] : [f, 1]]; };
+    const wave = ([x, y, , side], k, exact) => [x, y, ...span(P.sway * k * side, exact)];
+    let box = b.box; const turns = [];
+    Q.set(0, 0, 0, 0);
+    if (b.pulls !== null) {                                  // a body with limbs pulled out of it: each point knows which one it goes with
+      const key = d.pulls.map((p) => limb(p)).join();
+      if (b.pulls !== key || b.weights !== host.swing || b.marked !== host.shape) {
+        // New weights go into the array already there: three.js frees the buffers of the attributes a geometry holds
+        // when it is disposed, so one put in another's place would leave the old buffer on the graphics card.
+        const n = host.base.length / 3, was = g.getAttribute('clayPull'), keep = was?.count === n, at = keep ? was.array : new Float32Array(n * 4), a = host.shape;
+        const parts = d.pulls.map(() => ({ box: [Infinity, Infinity, -Infinity, -Infinity], most: [0, 0] })), still = [Infinity, Infinity, -Infinity, -Infinity];
+        for (let i = 0; i < n; i++) {
+          const k = host.from[i], s = host.stride[i], v = host.swing[i]; at.set(pack(d.pulls[k], s, v), i * 4);
+          const part = s || v ? parts[k] : null, q = part ? part.box : still, x = a[i * 3], y = a[i * 3 + 1];
+          if (x < q[0]) q[0] = x; if (y < q[1]) q[1] = y; if (x > q[2]) q[2] = x; if (y > q[3]) q[3] = y;
+          if (part) { part.most[0] = max(part.most[0], s); part.most[1] = max(part.most[1], v); }
+        }
+        if (keep) was.needsUpdate = true; else g.setAttribute('clayPull', new THREE.BufferAttribute(at, 4));
+        Object.assign(b, { pulls: key, weights: host.swing, marked: host.shape, parts, still });
+      }
+      if (go || P.sway) {                                    // what each limb moves, turned by itself, and the rest as it is
+        let [x0, y0, x1, y1] = b.still;
+        d.pulls.forEach((p, k) => {
+          const { box: q0, most: [s, v] } = b.parts[k]; if (q0[0] > q0[2]) return; let q = q0;
+          if (go && s) q = turnBox(q, ...tread(limb(p), s)); if (P.sway && v) q = turnBox(q, ...wave(limb(p), v));
+          x0 = min(x0, q[0]); y0 = min(y0, q[1]); x1 = max(x1, q[2]); y1 = max(y1, q[3]);
+        });
+        if (x0 <= x1) box = [x0, y0, box[2], x1, y1, box[5]];
+      }
+    } else if (near >= 0 && host.stride) {                   // a sticker on such a body goes with the point under it, all of it alike
+      const p = limb(d.pulls[host.from[near]]), sw = host.stride[near], sv = host.swing[near]; Q.set(...pack(d.pulls[host.from[near]], sw, sv));
+      if (go && sw) turns.push(tread(p, sw, true)); if (P.sway && sv) turns.push(wave(p, sv, true));
+    }
+    // A limb drawn as a line of its own turns more the farther a point is from where it hangs, and one drawn through
+    // turns each half its own way.
+    const far = max(host.reach ?? 1, 1e-6), sides = (q) => (!host.both ? [null] : q[2] < px ? [-1] : q[0] >= px ? [1] : [-1, 1]);
+    const most = (rate, f) => (q) => {
+      const k = reachOf(q, px, py).map((v) => min(1, rate * v / far)), out = [px, py, Infinity, -Infinity, []];
+      for (const side of sides(q)) for (const v of k) { const [a, g] = f(side, v); out[2] = min(out[2], a); out[3] = max(out[3], a); if (g !== undefined) out[4].push(g); }
+      if (!out[4].length) out.pop(); return out;
+    };
+    const legSide = host.turn ?? 1, armSide = px < 0 ? -1 : 1, swing = P.sway * (host.both ? 0.6 : 1);
+    if (go && walk) turns.push(most(1.6, (side, k) => { side ??= legSide; return [P.step * side * 0.34 * k, 1 - max(0, P.lift * side) * 0.24 * k]; }));
+    if (P.sway && sways) turns.push(most(1, (side, k) => [swing * (side ?? armSide) * k]));
+    const [x0, y0, z0, x1, y1, z1] = bentBox(box, { ...P, swell: M.x, foot: d.foot, height: d.height, wide: 9 / (d.width || 1), turns }), e = 1e-3 * (1 + max(x1 - x0, y1 - y0, z1 - z0));
+    const s = g.boundingSphere; s.center.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); s.radius = hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + e;
+  };
+  // Bend everything on the processor now, every point as the shader does, so that the arrays of every mesh hold what
+  // is drawn: for reading points, picking or export. The shader goes on drawing; nothing is sent to the graphics card.
+  d.bake = () => {
+    if (!gpu) return d;
+    for (const p of [...d.pieces, ...d.stuck.flatMap((s) => s.lumps), ...Object.values(d.mouths)]) bake(p);   // hidden mouths too: an animated export shows them later
+    return d;
+  };
   const FRONT = new THREE.Vector3(0, 0, 1);
   let bent = '';
   d.pose = (next) => {
@@ -763,12 +1003,18 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true } = {
     P = { ...REST, ...next };
     // Somebody who holds still and only looks around needs no bending. pose() by itself is for clay that has changed.
     const as = [P.squash, P.bend, P.sway, P.twist, P.step, P.lift, P.swell, P.ripple, P.ripple && P.phase, ...d.pieces.map((p) => p.pop), ...d.stuck.map((s) => s.pop)].join();
-    if (again || as !== bent) { for (const p of d.pieces) bendMesh(p); for (const s of d.stuck) for (const l of s.lumps) { bendMesh(l, l.host, l.near); if (s.pop !== 1) swellUp(l, s.pop); } }
+    if (again || as !== bent) {
+      posed++;
+      if (gpu) { const s = P.squash; shared.uBendA.value.set(s, 1 / sqrt(s), d.foot, d.height * s || 1); shared.uBendB.value.set(P.bend, P.twist, P.ripple, 9 / (d.width || 1)); shared.uBendC.value.set(P.phase, P.sway, P.step, P.lift); }
+      for (const p of d.pieces) (gpu ? gpuBend : bendMesh)(p);
+      // A sticker still landing grows round the middle of its bent shape, which only the processor knows.
+      for (const s of d.stuck) for (const l of s.lumps) { if (gpu && s.pop === 1) gpuBend(l, l.host, l.near); else { (gpu ? cpuBend : bendMesh)(l, l.host, l.near); if (s.pop !== 1) swellUp(l, s.pop); } }
+    }
     bent = as;
     const face = bend(null), o = [0, 0, 0, 0, 0, 0];
     for (const e of d.eyes) { const q = [...e.p]; const m = [0, 0, 0]; for (const k of d.marks) markShift(k, ...e.p, m); face(q[0] + m[0], q[1] + m[1], q[2] + m[2], e.n.x, e.n.y, e.n.z, o); e.group.position.set(o[0], o[1], o[2]); e.group.quaternion.setFromUnitVectors(FRONT, new THREE.Vector3(o[3], o[4], o[5])); e.group.scale.setScalar(max(0.01, P.eyes * (e.group.userData.stuck?.pop ?? 1))); poseEye(e, P.look, P.shut, P.mouth); }
     if (P.eyes > 0.6 && !d.held) d.say?.(P.mouth);
-    for (const [name, m] of Object.entries(d.mouths)) { m.mesh.visible = name === P.mouth && P.eyes > 0.6; if (m.mesh.visible) bendMesh(m); }
+    for (const [name, m] of Object.entries(d.mouths)) { m.mesh.visible = name === P.mouth && P.eyes > 0.6; if (m.mesh.visible) (gpu ? gpuBend : bendMesh)(m); }
     group.position.set((d.origin?.[0] ?? 0) + P.x, P.y, 0); hull.rotation.set(0, P.turn, P.lean);
   };
   // Take back the last thing that was done to it. Returns false when only the body is left.

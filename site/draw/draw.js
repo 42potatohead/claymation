@@ -111,7 +111,7 @@ function* settle(b, piece, from, lines) {               // new clay stuck on: it
 const anySeed = () => 1 + Math.floor(Math.random() * 250);
 function birth(ops, { seed = anySeed(), quick = false, lines, made } = {}) {
   if (beings.length >= MOST) moves.push(goHome(beings.find((q) => q.guest) ?? beings[0]));
-  const d = made ?? kit.doodle([], { seed }), b = { d, seed, ops: [], life: kit.alive(d, { seed, calm: calm.matches }) };
+  const d = made ?? kit.doodle([], { seed, gpu: true }), b = { d, seed, ops: [], life: kit.alive(d, { seed, calm: calm.matches }) };
   for (const o of ops) { if (!made) { const s = perform(d, o); if (o.sticker) s.op = o; } b.ops.push(o); }
   const low = max(0, min(...ops[0].stroke.map((p) => p[1])) + d.foot);
   b.low = low; b.up = aloft(ops, d); stage.scene.add(d.group); beings.push(b);
@@ -230,7 +230,7 @@ function raise(all) {
   for (const l of lines) { const on = !l.limb && lines.find((o) => o !== l && o.color === l.color && holds(o, l)); if (on) l.color = contrast(on.color); }
   const [x0, y0, x1] = spanOf(body.points), o = [(x0 + x1) / 2, y0], order = [body, ...lines.filter((l) => l !== body).sort((a, b) => lines.indexOf(a) - lines.indexOf(b))];
   const drawnAs = all.map((l) => ({ ...l })), seed = anySeed(), ops = order.map((l) => asDrawn(l === body ? l.points : l.points.map(([x, y]) => [x - o[0], y - o[1]]), l.color, l.width));
-  rising.push({ lines: all, ops, d: kit.doodle([], { seed }), i: 0, done() { stand(birth(ops, { seed, lines: all, made: this.d }), drawnAs); } }); if (calm.matches) sculptOn();
+  rising.push({ lines: all, ops, d: kit.doodle([], { seed, gpu: true }), i: 0, done() { stand(birth(ops, { seed, lines: all, made: this.d }), drawnAs); } }); if (calm.matches) sculptOn();
 }
 function stand(made, drawnAs) {
   if (!made.script) makeRoom(made, extent(made)); picked = false; history.push({ b: made, made: true }); for (let i = 1; i < made.ops.length; i++) history.push({ b: made }); made.fresh = !calm.matches && drawnAs; made.born = [made.d.origin[0], made.low]; pace = max(800, pace * 0.8); plop(); store();
