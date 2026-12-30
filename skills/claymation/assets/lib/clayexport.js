@@ -112,6 +112,13 @@ export async function toGLB(scene, { stage = null, at = null, animate = true, se
       swapped.push([n.geometry, col]); n.geometry.setAttribute('color', copy);
     }
   }
+  // What a creature bent in the shader reads (its shape at rest, the limb each point goes with) means nothing to
+  // another program, and the arrays already hold the bent shape.
+  const inputs = [];
+  for (const n of nodes) {
+    const g = n.isMesh && n.geometry; if (!g) continue;
+    for (const k of Object.keys(g.attributes)) if (k.startsWith('clay')) { inputs.push([g, k, g.attributes[k]]); g.deleteAttribute(k); }
+  }
   // userData is a scene's own working state (a game keeps its whole board there) and the clay's shader
   // settings: none of it means anything to another program, and the exporter would write all of it out.
   const kept = new Map();
@@ -138,6 +145,7 @@ export async function toGLB(scene, { stage = null, at = null, animate = true, se
     for (const [n, v] of was) n.visible = v;
     for (const n of extras) n.visible = true;
     for (const [g, col] of swapped) g.setAttribute('color', col);
+    for (const [g, k, a] of inputs) g.setAttribute(k, a);
     for (const [o, u] of kept) o.userData = u;
   }
 }

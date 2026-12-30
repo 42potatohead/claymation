@@ -41,7 +41,7 @@ const drawn = (gpu) => {
     { points: line([-0.38, 0.95], [-0.7, 1.15], [-0.9, 1.4]) }, { points: line([0.38, 0.95], [0.7, 1.15], [0.9, 1.4]) },
     { points: line([-0.18, 0.45], [-0.22, 0.02]) }, { points: line([0.18, 0.45], [0.22, 0.02]) },
   ], { seed: 4, gpu });
-  d.stick({ sticker: 'star', at: [0.72, 1.17], size: 0.2 });
+  d.stick({ sticker: 'star', at: [0.72, 1.17], size: 0.2 }); d.stick({ sticker: 'shades', ...kit.fitting(d, 'shades') });
   return d;
 };
 const POSES = [{}, { squash: 0.8, bend: 0.35, twist: 0.3 }, { sway: 0.9, squash: 1.1 }, { step: 1, lift: 1, sway: -0.5 }, { step: -0.7, lift: -1, bend: -0.2 }, { ripple: 0.1, phase: 1.3, swell: 0.7 }];
@@ -105,27 +105,85 @@ test('its bounds hold every point it is bent to, without being much bigger', () 
   }
 });
 
-test('picking finds the bent clay, and the next pose goes back to the shader', () => {
+// The processor puts three points in four back between two others, and the shader and bake() bend every point. The
+// points the processor bends itself come out the same either way; most is how far the others are apart.
+const against = (g, c) => {
+  const a = g.geometry.attributes.position.array, b = c.geometry.attributes.position.array, from = (c.geometry.split?.from ?? a.length / 3) * 3;
+  let same = a.length === b.length, most = 0; for (let i = 0; i < from; i++) if (a[i] !== b[i]) same = false; for (let i = from; i < a.length; i++) most = Math.max(most, Math.abs(a[i] - b[i]));
+  return { same, most };
+};
+const STRONG = { squash: 0.7, bend: -1, twist: 0.8, sway: 1, step: 1, lift: 1.5, ripple: 0.08, phase: 2 };
+
+test('picking finds the bent clay, and bakes only a piece the ray can reach, sending nothing to the graphics card', () => {
   const pose = { squash: 0.85, bend: 0.4, twist: 0.25, sway: 0.6 }, ray = new THREE.Raycaster(), hit = (d) => { d.group.updateMatrixWorld(true); return ray.intersectObject(d.group, true)[0]; };
   cpuPulled.pose(pose); gpuPulled.pose(pose);
-  const b = cpuPulled.body.mesh, at = new THREE.Vector3(), a = b.geometry.attributes;
+  const b = cpuPulled.body.mesh, at = new THREE.Vector3(), a = b.geometry.attributes, g = gpuPulled.body.mesh, versions = () => meshes(gpuPulled).map((m) => m.geometry.attributes.position.version).join();
   let best = 0; for (let i = 0; i < a.position.count; i++) if (a.normal.getZ(i) > a.normal.getZ(best)) best = i;      // a point on the front of the bent body
   b.localToWorld(at.fromBufferAttribute(a.position, best));
   ray.set(camera.position, at.clone().sub(camera.position).normalize());
-  const want = hit(cpuPulled), got = hit(gpuPulled);
-  assert.ok(want && got && got.point.distanceTo(want.point) < 1e-6 && got.object.userData.piece === gpuPulled.body, 'the same spot on the same piece');
-  assert.deepEqual([got.face.a, got.face.b, got.face.c], [want.face.a, want.face.b, want.face.c]);
-  const bend = (d) => d.body.mesh.userData.bend.u.uBendM.value.y;
-  assert.equal(bend(gpuPulled), 0); assert.deepEqual(gpuPulled.body.mesh.geometry.attributes.position.array, b.geometry.attributes.position.array);
-  gpuPulled.pose({ ...pose, squash: 0.9 }); assert.equal(bend(gpuPulled), 1); assert.deepEqual(gpuPulled.body.mesh.geometry.attributes.position.array, gpuPulled.body.shape);
-  ray.set(camera.position, new THREE.Vector3(0, 1, 0)); assert.equal(hit(gpuPulled), undefined); assert.equal(bend(gpuPulled), 1, 'a ray that cannot reach it bends nothing');
+  const sent = versions(), want = hit(cpuPulled), got = hit(gpuPulled);
+  assert.ok(want && got && got.object === g && got.point.distanceTo(want.point) < 1e-3, 'the same spot on the same piece');
+  assert.ok(against(g, b).same, 'baked as the processor bends'); assert.equal(versions(), sent, 'nothing sent');
+  assert.equal(g.userData.bend.u.uBendM.value.y, 1, 'the shader still bends it');
+  const hat = gpuPulled.stuck[0].lumps[0].mesh.userData.bend; gpuPulled.pose({ ...pose, squash: 0.9 }); const was = [g.userData.bend.baked, hat.baked];
+  ray.set(camera.position, new THREE.Vector3(0, 1, 0)); assert.equal(hit(gpuPulled), undefined); assert.deepEqual([g.userData.bend.baked, hat.baked], was, 'a ray that cannot reach it bakes nothing');
 });
 
-test('a model export holds the bent shape, point for point', () => {
-  const obj = (d, pose) => { const s = new THREE.Scene(); s.add(d.group); d.pose(pose); const o = kit.toOBJ(s).obj; s.remove(d.group); return o; };
-  for (const pose of [{ squash: 0.8, bend: 0.3, twist: 0.2, sway: 0.7 }, { step: 1, lift: 1, ripple: 0.05 }]) {
-    assert.equal(obj(gpuDrawn, pose), obj(cpuDrawn, pose)); assert.equal(obj(gpuPulled, pose), obj(cpuPulled, pose));
+test('a ray finds a limb that has swung out of the box it has at rest, bent either way', () => {
+  for (const d of [cpuDrawn, gpuDrawn]) {
+    d.pose({ sway: 1 }); d.group.updateMatrixWorld(true); d.bake();
+    const arm = d.pieces.find((p) => p.attach && !p.leg && p.mesh.geometry.boundingBox), m = arm.mesh, box = m.geometry.boundingBox, a = m.geometry.attributes, at = new THREE.Vector3(), n = new THREE.Vector3(), ray = new THREE.Raycaster();
+    let found = false;
+    for (let i = 0; i < a.position.count && !found; i += 7) {
+      at.fromBufferAttribute(a.position, i); n.fromBufferAttribute(a.normal, i);
+      if (box.containsPoint(at)) continue;
+      ray.ray.set(at.clone().addScaledVector(n, 0.05), n.clone().negate());
+      if (ray.ray.intersectsBox(box)) continue;                // a ray that misses the box at rest by a long way
+      ray.ray.applyMatrix4(m.matrixWorld); found = true;
+      assert.ok(ray.intersectObject(m)[0]?.object === m, `${d.gpu ? 'shader' : 'processor'}: the arm is found`);
+    }
+    assert.ok(found, 'a point out of the box at rest');
   }
+});
+
+test('a model export holds the bent shape as the shader draws it, and none of what the shader reads', async () => {
+  const scene = (d) => { const s = new THREE.Scene(); s.add(d.group); return s; }, vs = (t) => t.match(/^v .+$/gm).map((l) => l.split(' ').slice(1, 4).map(Number));
+  for (const pose of [{ squash: 0.8, bend: 0.3, twist: 0.2, sway: 0.7 }, { step: 1, lift: 1, ripple: 0.05 }]) for (const [cpu, gpu] of [[cpuDrawn, gpuDrawn], [cpuPulled, gpuPulled]]) {
+    cpu.pose(pose); gpu.pose(pose);
+    const a = vs(kit.toOBJ(scene(cpu)).obj), b = vs(kit.toOBJ(scene(gpu)).obj); let most = 0;
+    assert.equal(b.length, a.length); a.forEach((p, i) => p.forEach((x, k) => { most = Math.max(most, Math.abs(x - b[i][k])); }));
+    assert.ok(most < 0.03, `${JSON.stringify(pose)}: ${most.toFixed(4)} from the processor's`);
+    meshes(gpu).forEach((m, i) => { if (m.visible) assert.ok(against(m, meshes(cpu)[i]).same); });
+  }
+  const glb = async (d) => { const b = Buffer.from(await kit.toGLB(scene(d))); return JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12))); };
+  const names = (j) => j.meshes.flatMap((m) => m.primitives.flatMap((p) => Object.keys(p.attributes))).sort().join();
+  const [c, g] = [await glb(cpuPulled), await glb(gpuPulled)];
+  assert.equal(names(g), names(c)); assert.ok(Object.keys(gpuPulled.body.mesh.geometry.attributes).includes('clayRest'), 'put back after');
+  const boxes = (j) => j.meshes.map((m) => j.accessors[m.primitives[0].attributes.POSITION]).flatMap((x) => [...x.min, ...x.max]), [p, q] = [boxes(c), boxes(g)];
+  assert.ok(p.every((x, i) => Math.abs(x - q[i]) < 0.01), 'the same bent bounds in the file');
+});
+
+test('bake() gives the shape the shader draws, in a strong pose too', () => {
+  for (const d of [gpuPulled, gpuDrawn]) {
+    const shown = draw(d, STRONG); d.bake();
+    for (const m of meshes(d)) { const { u } = m.userData.bend; if (u.uBendM.value.y) { u.uBendM.value.y = 0; m.geometry.attributes.position.needsUpdate = m.geometry.attributes.normal.needsUpdate = true; } }
+    const baked = draw(d); d.pose(); const { mean, off } = compare(shown, baked);
+    assert.ok(mean < 0.3 && off < 0.0025, `mean ${mean.toFixed(3)}, ${(off * 100).toFixed(2)}% of pixels off`);
+  }
+});
+
+test('the processor stays within a few hundredths of the shader in a strong pose, and exactly on the points it bends itself', () => {
+  for (const [cpu, gpu] of [[cpuPulled, gpuPulled], [cpuDrawn, gpuDrawn]]) {
+    cpu.pose(STRONG); gpu.pose(STRONG); gpu.bake();
+    meshes(gpu).forEach((m, i) => { if (!m.visible) return; const { same, most } = against(m, meshes(cpu)[i]); assert.ok(same && most < 0.08, `${most.toFixed(4)} apart`); });
+  }
+});
+
+test('a program that bends reads no more than the eight attributes every WebGL1 device has, however many limbs', () => {
+  draw(gpuPulled, { sway: 0.3 }); draw(gpuDrawn, { sway: 0.3 });
+  const bends = renderer.info.programs.filter((p) => p.cacheKey.includes(':bend'));
+  assert.ok(bends.length >= 3);
+  for (const p of bends) assert.ok(gl.getProgramParameter(p.program, gl.ACTIVE_ATTRIBUTES) <= 8, p.name);
 });
 
 test('a sticker still landing grows on the processor, and goes back to the shader once it has', () => {
@@ -133,7 +191,7 @@ test('a sticker still landing grows on the processor, and goes back to the shade
   cs.pop = gs.pop = 1.3; cpuPulled.pose({ sway: 0.2 }); gpuPulled.pose({ sway: 0.2 });
   assert.equal(on(), 0); assert.deepEqual(lump.mesh.geometry.attributes.position.array, cs.lumps[0].mesh.geometry.attributes.position.array);
   cs.pop = gs.pop = 1; cpuPulled.pose({ sway: 0.2 }); gpuPulled.pose({ sway: 0.2 });
-  assert.equal(on(), 1); assert.deepEqual(lump.mesh.geometry.attributes.position.array, lump.shape);
+  assert.equal(on(), 1); assert.equal(lump.mesh.geometry.attributes.clayRest.array, lump.shape, 'the shader bends from the shape at rest');
 });
 
 test('a finger mark gives the limbs new weights in the buffers they had, so none are left behind on the graphics card', () => {
@@ -151,6 +209,6 @@ test('baking bends the mouths that are hidden too, as an animated export shows o
   const talk = (gpu) => { const d = pulled(gpu); d.pose({ bend: 1, mouth: 'laugh' }); d.pose({ bend: 1, mouth: 'smile' }); return d; };
   const cpu = talk(false), gpu = talk(true); gpu.bake();
   assert.ok(Object.keys(gpu.mouths).length > 1 && !gpu.mouths.laugh.mesh.visible);
-  for (const [name, m] of Object.entries(cpu.mouths)) assert.deepEqual(gpu.mouths[name].mesh.geometry.attributes.position.array, m.mesh.geometry.attributes.position.array, `the ${name} mouth`);
+  for (const [name, m] of Object.entries(cpu.mouths)) { const { same, most } = against(gpu.mouths[name].mesh, m.mesh); assert.ok(same && most < 0.02, `the ${name} mouth`); }
   cpu.dispose(); gpu.dispose();
 });
