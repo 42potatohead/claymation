@@ -30,7 +30,7 @@ export const PEOPLE = {
   arry043: { color: 0xf6efe2, ears: 'round', does: 'sweep', thing: 0xf0b63c, did: 'A Clear button for the playground console, and a turtle to draw', pr: [127, 230] },
   AyushX1602: { color: 0xa39a35, ears: 'cat', does: 'balloon', thing: 0xff5a2b, did: 'How to put the island on a Svelte page', pr: [132] },
   wooruang: { color: 0x2463b8, ears: 'none', does: 'penguin', thing: 0xf6a12c, did: 'A shared film says hello in Korean', pr: [138] },
-  rohith200589: { color: 0x4b4957, ears: 'round', does: 'coin', thing: 0xf5b72e, did: 'Clay letters can spell $ € £ ¥, Pad Hop pauses when the tab is hidden, and creatures can cheer', pr: [139, 166, 232] },
+  rohith200589: { color: 0x4b4957, ears: 'round', does: 'coin', thing: 0xf5b72e, did: 'Clay letters can spell $ € £ ¥, Pad Hop pauses when the tab is hidden, creatures can cheer, and a campfire scene for the playground', pr: [139, 166, 232, 275] },
   'rickyjohndeluna-sys': { color: 0x17b4cf, ears: 'frog', does: 'ball', thing: 0xf2503b, did: 'The bouncing ball and the little rocket, two scenes to try in the playground', pr: [156, 177] },
   StarAtNyte: { color: 0x7b3f78, ears: 'cat', does: 'model', thing: 0x3f9be0, did: 'Make clay from a picture, by measuring it, and thick or thin lines for your drawings', pr: [161, 175] },
   '73anthonyL': { color: 0xff7d68, ears: 'round', does: 'tip', thing: 0x343a55, did: 'The playground buttons name their keyboard shortcuts', pr: [162] },
@@ -43,15 +43,16 @@ export const PEOPLE = {
   'Himanshu-0FFicial': { color: 0xc9591f, ears: 'none', does: 'dive', thing: 0xf7c52b, did: 'An underwater light, number keys in the colour tooltips, a snail to draw, and Italian gift cards', pr: [198, 227, 228, 231] },
   bitboxx: { color: 0x4fc98a, ears: 'round', does: 'surf', thing: 0xf2503b, did: 'Sea waves on the GPU or twice as fast on the CPU, fast clay, lighter OBJ export', pr: [219, 225, 238] },
   'aaxb360-star': { color: 0x11707f, ears: 'none', does: 'octopus', thing: 0xf2705a, did: 'READMEs in three more languages, gift cards in six, a cactus, snowman and octopus to draw, rain and flower scenes, a shy act and sticker tooltips', pr: [241, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258] },
+  Ankitkumar1141: { color: 0x4e67ad, ears: 'none', does: 'owl', thing: 0xc27d3a, did: 'An owl for "Draw one for me"', pr: [274] },
   you: { color: 0xcfc3b4, ears: 'none', does: 'peek' },                                    // the lump that is still waiting for somebody
 };
 
 // The pose of their own loop each starts from, so the first picture is a good photo too.
-const SNAP = { umbrella: 12, rocket: 12, page: 10, cheer: 4, light: 22, wave: 2, mute: 5, search: 6, list: 23, paint: 33, frames: 23, sit: 17, keys: 14, teach: 30, dino: 8, yawn: 13, spell: 30, box: 4, cabbage: 0, candle: 2, sweep: 9, balloon: 16, penguin: 10, coin: 5, ball: 7, model: 20, tip: 14, help: 6, snow: 8, save: 12, undo: 4, whale: 13, shiver: 3, dive: 8, surf: 5, octopus: 6, peek: 24 };
+const SNAP = { umbrella: 12, rocket: 12, page: 10, cheer: 4, light: 22, wave: 2, mute: 5, search: 6, list: 23, paint: 33, frames: 23, sit: 17, keys: 14, teach: 30, dino: 8, yawn: 13, spell: 30, box: 4, cabbage: 0, candle: 2, sweep: 9, balloon: 16, penguin: 10, coin: 5, ball: 7, model: 20, tip: 14, help: 6, snow: 8, save: 12, undo: 4, whale: 13, shiver: 3, dive: 8, surf: 5, octopus: 6, owl: 6, peek: 24 };
 
 // The group photo: friends squeezed together on a low hill, whoever holds something high at the back and whoever has
 // something in front of them at the front. ROOM is how much width each needs, and how far back they belong.
-const ROOM = { umbrella: [1.2, 9], rocket: [1.3, 8], page: [1.05, 7], cheer: [1.05, 7], dino: [1.15, 7.5], light: [1.2, 6], wave: [1.15, 5], mute: [1.2, 4], search: [1.15, 4], list: [1.05, 2], teach: [1.2, 0.5], yawn: [1.15, 7.2], spell: [1.4, 0.7], box: [1.15, 0.6], cabbage: [1.2, 0.85], paint: [1.2, 0.9], candle: [1.3, 3], coin: [1.15, 0.83], ball: [1.15, 7.6], model: [1.2, 3.5], tip: [1.45, 9.5], help: [1.4, 0.9], snow: [1.25, 0.7], save: [1.25, 0.75], undo: [1.35, 8.5], whale: [1.25, 4.5], shiver: [1.2, 1.2], dive: [1.25, 2.6], surf: [1.45, 0.65], octopus: [1.3, 4.6], penguin: [1.2, 0.55], balloon: [1.25, 6.5], sweep: [1.3, 0.82], frames: [1.25, 1], sit: [1.4, 1], keys: [1.65, 0.7], peek: [1.25, 0] };
+const ROOM = { umbrella: [1.2, 9], rocket: [1.3, 8], page: [1.05, 7], cheer: [1.05, 7], dino: [1.15, 7.5], light: [1.2, 6], wave: [1.15, 5], mute: [1.2, 4], search: [1.15, 4], list: [1.05, 2], teach: [1.2, 0.5], yawn: [1.15, 7.2], spell: [1.4, 0.7], box: [1.15, 0.6], cabbage: [1.2, 0.85], paint: [1.2, 0.9], candle: [1.3, 3], coin: [1.15, 0.83], ball: [1.15, 7.6], model: [1.2, 3.5], tip: [1.45, 9.5], help: [1.4, 0.9], snow: [1.25, 0.7], save: [1.25, 0.75], undo: [1.35, 8.5], whale: [1.25, 4.5], shiver: [1.2, 1.2], dive: [1.25, 2.6], surf: [1.45, 0.65], octopus: [1.3, 4.6], owl: [1.28, 4.7], penguin: [1.2, 0.55], balloon: [1.25, 6.5], sweep: [1.3, 0.82], frames: [1.25, 1], sit: [1.4, 1], keys: [1.65, 0.7], peek: [1.25, 0] };
 const DEEP = 0.86, CLIMB = 0.5;
 let taken;
 const photo = () => (taken ??= arrange());
@@ -405,6 +406,24 @@ function creature({ THREE, kit }, login, scene) {
     for (const [x, y, k] of [[0, 0.27, 0.045], [-0.09, 0.33, 0.038], [0.09, 0.33, 0.038], [0, 0.39, 0.03]]) { const m = put(sd.sphere(0, 0, 0, k), [-0.07, -0.07, -0.07, 0.07, 0.07, 0.07], 0xbfe6ff, 422 + spray.length); m.position.set(x + 0.04, y, 0); spray.push({ m, x: x + 0.04, y }); }
   }
 
+  let owl; const owlWings = [], owlEyes = [];
+  if (does === 'owl') {                                            // a little owl perched on the head, blinking and flapping
+    owl = new THREE.Group(); owl.position.set(0, 1.15, 0.08); body.add(owl);
+    const put = (to, f, box, c, n, more) => { const m = piece(f, box, c, clay(n, { lumps: 0.25, dents: 0, detail: 110, ...more })); to.add(m); return m; };
+    const belly = (x, y, z) => (z > 0.02 && (((x / 0.16) ** 2 + ((y - 0.12) / 0.16) ** 2) < 1 || Math.hypot((Math.abs(x) - 0.085) / 0.105, (y - 0.26) / 0.115) < 1) ? 0xfff6e8 : who.thing);
+    put(owl, op.blend(0.05, sd.ellipsoid(0, 0.2, 0, 0.23, 0.24, 0.2), ...[-1, 1].map((s) => sd.capsule([s * 0.11, 0.34, -0.01], [s * 0.21, 0.49, -0.02], 0.068, 0.024))), [-0.34, -0.08, -0.26, 0.34, 0.56, 0.26], who.thing, 461, { paint: belly });
+    for (const s of [-1, 1]) {
+      const e = eye(0.068, { pupilSize: 0.56 }); e.position.set(s * 0.085, 0.255, 0.185); owl.add(e); owlEyes.push(e);
+      const wing = new THREE.Group(); wing.position.set(s * 0.21, 0.23, 0.02); owl.add(wing);
+      put(wing, op.move(op.rotateZ(sd.ellipsoid(0, -0.08, 0, 0.07, 0.16, 0.12), s * 0.18), s * 0.02, 0, 0), [-0.18, -0.28, -0.16, 0.18, 0.14, 0.16], 0x9e5f27, 462 + (s > 0 ? 1 : 0));
+      owlWings.push({ wing, side: s });
+      const foot = put(owl, op.blend(0.03, sd.ellipsoid(0, 0, 0, 0.055, 0.028, 0.07), sd.sphere(-0.032, 0, 0.065, 0.02), sd.sphere(0, 0, 0.075, 0.022), sd.sphere(0.032, 0, 0.065, 0.02)), [-0.1, -0.06, -0.1, 0.1, 0.06, 0.13], 0xf6a12c, 465 + (s > 0 ? 1 : 0));
+      foot.position.set(s * 0.085, 0.01, 0.09);
+    }
+    const beak = put(owl, op.rotateX(sd.drop(0, 0, 0, 0.055, 0.016, 0.12), Math.PI / 2 + 0.22), [-0.1, -0.1, -0.1, 0.1, 0.1, 0.18], 0xf6a12c, 464);
+    beak.position.set(0, 0.18, 0.22); beak.scale.set(0.95, 0.8, 0.9);
+  }
+
   let octo; const tentacles = [];
   if (does === 'octopus') {                                        // an octopus sitting on the head, arms hanging over
     octo = new THREE.Group(); octo.position.set(0, 1.17, 0.1); body.add(octo);
@@ -634,6 +653,13 @@ function creature({ THREE, kit }, login, scene) {
         octo.rotation.z = 0.07 * wave(f, 2); tentacles.forEach(({ arm, side, i }) => { arm.rotation.z = side * 0.14 * wave(f, 3, i * 5); });
         lean = -0.04 * wave(f, 2); look = f < 18 ? [0, 0.5] : [0, 0]; if (f === 11 || f === 29) shut = 0.12; s = 1 + 0.02 * wave(f, 4);
       }
+      if (owl) {                                                        // the owl tilts its head, blinks, and flaps its wings
+        const flap = f % 18 < 9 ? 0.28 + 0.24 * Math.abs(wave(f, 6)) : 0.12 + 0.05 * wave(f, 2);
+        owlWings.forEach(({ wing, side }) => { wing.rotation.z = side * flap; });
+        owl.rotation.z = 0.08 * wave(f, 2); owl.position.y = 1.15 + 0.02 * wave(f, 4);
+        const owlShut = f === 14 || f === 15 || f === 32 ? 0.14 : 1; owlEyes.forEach((e) => { e.scale.y = owlShut; });
+        lean = -0.035 * wave(f, 2); look = f < 18 ? [0, 0.5] : [0, 0]; if (f === 9 || f === 27) shut = 0.12; s = 1 + 0.02 * wave(f, 4);
+      }
       if (does === 'shiver') {                                          // trembles, eyes half shut, then lets its breath out
         const cold = f % 18 < 12; lean = cold ? (f % 2 ? 0.035 : -0.035) : 0; s = cold ? 0.94 : ({ 12: 1.03, 13: 1.05, 14: 1.02 }[f % 18] ?? 1); if (cold) shut = 0.55; look = [0, cold ? -0.3 : 0.2];
       }
@@ -692,7 +718,7 @@ export function build(ctx) {
   const { kit, scene, camera, aspect } = ctx, login = process.env.WHO;
   if (!login) return everybody(ctx);
   const { does } = PEOPLE[login];
-  kit.frame(camera, aspect, { target: [{ umbrella: 0.1, light: 0.16, candle: 0.1, sweep: -0.06, balloon: 0.12 }[does] ?? 0, { surf: 0.9, octopus: 0.96, dive: 0.98, whale: 0.96, undo: 1.02, save: 0.8, help: 0.8, snow: 0.86, model: 0.96, tip: 1.02, balloon: 1.13, ball: 1.12, sit: 0.78, spell: 0.7, cabbage: 0.75, box: 0.76, sweep: 0.78, coin: 0.82, penguin: 0.72 }[does] ?? 0.91, 0], dir: [0, 0.12, 1], width: 1.96, height: does === 'balloon' ? 2.44 : does === 'ball' ? 2.4 : does === 'model' ? 2.15 : does === 'tip' || does === 'undo' || does === 'whale' || does === 'dive' || does === 'surf' || does === 'octopus' ? 2.3 : 2.0, fov: 16 });
+  kit.frame(camera, aspect, { target: [{ umbrella: 0.1, light: 0.16, candle: 0.1, sweep: -0.06, balloon: 0.12 }[does] ?? 0, { surf: 0.9, octopus: 0.96, owl: 1.0, dive: 0.98, whale: 0.96, undo: 1.02, save: 0.8, help: 0.8, snow: 0.86, model: 0.96, tip: 1.02, balloon: 1.13, ball: 1.12, sit: 0.78, spell: 0.7, cabbage: 0.75, box: 0.76, sweep: 0.78, coin: 0.82, penguin: 0.72 }[does] ?? 0.91, 0], dir: [0, 0.12, 1], width: 1.96, height: does === 'balloon' ? 2.44 : does === 'ball' ? 2.4 : does === 'model' ? 2.15 : does === 'tip' || does === 'undo' || does === 'whale' || does === 'dive' || does === 'surf' || does === 'octopus' || does === 'owl' ? 2.3 : 2.0, fov: 16 });
   return creature(ctx, login, scene);
 }
 
