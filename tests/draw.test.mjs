@@ -64,6 +64,19 @@ test('Draw one for me has a whale with a filled body and an open water spout abo
   } finally { d.dispose(); }
 });
 
+test('the butterfly keeps filled wings and open antennae after the drawing button rounds its lines', () => {
+  const butterfly = SKETCHES.find(({ name }) => name === 'a butterfly');
+  const points = (line) => new THREE.CatmullRomCurve3(line.map(([x, y]) => new THREE.Vector3((x - 50) / 100 * 1.35, (97 - y) / 100 * 1.35, 0)), false, 'centripetal').getPoints(line.length * 5).map((p) => [p.x, p.y]);
+  const d = kit.doodle(butterfly.lines.map((line) => ({ points: points(line), color: 0x3b84cc })), { seed: 3 });
+  try {
+    assert.equal(d.pieces.length, 5);
+    for (const piece of d.pieces.slice(0, 3)) assert.ok(!piece.path, 'body and wings are filled clay');
+    for (const piece of d.pieces.slice(3)) assert.ok(piece.path, 'antennae stay clay lines');
+    assert.equal(d.eyes.length, 2);
+    for (const pose of [{}, { sway: 0.4, squash: 0.9 }, { sway: -0.4, squash: 1.1 }]) { d.pose(pose); solid(d); }
+  } finally { d.dispose(); }
+});
+
 test('it bends without tearing: neighbours in the clay stay neighbours', () => {
   const d = kit.doodle([{ points: ring(0.6) }], { seed: 3 }); d.pull([[-0.4, 0.7], [-0.9, 1], [-1.3, 1.3]], true);
   const longest = () => { const g = d.body.mesh.geometry, p = g.attributes.position, ix = g.index.array, a = new THREE.Vector3(), b = new THREE.Vector3(); let l = 0; for (let i = 0; i < ix.length; i += 3) l = Math.max(l, a.fromBufferAttribute(p, ix[i]).distanceTo(b.fromBufferAttribute(p, ix[i + 1]))); return l; };
